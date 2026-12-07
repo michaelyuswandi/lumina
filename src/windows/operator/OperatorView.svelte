@@ -7,12 +7,11 @@
   import { pickAndAddTempToSchedule } from "../../lib/pdf";
   import { handleOperatorKeydown } from "../../lib/shortcuts";
   import { findSnapshotItem } from "../../lib/style";
-  import { loadStoredNum, saveStoredNum, startSplitDrag } from "../../lib/split";
+  import { LIB_TAB_IDS, loadStoredNum, loadStoredStr, saveStoredNum, saveStoredStr, startSplitDrag, type LibTab } from "../../lib/split";
   import { isSlideSentToStream, type DisplayInfo, type MediaAsset, type OverrideMode, type PresentationItem, type ProjectionSnapshot, type StatePayload } from "../../lib/types";
   import type { SettingsTab } from "../settings/SettingsModal.svelte";
   import TopBar from "./TopBar.svelte";
-  import LeftSidebar from "./LeftSidebar.svelte";
-  import SlideDeck from "./SlideDeck.svelte";
+  import LeftCenterArea from "./LeftCenterArea.svelte";
   import MonitorPair from "./MonitorPair.svelte";
   import AudioDeck from "./AudioDeck.svelte";
   import ModalHost from "./ModalHost.svelte";
@@ -37,8 +36,14 @@
   let contextMenu = $state<{ item: PresentationItem; x: number; y: number } | null>(null);
   let inspectingMedia = $state<MediaAsset | null>(null);
   let previewVideoSeek = $state<{ itemId: string; seconds: number } | null>(null);
-  let leftColW = $state(loadStoredNum("lumina.opLeftW", 314, 240, 500));
   let rightColW = $state(loadStoredNum("lumina.opRightW", 356, 280, 540));
+  const storedTab = loadStoredStr("lumina.libTab", "songs");
+  let activeLibTab = $state<LibTab>(LIB_TAB_IDS.includes(storedTab as LibTab) ? (storedTab as LibTab) : "songs");
+  let libOpen = $state(loadStoredStr("lumina.libOpen", "1") !== "0");
+  const setLibOpen = (next: boolean) => { libOpen = next; saveStoredStr("lumina.libOpen", next ? "1" : "0"); };
+  const openTab = (tab: LibTab) => { activeLibTab = tab; saveStoredStr("lumina.libTab", tab); setLibOpen(true); };
+  const selectLibTab = (tab: LibTab) => (libOpen && activeLibTab === tab ? setLibOpen(false) : openTab(tab));
+  const jumpLibTab = (idx: number) => { if (LIB_TAB_IDS[idx]) openTab(LIB_TAB_IDS[idx]); };
 
   let previewItem = $derived(findSnapshotItem(snapshot, snapshot?.previewItemId));
   let activePreviewSeek = $derived(previewItem?.kind === "video" && previewVideoSeek?.itemId === previewItem.id ? previewVideoSeek.seconds : null);
@@ -50,9 +55,14 @@
     return (id ? displays.find((d) => d.id === id) : null) ?? displays.find((d) => !d.isPrimary) ?? displays[0] ?? null;
   });
 
+  let actionSeq = 0;
   async function runAction(promise: Promise<StatePayload>, notice?: string) {
-    try { statusNotice = notice ?? null; snapshot = applyStatePayload(snapshot, await promise); }
-    catch (err) { statusNotice = `Error: ${err instanceof Error ? err.message : String(err)}`; }
+    const seq = ++actionSeq;
+    try {
+      statusNotice = notice ?? null;
+      const payload = await promise;
+      if (seq >= actionSeq) snapshot = applyStatePayload(snapshot, payload);
+    } catch (err) { statusNotice = `Error: ${err instanceof Error ? err.message : String(err)}`; }
   }
   async function tryUi(work: () => Promise<void>) {
     try { await work(); } catch (err) { statusNotice = `Error: ${err instanceof Error ? err.message : String(err)}`; }
@@ -87,6 +97,9 @@
       },
       (p) => void runAction(p),
       () => void runAction(api.goLive(null, null, activePreviewSeek)),
+      () => setLibOpen(!libOpen),
+      jumpLibTab,
+      { onOpenSettings: () => openSettings("display"), onOpenSchedule: () => void handleOpenSchedule(), onSaveSchedule: () => void handleSaveSchedule() },
     );
   }
 
@@ -101,7 +114,7 @@
       }
       void loadDisplays();
       try {
-        unlisten = await onProjectionUpdated((next) => { snapshot = next; }, () => snapshot);
+        unlisten = await onProjectionUpdated((next) => { actionSeq += 1; snapshot = next; }, () => snapshot);
         unlistenThumb = await onThumbnailReady((mediaId) => {
           if (snapshot) snapshot = { ...snapshot, media: snapshot.media.map((m) => (m.id === mediaId ? { ...m, hasThumbnail: true } : m)) };
         });
@@ -170,10 +183,13 @@
     {:else}
       <div
         class="workspace-grid"
-        style:grid-template-columns="{leftColW}px 7px minmax(260px, 1fr) 7px {rightColW}px"
+        style:grid-template-columns="minmax(480px, 1fr) 7px {rightColW}px"
       >
-      <LeftSidebar
-        {snapshot} schedule={snapshot.schedule} library={snapshot.library} media={snapshot.media}
+      <LeftCenterArea
+        {snapshot} {previewItem} {previewClip} {activePreviewSeek}
+        {activeLibTab} {libOpen}
+        onSelectLibTab={selectLibTab} onToggleLibOpen={() => setLibOpen(!libOpen)}
+        schedule={snapshot.schedule} library={snapshot.library} media={snapshot.media}
         templates={snapshot.templates} theme={snapshot.theme} activeTemplateId={snapshot.activeTemplateId}
         collections={snapshot.collections} mediaCollections={snapshot.mediaCollections}
         previewItemId={snapshot.previewItemId} liveItemId={snapshot.live.item?.id ?? null}
@@ -216,18 +232,9 @@
         onOpenTemplateEditor={(tid) => { initialTemplateId = tid ?? null; showTemplates = true; }}
         onInspectMedia={(asset) => (inspectingMedia = asset)}
         onSnapshot={(next) => (snapshot = next)}
-      />
-
-      <SplitHandle axis="x" label="Resize sidebar and slide deck" onDragStart={(e) => startSplitDrag("x", e, leftColW, 240, 500, 1, (v) => (leftColW = v), (v) => saveStoredNum("lumina.opLeftW", v))} />
-
-      <SlideDeck
-        {snapshot} item={previewItem} clipAsset={previewClip}
-        previewVideoSeconds={activePreviewSeek}
         onSelectSlide={(idx) => { if (previewItem) void runAction(api.selectPreviewItem(previewItem.id, idx)); }}
         onGoLiveSlide={(idx, seekSeconds) => { if (previewItem) void runAction(api.goLive(previewItem.id, idx, seekSeconds ?? null)); }}
         onPreviewVideoTime={(itemId, seconds) => (previewVideoSeek = { itemId, seconds })}
-        onEditSong={openItemEditor}
-        onEditDeck={(item) => { editingDeck = item; showDeckEditor = true; }}
         onDeleteSong={(itemId) => void runAction(api.deleteSong(itemId), "Song deleted")}
         onClearItemBg={(itemId) => void runAction(api.setBackgroundMedia(null, itemId))}
         onClearItemAudio={(itemId) => void runAction(api.setItemAudio(itemId, null), "Unlinked audio track")}
@@ -238,7 +245,7 @@
         onOpenTransitions={(it) => (transitionModal = { item: it, open: true })}
       />
 
-      <SplitHandle axis="x" label="Resize slide deck and monitors" onDragStart={(e) => startSplitDrag("x", e, rightColW, 280, 540, -1, (v) => (rightColW = v), (v) => saveStoredNum("lumina.opRightW", v))} />
+      <SplitHandle axis="x" label="Resize workspace and monitors" onDragStart={(e) => startSplitDrag("x", e, rightColW, 280, 540, -1, (v) => (rightColW = v), (v) => saveStoredNum("lumina.opRightW", v))} />
 
       <MonitorPair
         {snapshot} {previewItem}

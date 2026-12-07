@@ -1,6 +1,7 @@
 <script lang="ts">
   import Icon from "../../components/ui/Icon.svelte";
   import { luxoraApi, subscribeLuxoraStatus } from "../../lib/luxoraApi";
+  import { fmtMod, fmtShiftMod } from "../../lib/shortcuts";
   import { applyUiTheme, getUiThemePref, resolveEffectiveTheme, subscribeUiTheme } from "../../lib/uiTheme";
   import type { ActivePropState, DisplayInfo, LuxoraConfig, LuxoraStatus, OutputScreen, OverrideMode, ProjectionSnapshot, PropItem, RemoteConfig, RemoteSessionInfo, StageControlState, WebServerStatus } from "../../lib/types";
   import LuxoraPopover from "./LuxoraPopover.svelte";
@@ -59,6 +60,8 @@
   let luxStatus = $state<LuxoraStatus | null>(null);
   let activeScreenCount = $derived(screens.filter((s) => s.enabled).length);
   let isLightUi = $state(resolveEffectiveTheme(getUiThemePref()) === "light");
+  const propsHotkeyHint = fmtShiftMod("P");
+  const settingsHotkeyHint = fmtMod(",");
 
   $effect(() => {
     return subscribeUiTheme((effective) => {
@@ -125,7 +128,7 @@
       {#if stageControl.alertActive || stageControl.timerRunning}<span>{stageControl.alertActive ? "Alert" : "Timer"}</span>{/if}
     </button>
 
-    <button class="btn btn-compact tabular" class:props-on={activeProps.length > 0} title="Live Overlay Props (⇧⌘P to Clear All)" aria-label="Overlay Props" onclick={() => (showPropsPopover = !showPropsPopover)}>
+    <button class="btn btn-compact tabular" class:props-on={activeProps.length > 0} title="Live Overlay Props ({propsHotkeyHint} to Clear All)" aria-label="Overlay Props" onclick={() => (showPropsPopover = !showPropsPopover)}>
       <Icon name="sparkles" size={12} />
       {#if activeProps.length > 0}<span>{activeProps.length}</span>{/if}
     </button>
@@ -178,7 +181,7 @@
     <button class="btn gear-btn" title={isLightUi ? "Switch to Dark Theme" : "Switch to Light Theme"} aria-label="Toggle Theme" onclick={toggleQuickTheme}>
       <Icon name={isLightUi ? "moon" : "sun"} size={14} />
     </button>
-    <button class="btn gear-btn" title="Settings (⌘,)" aria-label="Settings" onclick={onOpenSettings}>
+    <button class="btn gear-btn" title="Settings ({settingsHotkeyHint})" aria-label="Settings" onclick={onOpenSettings}>
       <Icon name="settings" size={14} />
     </button>
   </div>

@@ -1,6 +1,7 @@
 <script lang="ts">
   import IconButton from "../../../components/ui/IconButton.svelte";
   import type { AlignMode, DistributeMode } from "../../../lib/canvasGeometry";
+  import { fmtMod } from "../../../lib/shortcuts";
   import type { ElementKind, MediaAsset, Slide } from "../../../lib/types";
   import BgPickerPopover from "./BgPickerPopover.svelte";
 
@@ -86,7 +87,7 @@
         <option value={0}>Fit</option><option value={50}>50%</option><option value={75}>75%</option><option value={100}>100%</option><option value={125}>125%</option><option value={150}>150%</option>
       </select>
       <IconButton icon="zoom-in" tooltip="Zoom In" variant="ghost" disabled={zoomPct >= 150} onclick={() => onZoomChange(zoomPct === 0 ? 100 : Math.min(150, zoomPct + 25))} />
-      <IconButton icon="maximize" tooltip="Fit Canvas (⌘0)" variant="ghost" active={zoomPct === 0} onclick={() => onZoomChange(0)} />
+      <IconButton icon="maximize" tooltip="Fit Canvas ({fmtMod('0')})" variant="ghost" active={zoomPct === 0} onclick={() => onZoomChange(0)} />
     </div>
 
     <IconButton icon="frame" tooltip="Toggle Safe-Area Guides (90% / 80%)" active={showSafeGuides} onclick={onToggleSafeGuides} />

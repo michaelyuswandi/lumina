@@ -1,6 +1,7 @@
 <script lang="ts">
   import IconButton from "../../../components/ui/IconButton.svelte";
   import type { AlignMode, DistributeMode } from "../../../lib/canvasGeometry";
+  import { fmtMod } from "../../../lib/shortcuts";
 
   interface Props {
     count: number;
@@ -33,7 +34,7 @@
   {/if}
   <div class="sec-sep">Batch Actions</div>
   <div class="row-2">
-    <IconButton icon="copy" label="Duplicate" tooltip="Duplicate Selected (⌘D)" onclick={onDuplicate} />
+    <IconButton icon="copy" label="Duplicate" tooltip="Duplicate Selected ({fmtMod('D')})" onclick={onDuplicate} />
     <IconButton icon="trash" label="Delete" tooltip="Delete Selected (Del)" variant="danger" onclick={onDelete} />
   </div>
 </div>

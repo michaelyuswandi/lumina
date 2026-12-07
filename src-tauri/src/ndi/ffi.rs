@@ -115,11 +115,22 @@ impl NdiRuntime {
             "libndi.dylib",
         ];
         #[cfg(target_os = "windows")]
-        let candidates = [
-            "Processing.NDI.Lib.x64.dll",
-            r"C:\Program Files\NDI\NDI 6 Runtime\v6\Processing.NDI.Lib.x64.dll",
-            r"C:\Program Files\NDI\NDI 5 Runtime\v5\Processing.NDI.Lib.x64.dll",
-        ];
+        let candidates: Vec<String> = {
+            let mut list = Vec::new();
+            for env_key in ["NDI_RUNTIME_DIR_V6", "NDI_RUNTIME_DIR_V5"] {
+                if let Ok(dir) = std::env::var(env_key) {
+                    if !dir.trim().is_empty() {
+                        list.push(format!(r"{}\Processing.NDI.Lib.x64.dll", dir.trim_end_matches(['\\', '/'])));
+                    }
+                }
+            }
+            list.extend([
+                "Processing.NDI.Lib.x64.dll".to_string(),
+                r"C:\Program Files\NDI\NDI 6 Runtime\v6\Processing.NDI.Lib.x64.dll".to_string(),
+                r"C:\Program Files\NDI\NDI 5 Runtime\v5\Processing.NDI.Lib.x64.dll".to_string(),
+            ]);
+            list
+        };
         #[cfg(all(unix, not(target_os = "macos")))]
         let candidates = ["/usr/local/lib/libndi.so", "/usr/lib/libndi.so", "libndi.so"];
 

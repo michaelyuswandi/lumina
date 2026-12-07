@@ -145,7 +145,7 @@
           style:transform={bgBlurPx > 0 && bgFit === "cover" ? "scale(1.04)" : undefined}
         />
       {:else if a && url && isVideoAsset(a)}
-        {#key url}
+        {#key `${url}|${corsFailedUrl === url}`}
           <video
             bind:this={videoEls[slot.id]}
             class="bg-media"

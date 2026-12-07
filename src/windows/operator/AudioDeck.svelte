@@ -8,6 +8,7 @@
   import { api, mediaUrl } from "../../lib/ipc";
   import { emitDramaTimecode } from "../../lib/luxoraApi";
   import { pickMediaFiles } from "../../lib/pickers";
+  import { fmtShiftMod } from "../../lib/shortcuts";
   import type { AudioDeckState, AudioEndMode, AudioPlaylist, AudioTrackMeta, MediaAsset, StatePayload } from "../../lib/types";
   import AudioIcon from "./AudioIcon.svelte";
   import AudioQueuePopover from "./AudioQueuePopover.svelte";
@@ -170,7 +171,7 @@
 
   <div class="deck-controls">
     <button class="btn btn-compact icon-btn" title="Previous track" aria-label="Previous" disabled={deck.queue.length <= 1} onclick={() => onAudioQueue("prev")}><AudioIcon name="prev" /></button>
-    <button class="btn btn-compact icon-btn play-btn" class:playing={deck.playing} title={deck.playing ? "Pause (⌘⇧P)" : "Play (⌘⇧P)"} aria-label={deck.playing ? "Pause" : "Play"} disabled={!track} onclick={() => onControlAudio({ playing: !deck.playing })}>
+    <button class="btn btn-compact icon-btn play-btn" class:playing={deck.playing} title={deck.playing ? "Pause" : "Play"} aria-label={deck.playing ? "Pause" : "Play"} disabled={!track} onclick={() => onControlAudio({ playing: !deck.playing })}>
       <AudioIcon name={deck.playing ? "pause" : "play"} />
     </button>
     <button class="btn btn-compact icon-btn" title="Next track" aria-label="Next" disabled={deck.queue.length <= 1 && !deck.repeatAll} onclick={() => onAudioQueue("next")}><AudioIcon name="next" /></button>
@@ -179,7 +180,7 @@
       <Icon name="repeat" size={11} />
       <span>{effectiveEndMode === "loop" ? "Loop 1" : effectiveEndMode === "stop" ? "Stop" : "Next"}</span>
     </button>
-    <button class="btn btn-compact" title="Fade out audio deck (⌘⇧F)" disabled={!track || !deck.playing} onclick={() => onControlAudio({ triggerFadeOut: true })}><AudioIcon name="fade" size={12} /> Fade</button>
+    <button class="btn btn-compact" title="Fade out audio deck ({fmtShiftMod('F')})" disabled={!track || !deck.playing} onclick={() => onControlAudio({ triggerFadeOut: true })}><AudioIcon name="fade" size={12} /> Fade</button>
     <button class="btn btn-compact" class:active-duck={autoDuck} class:ducked={isDucked} title="Auto-duck BGM when unmuted video plays live" onclick={toggleAutoDuck}>
       {isDucked ? "Ducked" : "Duck"}
     </button>

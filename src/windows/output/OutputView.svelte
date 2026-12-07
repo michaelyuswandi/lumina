@@ -20,6 +20,8 @@
   let snapshot = $derived(externalSnapshot !== undefined ? externalSnapshot : internalSnapshot);
   let clipVideoEl = $state<HTMLVideoElement | null>(null);
   let lastSeekNonce = $state(0);
+  let clipError = $state(false);
+  $effect(() => { clipUrl; clipError = false; });
 
   let liveItem = $derived(snapshot?.live.item ?? null);
   let liveSlide = $derived(
@@ -106,22 +108,31 @@
 
 {#snippet renderStageContent(animateAudio: boolean)}
   {#if isVideoClip && clipUrl && mode === "live" && contentMode !== "lyricsBg"}
+    {#key clipUrl}
     <video
       bind:this={clipVideoEl}
       class="clip-video"
       src={clipUrl}
-      muted={!animateAudio}
+      autoplay
+      muted={!animateAudio || !isTauriRuntime || !isPrimaryAudioScreen || (snapshot?.videoTransport.muted ?? false)}
       playsinline
       preload="auto"
       style:object-fit={clipFraming.objectFit}
       style:object-position={clipFraming.objectPosition}
       style:transform={clipFraming.transform}
       style:clip-path={clipFraming.clipPath}
+      onerror={() => { clipError = true; }}
       onloadedmetadata={(e) => {
         const el = e.currentTarget;
+        clipError = false;
+        el.playbackRate = clipMeta?.playbackRate ?? snapshot?.videoTransport.playbackRate ?? 1.0;
         const tIn = clipMeta?.trimStartSec ?? 0;
         const target = Math.max(tIn, snapshot?.videoTransport.seekSeconds ?? 0);
         if (target > 0.05 && Math.abs(el.currentTime - target) > 0.15) el.currentTime = target;
+      }}
+      oncanplay={(e) => {
+        const el = e.currentTarget;
+        if (snapshot?.videoTransport.playing && mode === "live") void el.play().catch(() => {});
       }}
       ontimeupdate={(e) => {
         if (!animateAudio) return;
@@ -149,7 +160,8 @@
     >
       <track kind="captions" />
     </video>
-    {#if clipFraming.overlayBackground}
+    {/key}
+    {#if clipFraming.overlayBackground && !clipError}
       <div class="clip-overlay" style:background={clipFraming.overlayBackground} style:opacity={clipFraming.overlayOpacity}></div>
     {/if}
   {:else if resolvedStyle && snapshot}

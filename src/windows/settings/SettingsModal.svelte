@@ -2,6 +2,7 @@
   import "../../styles/settings.css";
   import Icon from "../../components/ui/Icon.svelte";
   import type { IconName } from "../../components/ui/IconPaths";
+  import { fmtMod } from "../../lib/shortcuts";
   import type { DisplayInfo, OutputScreen, ProjectionSnapshot, SlideTheme } from "../../lib/types";
   import DisplayTab from "./DisplayTab.svelte";
   import GeneralTab from "./GeneralTab.svelte";
@@ -112,7 +113,7 @@
           <span class="head-title">{activeMeta.label}</span>
         </div>
         <div class="head-right">
-          <span class="head-sub tabular">⌘, • Esc to close</span>
+          <span class="head-sub tabular">{fmtMod(",")} • Esc to close</span>
           <button class="close-btn" title="Close (Esc)" aria-label="Close Settings" onclick={onClose}>
             <Icon name="x" size={14} />
           </button>

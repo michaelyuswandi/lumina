@@ -134,6 +134,9 @@
           if (start > 0.05) v.currentTime = start;
           if (!hidden && isCurrent) void v.play().catch(() => {});
         }}
+        oncanplay={(e) => {
+          if (!hidden && isCurrent) void e.currentTarget.play().catch(() => {});
+        }}
         ontimeupdate={(e) => handleVideoTime(e.currentTarget, vs, aMeta)}
       ></video>
     {:else if frame.bgAsset && url && isImage(frame.bgAsset)}

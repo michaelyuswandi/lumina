@@ -5,6 +5,7 @@ mod display;
 mod import;
 mod luxora;
 mod media;
+#[cfg(target_os = "macos")]
 mod menu;
 mod ndi;
 mod state;
@@ -79,13 +80,21 @@ use state::AppState;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    tauri::Builder::default()
+    let mut builder = tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
-        .plugin(tauri_plugin_opener::init())
-        .menu(menu::build_app_menu)
-        .on_menu_event(|app, event| menu::handle_menu_event(app, event.id().as_ref()))
-        .register_uri_scheme_protocol("media", |ctx, req| {
-            handle_media_request(ctx.app_handle(), req)
+        .plugin(tauri_plugin_opener::init());
+    #[cfg(target_os = "macos")]
+    {
+        builder = builder
+            .menu(menu::build_app_menu)
+            .on_menu_event(|app, event| menu::handle_menu_event(app, event.id().as_ref()));
+    }
+    builder
+        .register_asynchronous_uri_scheme_protocol("media", |ctx, req, responder| {
+            let app = ctx.app_handle().clone();
+            tauri::async_runtime::spawn_blocking(move || {
+                responder.respond(handle_media_request(&app, req));
+            });
         })
         .setup(|app| {
             let data_dir = app.path().app_data_dir().ok();

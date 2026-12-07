@@ -1,6 +1,7 @@
 <script lang="ts">
   import Icon from "../../../components/ui/Icon.svelte";
   import IconButton from "../../../components/ui/IconButton.svelte";
+  import { fmtMod, fmtShiftMod } from "../../../lib/shortcuts";
   import { formatTransitionSummary } from "../../../lib/transitions";
   import type { PresentationItem } from "../../../lib/types";
 
@@ -66,8 +67,8 @@
       {/if}
     {/if}
     <div class="seg-grp">
-      <IconButton icon="undo" tooltip="Undo" shortcut="⌘Z" variant="ghost" disabled={!canUndo} onclick={onUndo} />
-      <IconButton icon="redo" tooltip="Redo" shortcut="⇧⌘Z" variant="ghost" disabled={!canRedo} onclick={onRedo} />
+      <IconButton icon="undo" tooltip="Undo" shortcut={fmtMod("Z")} variant="ghost" disabled={!canUndo} onclick={onUndo} />
+      <IconButton icon="redo" tooltip="Redo" shortcut={fmtShiftMod("Z")} variant="ghost" disabled={!canRedo} onclick={onRedo} />
     </div>
   </div>
 
@@ -128,14 +129,14 @@
     <div class="sep"></div>
 
     <div class="seg-grp">
-      <IconButton icon="save" label="Save" tooltip="Save Deck" shortcut="⌘S" variant="ghost" onclick={() => onSave(false, autoPushOnSave && isCurrentlyLive)} />
+      <IconButton icon="save" label="Save" tooltip="Save Deck" shortcut={fmtMod("S")} variant="ghost" onclick={() => onSave(false, autoPushOnSave && isCurrentlyLive)} />
       <IconButton icon="calendar-plus" label="Schedule" tooltip="Save & Add to Service Schedule" variant="ghost" onclick={() => onSave(true, autoPushOnSave && isCurrentlyLive)} />
     </div>
     <IconButton
       icon="cast"
       label={isCurrentlyLive ? "Push Live" : "Go Live"}
       tooltip="Save & Project Immediately"
-      shortcut="⇧⌘↵"
+      shortcut={fmtShiftMod("↵")}
       variant="live"
       onclick={() => onSave(true, true)}
     />

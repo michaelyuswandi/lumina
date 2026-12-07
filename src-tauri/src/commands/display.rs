@@ -13,7 +13,7 @@ pub fn get_displays(app: AppHandle) -> Result<Vec<DisplayInfo>, String> {
 }
 
 #[tauri::command]
-pub fn toggle_output_window(
+pub async fn toggle_output_window(
     app: AppHandle,
     state: State<'_, AppState>,
     hub: State<'_, WebServerHub>,
@@ -30,7 +30,7 @@ pub fn toggle_output_window(
 }
 
 #[tauri::command]
-pub fn toggle_stage_window(
+pub async fn toggle_stage_window(
     app: AppHandle,
     state: State<'_, AppState>,
     hub: State<'_, WebServerHub>,
@@ -47,7 +47,7 @@ pub fn toggle_stage_window(
 }
 
 #[tauri::command]
-pub fn set_stage_display(
+pub async fn set_stage_display(
     app: AppHandle,
     state: State<'_, AppState>,
     hub: State<'_, WebServerHub>,
@@ -63,7 +63,7 @@ pub fn set_stage_display(
 }
 
 #[tauri::command]
-pub fn set_stage_placement(
+pub async fn set_stage_placement(
     app: AppHandle,
     state: State<'_, AppState>,
     hub: State<'_, WebServerHub>,
@@ -99,7 +99,7 @@ pub fn update_stage_control(
 }
 
 #[tauri::command]
-pub fn set_output_display(
+pub async fn set_output_display(
     app: AppHandle,
     state: State<'_, AppState>,
     hub: State<'_, WebServerHub>,
@@ -153,7 +153,7 @@ pub(crate) fn ensure_output_open_if_auto_live(
 }
 
 #[tauri::command]
-pub fn set_output_placement(
+pub async fn set_output_placement(
     app: AppHandle,
     state: State<'_, AppState>,
     hub: State<'_, WebServerHub>,

@@ -23,9 +23,9 @@ export async function pickMediaFiles(kind: MediaKind | "all"): Promise<string[]>
     return Array.isArray(selected) ? selected : [selected];
   }
   const filterMap: Record<MediaKind, { name: string; extensions: string[] }> = {
-    bgVideo: { name: "Video Backgrounds", extensions: ["mp4", "mov", "m4v", "webm"] },
+    bgVideo: { name: "Video Backgrounds", extensions: ["mp4", "mov", "m4v", "webm", "mkv", "wmv"] },
     bgImage: { name: "Image Backgrounds", extensions: ["png", "jpg", "jpeg", "webp"] },
-    clipVideo: { name: "Video Clips", extensions: ["mp4", "mov", "m4v", "webm"] },
+    clipVideo: { name: "Video Clips", extensions: ["mp4", "mov", "m4v", "webm", "mkv", "wmv"] },
     audio: { name: "Audio Files", extensions: ["mp3", "wav", "m4a", "aac", "ogg", "flac"] },
     logo: { name: "Church Logo", extensions: ["png", "jpg", "jpeg", "webp", "svg"] },
     liveInput: { name: "HTML Web Page", extensions: ["html", "htm"] },

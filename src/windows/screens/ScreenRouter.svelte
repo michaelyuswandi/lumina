@@ -38,10 +38,23 @@
   });
 
   onMount(() => {
+    let disposed = false;
     let unlisten: (() => void) | undefined;
     void (async () => {
+      for (let attempt = 0; attempt < 3; attempt++) {
+        try {
+          snapshot = await api.getSnapshot();
+          loadError = null;
+          break;
+        } catch (err) {
+          loadError = err instanceof Error ? err.message : String(err);
+          if (attempt < 2 && !disposed) {
+            await new Promise((r) => setTimeout(r, 150));
+          }
+        }
+      }
+      if (disposed) return;
       try {
-        snapshot = await api.getSnapshot();
         unlisten = await onProjectionUpdated(
           (next) => {
             snapshot = next;
@@ -53,7 +66,10 @@
         loadError = err instanceof Error ? err.message : String(err);
       }
     })();
-    return () => unlisten?.();
+    return () => {
+      disposed = true;
+      unlisten?.();
+    };
   });
 </script>
 
@@ -81,9 +97,16 @@
     <div class="paused-title">Connecting to Lumina…</div>
     <div class="paused-sub">{loadError}</div>
   </div>
+{:else if !isTransparentObs}
+  <div class="loading-black"></div>
 {/if}
 
 <style>
+  .loading-black {
+    width: 100vw;
+    height: 100vh;
+    background: #000000;
+  }
   .empty-transparent {
     width: 100vw;
     height: 100vh;

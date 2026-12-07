@@ -67,11 +67,10 @@ export class DualAudioEngine {
       }
     };
     el.addEventListener("loadedmetadata", onReady);
-    el.addEventListener("canplay", () => {
-      if (slotIdx === this.activeSlot) this.snapToTrimIn(el);
-    });
-    el.addEventListener("ended", () => {
-      if (slotIdx === this.activeSlot) this.handleEndReached();
+    el.addEventListener("canplay", () => { if (slotIdx === this.activeSlot) this.snapToTrimIn(el); });
+    el.addEventListener("ended", () => { if (slotIdx === this.activeSlot) this.handleEndReached(); });
+    el.addEventListener("error", () => {
+      if (el.crossOrigin) { el.removeAttribute("crossorigin"); if (el.src) { el.load(); if (this.currentDeck?.playing && slotIdx === this.activeSlot) void el.play().catch(() => {}); } }
     });
     return el;
   }

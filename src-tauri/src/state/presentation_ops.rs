@@ -1,60 +1,9 @@
+use super::go_live_ops::slide_max_reveal_step;
 use super::models::{
     MediaKind, PresentationItem, ProjectionSnapshot, ScheduleEntry, Slide, SlideVideoSettings,
     TransitionConfig, TransitionSpec,
 };
 use super::projection::{build_snapshot, AppState, EngineData};
-
-pub(super) fn slide_max_reveal_step(slide: &Slide) -> usize {
-    slide.elements.iter().map(|el| el.motion.reveal_step as usize).max().unwrap_or(0)
-}
-
-pub(super) fn apply_step_live(data: &mut EngineData, delta: isize, wrap: bool) {
-    let Some(item) = &data.live_frozen_item else { return };
-    let len = item.slides.len();
-    if len == 0 {
-        return;
-    }
-    let max_step = item
-        .slides
-        .get(data.live_slide_index)
-        .map(slide_max_reveal_step)
-        .unwrap_or(0);
-
-    if delta == 1 && data.live_reveal_step < max_step {
-        data.live_reveal_step += 1;
-        return;
-    }
-    if delta == -1 && data.live_reveal_step > 0 {
-        data.live_reveal_step -= 1;
-        return;
-    }
-
-    let mut next_idx = data.live_slide_index;
-    for step_try in 0..len {
-        let cand = if wrap {
-            (((next_idx as isize + delta) % len as isize + len as isize) % len as isize) as usize
-        } else {
-            let raw = next_idx as isize + delta;
-            if raw < 0 || raw >= len as isize { break; }
-            raw as usize
-        };
-        next_idx = cand;
-        if !item.slides.get(cand).map(|s| s.disabled).unwrap_or(false) { break; }
-        if step_try + 1 == len { return; }
-    }
-
-    if next_idx == data.live_slide_index && delta < 0 {
-        data.live_reveal_step = 0;
-        return;
-    }
-
-    data.live_slide_index = next_idx;
-    data.live_reveal_step = if delta == -1 {
-        item.slides.get(next_idx).map(slide_max_reveal_step).unwrap_or(0)
-    } else {
-        0
-    };
-}
 
 fn mutate_item<F: FnMut(&mut PresentationItem)>(
     data: &mut EngineData,

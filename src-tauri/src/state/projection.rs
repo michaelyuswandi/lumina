@@ -225,7 +225,7 @@ impl AppState {
 
     pub fn step_live_wrapped(&self, delta: isize, wrap: bool) -> Result<ProjectionSnapshot, String> {
         let mut data = self.inner.write().map_err(|_| "State lock poisoned".to_string())?;
-        super::presentation_ops::apply_step_live(&mut data, delta, wrap);
+        super::go_live_ops::apply_step_live(&mut data, delta, wrap);
         Ok(build_snapshot(&data))
     }
 

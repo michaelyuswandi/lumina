@@ -1,6 +1,100 @@
 use super::ephemeral_ops::find_any_item;
-use super::models::OverrideMode;
+use super::models::{OverrideMode, Slide};
 use super::projection::EngineData;
+
+pub(super) fn slide_max_reveal_step(slide: &Slide) -> usize {
+    slide.elements.iter().map(|el| el.motion.reveal_step as usize).max().unwrap_or(0)
+}
+
+pub(super) fn apply_step_live(data: &mut EngineData, delta: isize, wrap: bool) {
+    let Some(item) = &data.live_frozen_item else { return };
+    let len = item.slides.len();
+    if len == 0 || delta == 0 {
+        return;
+    }
+    let sync_preview = data.preview_item_id == data.live_item_id;
+    let max_step = item
+        .slides
+        .get(data.live_slide_index)
+        .map(slide_max_reveal_step)
+        .unwrap_or(0);
+
+    if delta == 1 && data.live_reveal_step < max_step {
+        data.live_reveal_step += 1;
+        if sync_preview {
+            data.preview_slide_index = data.live_slide_index;
+        }
+        return;
+    }
+    if delta == -1 && data.live_reveal_step > 0 {
+        data.live_reveal_step -= 1;
+        if sync_preview {
+            data.preview_slide_index = data.live_slide_index;
+        }
+        return;
+    }
+
+    let next_idx = if wrap {
+        let mut cur = data.live_slide_index;
+        let mut found = None;
+        for _ in 0..len {
+            let cand = (((cur as isize + delta) % len as isize + len as isize) % len as isize) as usize;
+            cur = cand;
+            if !item.slides.get(cand).map(|s| s.disabled).unwrap_or(false) {
+                found = Some(cand);
+                break;
+            }
+        }
+        match found {
+            Some(idx) => idx,
+            None => return,
+        }
+    } else {
+        let raw = data.live_slide_index as isize + delta;
+        let found = if raw < 0 {
+            (0..len).find(|&i| !item.slides[i].disabled)
+        } else if raw >= len as isize {
+            (0..len).rev().find(|&i| !item.slides[i].disabled)
+        } else {
+            let dir = delta.signum();
+            let mut pos = raw;
+            let mut hit = None;
+            while pos >= 0 && pos < len as isize {
+                let u = pos as usize;
+                if !item.slides[u].disabled {
+                    hit = Some(u);
+                    break;
+                }
+                pos += dir;
+            }
+            hit
+        };
+        match found {
+            Some(idx) => idx,
+            None => return,
+        }
+    };
+
+    if next_idx == data.live_slide_index {
+        if delta < 0 {
+            data.live_reveal_step = 0;
+        }
+        if sync_preview {
+            data.preview_slide_index = data.live_slide_index;
+        }
+        return;
+    }
+
+    data.live_slide_index = next_idx;
+    data.live_reveal_step = if delta == -1 {
+        item.slides.get(next_idx).map(slide_max_reveal_step).unwrap_or(0)
+    } else {
+        0
+    };
+    if sync_preview {
+        data.preview_slide_index = next_idx;
+    }
+}
 
 pub(super) fn apply_go_live(
     data: &mut EngineData,
@@ -44,4 +138,27 @@ pub(super) fn apply_go_live(
         super::prop_ops::apply_schedule_prop_cues(data);
     }
     Ok(())
+}
+
+pub(super) fn apply_jump_live_section(data: &mut EngineData, prefix: &str) {
+    let wanted = prefix.trim().to_ascii_uppercase();
+    let Some(item) = &data.live_frozen_item else { return };
+    let matches: Vec<usize> = item
+        .slides
+        .iter()
+        .enumerate()
+        .filter(|(_, s)| !s.disabled && s.label.to_ascii_uppercase().starts_with(&wanted))
+        .map(|(i, _)| i)
+        .collect();
+    let Some(&first) = matches.first() else { return };
+    let idx = matches
+        .iter()
+        .position(|&i| i == data.live_slide_index)
+        .map(|pos| matches[(pos + 1) % matches.len()])
+        .unwrap_or(first);
+    data.live_slide_index = idx;
+    data.live_reveal_step = 0;
+    if data.preview_item_id == data.live_item_id {
+        data.preview_slide_index = idx;
+    }
 }

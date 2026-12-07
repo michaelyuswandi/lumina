@@ -1,13 +1,21 @@
 <script lang="ts">
   import type { LuminaDragPayload } from "../../lib/drag";
-  import { loadStoredNum, saveStoredNum, startSplitDrag } from "../../lib/split";
+  import { loadStoredNum, saveStoredNum, startSplitDrag, type LibTab } from "../../lib/split";
   import type { MediaAsset, PresentationItem, PresentationTemplate, ProjectionSnapshot, ScheduleEntry, SlideTheme } from "../../lib/types";
   import LibraryTabs from "./LibraryTabs.svelte";
   import SchedulePanel from "./SchedulePanel.svelte";
+  import SlideDeck from "./SlideDeck.svelte";
   import SplitHandle from "./SplitHandle.svelte";
 
   interface Props {
-    snapshot?: ProjectionSnapshot | null;
+    snapshot: ProjectionSnapshot;
+    previewItem: PresentationItem | null;
+    previewClip: MediaAsset | null;
+    activePreviewSeek: number | null;
+    activeLibTab: LibTab;
+    libOpen: boolean;
+    onSelectLibTab: (tab: LibTab) => void;
+    onToggleLibOpen: () => void;
     schedule: ScheduleEntry[];
     library: PresentationItem[];
     media: MediaAsset[];
@@ -62,10 +70,22 @@
     onOpenTemplateEditor: (templateId?: string) => void;
     onInspectMedia: (asset: MediaAsset) => void;
     onSnapshot: (snap: ProjectionSnapshot) => void;
+    onSelectSlide: (idx: number) => void;
+    onGoLiveSlide: (idx: number, seekSeconds?: number | null) => void;
+    onPreviewVideoTime: (itemId: string, seconds: number) => void;
+    onDeleteSong: (itemId: string) => void;
+    onClearItemBg: (itemId: string) => void;
+    onClearItemAudio: (itemId: string) => void;
+    onSetSlideBg: (itemId: string, slideIdx: number, mediaId: string | null) => void;
+    onToggleDeckStream: (item: PresentationItem) => void;
+    onSetDeckLoop: (item: PresentationItem, sec: number) => void;
+    onToggleSlideStream: (item: PresentationItem, slideIdx: number) => void;
+    onOpenTransitions: (item: PresentationItem | null) => void;
   }
 
   let {
-    snapshot = null, schedule, library, media, templates, theme, activeTemplateId, collections, mediaCollections,
+    snapshot, previewItem, previewClip, activePreviewSeek, activeLibTab, libOpen, onSelectLibTab, onToggleLibOpen,
+    schedule, library, media, templates, theme, activeTemplateId, collections, mediaCollections,
     previewItemId, liveItemId, globalBgMediaId, audioTrackId,
     onPreviewItem, onGoLiveItem, onContextItem, onMoveSchedule, onRemoveSchedule, onAddToSchedule,
     onDropToSchedule, onDropBgToItem, onDropAudioToItem, onDropTemplateToItem, onSaveSchedule, onExportBundle, onOpenSchedule, onClearSchedule, onAddTempSchedule, onAddSection, onUpdateSection,
@@ -73,33 +93,66 @@
     onImportPaths, onRemoveMedia, onProjectMedia, onCreateImageDeck, onSetBgForItem, onSetBgGlobal,
     onLoadAudio, onQueueAudio, onToggleMediaFavorite, onSetMediaCollections, onCreateMediaCollection,
     onDeleteMediaCollection, onSetActiveTemplate, onApplyTemplateToPreview, onOpenTemplateEditor, onInspectMedia, onSnapshot,
+    onSelectSlide, onGoLiveSlide, onPreviewVideoTime, onDeleteSong, onClearItemBg, onClearItemAudio, onSetSlideBg,
+    onToggleDeckStream, onSetDeckLoop, onToggleSlideStream, onOpenTransitions,
   }: Props = $props();
 
-  let sidebarEl = $state<HTMLElement | null>(null);
-  let schPx = $state(loadStoredNum("lumina.schH", 260, 110, 560));
+  let areaEl = $state<HTMLElement | null>(null);
+  let leftColW = $state(loadStoredNum("lumina.opLeftW", 292, 220, 460));
+  let libH = $state(loadStoredNum("lumina.libH", 286, 160, 560));
 </script>
 
-<aside bind:this={sidebarEl} class="pane sidebar" style:grid-template-rows="{schPx}px 7px minmax(0, 1fr)">
-  <SchedulePanel
-    {schedule} {library} {previewItemId} {liveItemId}
-    luxoraEnabled={Boolean(snapshot?.luxoraConfig?.enabled)}
-    luxoraCues={snapshot?.luxoraCues}
-    {onPreviewItem} {onGoLiveItem} {onContextItem} {onMoveSchedule} {onRemoveSchedule}
-    {onDropToSchedule} {onDropBgToItem} {onDropAudioToItem} {onDropTemplateToItem}
-    {onSaveSchedule} {onExportBundle} {onOpenSchedule} {onClearSchedule} {onAddTempSchedule} {onAddSection} {onUpdateSection}
-  />
+<div
+  bind:this={areaEl}
+  class="left-center-area"
+  style:grid-template-rows={libOpen ? `minmax(180px, 1fr) 7px ${libH}px` : "minmax(0, 1fr) 30px"}
+>
+  <div class="top-split" style:grid-template-columns="{leftColW}px 7px minmax(260px, 1fr)">
+    <section class="pane schedule-pane">
+      <SchedulePanel
+        {schedule} {library} {previewItemId} {liveItemId}
+        luxoraEnabled={Boolean(snapshot.luxoraConfig?.enabled)}
+        luxoraCues={snapshot.luxoraCues}
+        {onPreviewItem} {onGoLiveItem} {onContextItem} {onMoveSchedule} {onRemoveSchedule}
+        {onDropToSchedule} {onDropBgToItem} {onDropAudioToItem} {onDropTemplateToItem}
+        {onSaveSchedule} {onExportBundle} {onOpenSchedule} {onClearSchedule} {onAddTempSchedule} {onAddSection} {onUpdateSection}
+      />
+    </section>
 
-  <SplitHandle
-    axis="y"
-    label="Resize schedule and library"
-    onDragStart={(e) => {
-      const maxH = Math.max(220, (sidebarEl?.clientHeight ?? 680) - 160);
-      startSplitDrag("y", e, schPx, 110, maxH, 1, (v) => (schPx = v), (v) => saveStoredNum("lumina.schH", v));
-    }}
-  />
+    <SplitHandle
+      axis="x"
+      label="Resize schedule and slide deck"
+      onDragStart={(e) => {
+        const maxW = Math.max(280, (areaEl?.clientWidth ?? 900) - 300);
+        startSplitDrag("x", e, leftColW, 220, maxW, 1, (v) => (leftColW = v), (v) => saveStoredNum("lumina.opLeftW", v));
+      }}
+    />
+
+    <SlideDeck
+      {snapshot} item={previewItem} clipAsset={previewClip}
+      previewVideoSeconds={activePreviewSeek}
+      {onSelectSlide} {onGoLiveSlide} {onPreviewVideoTime}
+      {onEditSong} {onEditDeck} {onDeleteSong}
+      {onClearItemBg} {onClearItemAudio} {onSetSlideBg}
+      {onToggleDeckStream} {onSetDeckLoop} {onToggleSlideStream} {onOpenTransitions}
+    />
+  </div>
+
+  {#if libOpen}
+    <SplitHandle
+      axis="y"
+      label="Resize workspace and library"
+      onDragStart={(e) => {
+        const maxH = Math.max(220, (areaEl?.clientHeight ?? 720) - 200);
+        startSplitDrag("y", e, libH, 160, maxH, -1, (v) => (libH = v), (v) => saveStoredNum("lumina.libH", v));
+      }}
+    />
+  {/if}
 
   <LibraryTabs
-    {snapshot} {library} {media} {templates} {theme} {activeTemplateId} {collections} {mediaCollections} {previewItemId} {globalBgMediaId} {audioTrackId}
+    {snapshot} activeTab={activeLibTab} {libOpen}
+    onSelectTab={onSelectLibTab} onToggleOpen={onToggleLibOpen}
+    {library} {media} {templates} {theme} {activeTemplateId} {collections} {mediaCollections} {previewItemId} {globalBgMediaId} {audioTrackId}
     {onPreviewItem} {onGoLiveItem} {onContextItem} {onAddToSchedule} {onNewSong} {onEditSong} {onNewDeck} {onEditDeck}
     {onToggleFavorite} {onCreateCollection} {onDeleteCollection}
     {onImportMedia} {onImportPaths} {onRemoveMedia} {onProjectMedia} {onCreateImageDeck}
@@ -108,8 +161,10 @@
     {onSetActiveTemplate} {onApplyTemplateToPreview} {onOpenTemplateEditor} {onInspectMedia} {onSnapshot}
     {onDropBgToItem} {onDropAudioToItem} {onDropTemplateToItem}
   />
-</aside>
+</div>
 
 <style>
-  .sidebar { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; overflow: hidden; user-select: none; -webkit-user-select: none; }
+  .left-center-area { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; min-height: 0; overflow: hidden; }
+  .top-split { display: grid; min-width: 0; min-height: 0; overflow: hidden; }
+  .schedule-pane { min-width: 0; min-height: 0; overflow: hidden; }
 </style>

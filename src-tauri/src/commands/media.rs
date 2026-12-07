@@ -28,7 +28,7 @@ pub fn add_live_input(app: AppHandle, state: State<'_, AppState>, hub: State<'_,
 }
 
 #[tauri::command]
-pub fn project_media_clip(app: AppHandle, state: State<'_, AppState>, media_id: String, target: String, index: Option<usize>) -> Result<ProjectionSnapshot, String> {
+pub async fn project_media_clip(app: AppHandle, state: State<'_, AppState>, media_id: String, target: String, index: Option<usize>) -> Result<ProjectionSnapshot, String> {
     let is_live = target == "live";
     let mut snap = state.project_media_clip(media_id, target, index)?;
     if is_live {

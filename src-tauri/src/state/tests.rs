@@ -275,3 +275,21 @@ fn bible_fts_reference_and_projection_work() {
 
     let _ = std::fs::remove_file(&tmp);
 }
+
+#[test]
+fn verse3_returns_to_verse1_and_syncs_preview() {
+    let state = AppState::default();
+    let s3 = state.go_live_live(Some("song-besar-setiamu".into()), Some(2)).unwrap();
+    assert_eq!((s3.live.slide_index, s3.preview_slide_index), (2, 2));
+
+    let s2 = state.step_live_wrapped_live(-1, false).unwrap();
+    assert_eq!((s2.live.slide_index, s2.preview_slide_index), (1, 1));
+
+    let s1 = state.step_live_wrapped_live(-1, false).unwrap();
+    assert_eq!((s1.live.slide_index, s1.preview_slide_index), (0, 0));
+
+    let back_to_3 = state.go_live_live(Some("song-besar-setiamu".into()), Some(2)).unwrap();
+    assert_eq!(back_to_3.live.slide_index, 2);
+    let jump_v = state.jump_live_section_live("V").unwrap();
+    assert_eq!((jump_v.live.slide_index, jump_v.preview_slide_index), (0, 0));
+}

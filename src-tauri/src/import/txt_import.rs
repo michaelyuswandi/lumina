@@ -8,8 +8,9 @@ pub fn parse_txt_files(paths: &[String]) -> Result<Vec<PresentationItem>, String
     let mut items = Vec::new();
     for raw_path in paths {
         let p = Path::new(raw_path);
-        let content = std::fs::read_to_string(p)
+        let raw_content = std::fs::read_to_string(p)
             .map_err(|e| format!("Failed reading {}: {e}", p.display()))?;
+        let content = raw_content.replace("\r\n", "\n").replace('\r', "\n");
         let file_stem = p
             .file_stem()
             .and_then(|s| s.to_str())
@@ -67,5 +68,21 @@ fn make_txt_item(title: &str, body: &str, seq: usize) -> PresentationItem {
         background_preset: "slate-amber".into(),
         slides: parse_lyrics_to_slides(body),
         ..Default::default()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parses_crlf_batched_txt_songs() {
+        let tmp = std::env::temp_dir().join(format!("sli-txt-crlf-{}.txt", std::process::id()));
+        std::fs::write(&tmp, "# Lagu Satu\r\n[Verse 1]\r\nBaris 1\r\n---\r\n# Lagu Dua\r\n[Chorus]\r\nBaris 2\r\n").unwrap();
+        let items = parse_txt_files(&[tmp.to_string_lossy().to_string()]).unwrap();
+        assert_eq!(items.len(), 2);
+        assert_eq!(items[0].title, "Lagu Satu");
+        assert_eq!(items[1].title, "Lagu Dua");
+        let _ = std::fs::remove_file(&tmp);
     }
 }

@@ -2,6 +2,7 @@
   import Icon from "../../components/ui/Icon.svelte";
   import IconButton from "../../components/ui/IconButton.svelte";
   import type { AlignMode, DistributeMode } from "../../lib/canvasGeometry";
+  import { fmtMod } from "../../lib/shortcuts";
   import type { MediaAsset, PresentationItem, ProjectionSnapshot, Slide, SlideElement } from "../../lib/types";
   import BuildOrderPanel from "./presentation/BuildOrderPanel.svelte";
   import LayersPanel from "./presentation/LayersPanel.svelte";
@@ -82,7 +83,7 @@
     <div class="ins-head">
       <span class="ins-title tabular">{selectedElements.length} SELECTED</span>
       <div class="ins-acts">
-        <IconButton icon="copy" tooltip="Duplicate Selected (⌘D)" onclick={onDuplicateElements} />
+        <IconButton icon="copy" tooltip="Duplicate Selected ({fmtMod('D')})" onclick={onDuplicateElements} />
         <IconButton icon="trash" tooltip="Delete Selected (Del)" variant="danger" onclick={onDeleteElements} />
       </div>
     </div>
@@ -95,7 +96,7 @@
       <div class="ins-acts">
         <IconButton icon="arrow-up-to-line" tooltip="Bring to Front" variant="ghost" onclick={() => bringToEdge(true)} />
         <IconButton icon="arrow-down-to-line" tooltip="Send to Back" variant="ghost" onclick={() => bringToEdge(false)} />
-        <IconButton icon="copy" tooltip="Duplicate (⌘D)" onclick={onDuplicateElements} />
+        <IconButton icon="copy" tooltip="Duplicate ({fmtMod('D')})" onclick={onDuplicateElements} />
         <IconButton icon="trash" tooltip="Delete (Del)" variant="danger" onclick={onDeleteElements} />
       </div>
     </div>

@@ -1,5 +1,13 @@
+import { getCurrentWindow } from "@tauri-apps/api/window";
+import { isTauriRuntime } from "./ipc";
+
 export type UiThemePref = "dark" | "light" | "system";
 export type EffectiveUiTheme = "dark" | "light";
+
+function syncNativeWindowTheme(theme: EffectiveUiTheme): void {
+  if (!isTauriRuntime) return;
+  void getCurrentWindow().setTheme(theme).catch(() => {});
+}
 
 const STORAGE_KEY = "lumina.uiTheme";
 let mediaCleanup: (() => void) | null = null;
@@ -34,6 +42,7 @@ export function applyUiTheme(pref: UiThemePref, isOutputScreen = false): void {
   if (typeof document === "undefined") return;
   if (isOutputScreen) {
     document.documentElement.dataset.theme = "dark";
+    syncNativeWindowTheme("dark");
     return;
   }
   try {
@@ -41,6 +50,7 @@ export function applyUiTheme(pref: UiThemePref, isOutputScreen = false): void {
   } catch {}
   const effective = resolveEffectiveTheme(pref);
   document.documentElement.dataset.theme = effective;
+  syncNativeWindowTheme(effective);
   notifyListeners(effective, pref);
 
   if (mediaCleanup) {
@@ -52,6 +62,7 @@ export function applyUiTheme(pref: UiThemePref, isOutputScreen = false): void {
     const onChange = () => {
       const next: EffectiveUiTheme = mq.matches ? "light" : "dark";
       document.documentElement.dataset.theme = next;
+      syncNativeWindowTheme(next);
       notifyListeners(next, "system");
     };
     mq.addEventListener("change", onChange);

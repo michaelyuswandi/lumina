@@ -15,7 +15,7 @@ pub fn detect_media_kind(path: &Path) -> MediaKind {
         .unwrap_or("")
         .to_ascii_lowercase();
     match ext.as_str() {
-        "mp4" | "m4v" | "mov" | "webm" | "mkv" | "avi" => MediaKind::ClipVideo,
+        "mp4" | "m4v" | "mov" | "webm" | "mkv" | "avi" | "wmv" | "ts" | "m2ts" => MediaKind::ClipVideo,
         "mp3" | "wav" | "m4a" | "aac" | "ogg" | "flac" => MediaKind::Audio,
         _ => MediaKind::BgImage,
     }

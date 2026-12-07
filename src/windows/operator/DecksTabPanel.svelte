@@ -1,11 +1,17 @@
 <script lang="ts">
+  import GridSizeControl from "../../components/ui/GridSizeControl.svelte";
   import Icon from "../../components/ui/Icon.svelte";
   import IconButton from "../../components/ui/IconButton.svelte";
   import { importPresentationFiles } from "../../lib/deckImport";
   import { beginLuminaDrag } from "../../lib/drag";
   import { pickPresentationFiles } from "../../lib/presentationApi";
+  import { loadGridSize, saveStoredStr, type GridSize } from "../../lib/split";
   import type { PresentationItem, ProjectionSnapshot } from "../../lib/types";
   import AiDeckModal from "./AiDeckModal.svelte";
+  import LibraryRail, { type RailFilterItem } from "./LibraryRail.svelte";
+
+  type DeckFilter = "all" | "fav" | "presentation" | "image" | "stream" | "room";
+  type DeckViewMode = "list" | "grid";
 
   interface Props {
     library: PresentationItem[];
@@ -26,18 +32,42 @@
   }: Props = $props();
 
   let query = $state("");
+  let filter = $state<DeckFilter>("all");
+  let viewMode = $state<DeckViewMode>(localStorage.getItem("lumina.decksView") === "grid" ? "grid" : "list");
+  let gridSize = $state<GridSize>(loadGridSize("lumina.decksGridSize", "m"));
+  const DECK_GRID_MIN: Record<GridSize, number> = { xs: 140, s: 180, m: 220, l: 280 };
   let importing = $state(false);
   let showAiModal = $state(false);
   let statusMsg = $state<string | null>(null);
+
+  function setView(m: DeckViewMode) { viewMode = m; localStorage.setItem("lumina.decksView", m); }
+  function setGridSize(sz: GridSize) { gridSize = sz; saveStoredStr("lumina.decksGridSize", sz); }
 
   let decks = $derived(
     library.filter((i) => i.kind === "presentation" || i.kind === "image" || i.kind === "announcement"),
   );
 
+  let railItems = $derived<RailFilterItem[]>([
+    { id: "all", label: "All Decks", icon: "layers", count: decks.length },
+    { id: "fav", label: "Favorites", icon: "star", count: decks.filter((d) => d.isFavorite).length, tone: "fav" },
+    { id: "presentation", label: "Presentations", icon: "file-text", count: decks.filter((d) => d.kind === "presentation").length },
+    { id: "image", label: "Image / Warta", icon: "image", count: decks.filter((d) => d.kind === "image" || d.kind === "announcement").length },
+    { id: "stream", label: "Stream Enabled", icon: "cast", count: decks.filter((d) => d.sendToStream !== false).length },
+    { id: "room", label: "Room Only", icon: "monitor", count: decks.filter((d) => d.sendToStream === false).length },
+  ]);
+
   let filtered = $derived.by(() => {
+    const base = decks.filter((d) => {
+      if (filter === "fav") return d.isFavorite;
+      if (filter === "presentation") return d.kind === "presentation";
+      if (filter === "image") return d.kind === "image" || d.kind === "announcement";
+      if (filter === "stream") return d.sendToStream !== false;
+      if (filter === "room") return d.sendToStream === false;
+      return true;
+    });
     const q = query.trim().toLowerCase();
-    if (!q) return decks;
-    return decks.filter(
+    if (!q) return base;
+    return base.filter(
       (d) =>
         d.title.toLowerCase().includes(q) ||
         d.author.toLowerCase().includes(q) ||
@@ -66,101 +96,89 @@
   }
 </script>
 
-<div class="decks-wrap">
-  <div class="decks-toolbar">
-    <input class="search-input" type="search" placeholder="Search decks…" bind:value={query} />
-    <IconButton icon="plus" label="New" tooltip="Create New Presentation Deck" onclick={onNewDeck} />
-    <IconButton icon="sparkles" label="AI" tooltip="AI / Smart Deck Builder" variant="primary" onclick={() => (showAiModal = true)} />
-    <IconButton icon="folder-input" label={importing ? "…" : "Import"} tooltip="Import PDF, PPTX, Images, or Video" disabled={importing} onclick={handleImport} />
-  </div>
+<div class="decks-split">
+  <LibraryRail items={railItems} activeId={filter} onSelect={(id) => (filter = id as DeckFilter)} />
 
-  {#if statusMsg}
-    <div class="imp-status">{statusMsg}</div>
-  {/if}
+  <div class="decks-wrap">
+    <div class="decks-toolbar">
+      <input class="search-input" type="search" placeholder="Search decks…" bind:value={query} />
+      <div class="seg" role="group" aria-label="Deck layout">
+        <button type="button" class="seg-btn" class:active={viewMode === "list"} title="List View" onclick={() => setView("list")}><Icon name="list" size={11} /></button>
+        <button type="button" class="seg-btn" class:active={viewMode === "grid"} title="Grid View" onclick={() => setView("grid")}><Icon name="layout-grid" size={11} /></button>
+      </div>
+      {#if viewMode === "grid"}<GridSizeControl value={gridSize} onChange={setGridSize} title="Deck Card Size" />{/if}
+      <IconButton icon="plus" label="New" tooltip="Create New Presentation Deck" onclick={onNewDeck} />
+      <IconButton icon="sparkles" label="AI" tooltip="AI / Smart Deck Builder" variant="primary" onclick={() => (showAiModal = true)} />
+      <IconButton icon="folder-input" label={importing ? "…" : "Import"} tooltip="Import PDF, PPTX, Images, or Video" disabled={importing} onclick={handleImport} />
+    </div>
 
-  <div class="scroll-area list">
-    {#each filtered as deck (deck.id)}
-      <div
-        class="row"
-        class:is-preview={previewItemId === deck.id}
-        role="button"
-        tabindex="0"
-        onpointerdown={(e) => beginLuminaDrag(e, { kind: "item", itemId: deck.id }, deck.title)}
-        onclick={() => onPreviewItem(deck.id)}
-        ondblclick={() => onGoLiveItem(deck.id)}
-        oncontextmenu={(e) => { e.preventDefault(); onContextItem(deck, e.clientX, e.clientY); }}
-        onkeydown={(e) => { if (e.key === "Enter") onGoLiveItem(deck.id); }}
-      >
-        <button
-          type="button"
-          class="fav-btn"
-          class:on={deck.isFavorite}
-          title={deck.isFavorite ? "Remove Favorite" : "Favorite Deck"}
-          onclick={(e) => { e.stopPropagation(); onToggleFavorite(deck.id); }}
-        >
-          <Icon name="star" size={12} filled={deck.isFavorite} />
-        </button>
-        <div class="meta">
-          <div class="title">{deck.title}</div>
-          <div class="sub tabular">
-            {deck.slides.length}s
-            <span class="tag" class:room={deck.sendToStream === false}>
-              {deck.sendToStream === false ? "ROOM" : "STRM"}
-            </span>
-            {#if deck.loopEnabled}
-              <span class="tag loop">
-                <Icon name="repeat" size={9} /> {deck.loopIntervalSec ?? 8}s
-              </span>
-            {/if}
+    {#if statusMsg}<div class="imp-status">{statusMsg}</div>{/if}
+
+    <div class="scroll-area list">
+      <div class:decks-grid={viewMode === "grid"} style:--deck-min="{DECK_GRID_MIN[gridSize]}px">
+        {#each filtered as deck (deck.id)}
+          <div
+            class={viewMode === "grid" ? "deck-card" : "row"}
+            class:is-preview={previewItemId === deck.id}
+            role="button"
+            tabindex="0"
+            onpointerdown={(e) => beginLuminaDrag(e, { kind: "item", itemId: deck.id }, deck.title)}
+            onclick={() => onPreviewItem(deck.id)}
+            ondblclick={() => onGoLiveItem(deck.id)}
+            oncontextmenu={(e) => { e.preventDefault(); onContextItem(deck, e.clientX, e.clientY); }}
+            onkeydown={(e) => { if (e.key === "Enter") onGoLiveItem(deck.id); }}
+          >
+            <button type="button" class="fav-btn" class:on={deck.isFavorite} title={deck.isFavorite ? "Remove Favorite" : "Favorite Deck"} onclick={(e) => { e.stopPropagation(); onToggleFavorite(deck.id); }}>
+              <Icon name="star" size={12} filled={deck.isFavorite} />
+            </button>
+            <div class="meta">
+              <div class="title">{deck.title}</div>
+              <div class="sub tabular">
+                {deck.slides.length} sl
+                <span class="tag" class:room={deck.sendToStream === false}>{deck.sendToStream === false ? "ROOM" : "STRM"}</span>
+                {#if deck.loopEnabled}<span class="tag loop"><Icon name="repeat" size={9} /> {deck.loopIntervalSec ?? 8}s</span>{/if}
+              </div>
+            </div>
+            <button type="button" class="row-edit-btn" title="Edit Deck" onclick={(e) => { e.stopPropagation(); onEditDeck(deck); }}><Icon name="pencil" size={11} /></button>
+            <button type="button" class="btn-icon" title="Add to Schedule" onclick={(e) => { e.stopPropagation(); onAddToSchedule(deck.id); }}><Icon name="plus" size={12} /></button>
           </div>
-        </div>
-        <button
-          type="button"
-          class="row-edit-btn"
-          title="Edit Deck"
-          onclick={(e) => { e.stopPropagation(); onEditDeck(deck); }}
-        >
-          <Icon name="pencil" size={11} />
-        </button>
-        <button
-          type="button"
-          class="btn-icon"
-          title="Add to Schedule"
-          onclick={(e) => { e.stopPropagation(); onAddToSchedule(deck.id); }}
-        >
-          <Icon name="plus" size={12} />
-        </button>
+        {:else}
+          <div class="empty-note">No presentation decks yet. Click <strong>New</strong> or <strong>Import</strong> (.pdf, .pptx, images, videos).</div>
+        {/each}
       </div>
-    {:else}
-      <div class="empty-note">
-        No presentation decks yet. Click <strong>New</strong> or <strong>Import</strong> (.pdf, .pptx, images, videos).
-      </div>
-    {/each}
-  </div>
+    </div>
 
-  {#if showAiModal}
-    <AiDeckModal onClose={() => (showAiModal = false)} {onSnapshot} />
-  {/if}
+    {#if showAiModal}<AiDeckModal onClose={() => (showAiModal = false)} {onSnapshot} />{/if}
+  </div>
 </div>
 
 <style>
-  .decks-wrap { display: flex; flex-direction: column; flex: 1; min-height: 0; overflow: hidden; }
-  .decks-toolbar { display: flex; align-items: center; gap: 4px; padding: 6px 8px; border-bottom: 1px solid var(--border-hairline); }
-  .search-input { width: 0; flex: 1 1 0; min-width: 0; height: 25px; padding: 0 7px; border: 1px solid var(--border-strong); border-radius: 5px; background: var(--bg-well); font-size: 12px; outline: none; }
-  .imp-status { padding: 4px 8px; font-size: 10.5px; color: var(--badge-blue-fg); background: var(--badge-blue-bg); border-bottom: 1px solid var(--border-hairline); }
-  .list { padding: 3px 0; overflow-x: hidden; }
-  .row { display: flex; align-items: center; gap: 6px; min-width: 0; padding: 5px 8px; border-left: 2px solid transparent; cursor: grab; user-select: none; }
+  .decks-split { display: flex; flex: 1; min-width: 0; min-height: 0; overflow: hidden; }
+  .decks-wrap { display: flex; flex-direction: column; flex: 1; min-width: 0; min-height: 0; overflow: hidden; }
+  .decks-toolbar { display: flex; align-items: center; gap: 6px; padding: 6px 10px; border-bottom: 1px solid var(--border-hairline); }
+  .search-input { width: 0; flex: 1 1 0; max-width: 340px; min-width: 100px; height: 24px; padding: 0 8px; border: 1px solid var(--border-strong); border-radius: 5px; background: var(--bg-well); font-size: 12px; outline: none; margin-right: auto; }
+  .seg { display: inline-flex; border: 1px solid var(--border-strong); border-radius: 4px; overflow: hidden; background: var(--bg-well); flex-shrink: 0; }
+  .seg-btn { display: inline-flex; align-items: center; justify-content: center; height: 22px; padding: 0 7px; border: none; border-right: 1px solid var(--border-hairline); background: transparent; color: var(--text-secondary); cursor: pointer; }
+  .seg-btn:last-child { border-right: none; }
+  .seg-btn.active { background: var(--bg-control-hover); color: var(--text-primary); }
+  .imp-status { padding: 4px 10px; font-size: 10.5px; color: var(--badge-blue-fg); background: var(--badge-blue-bg); border-bottom: 1px solid var(--border-hairline); }
+  .list { padding: 4px 0; overflow-x: hidden; }
+  .decks-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--deck-min, 220px), 1fr)); gap: 7px; padding: 8px 10px; }
+  .deck-card { display: flex; align-items: center; gap: 7px; padding: 8px 10px; border: 1px solid var(--border-hairline); border-radius: 6px; background: var(--bg-well); cursor: grab; user-select: none; min-width: 0; }
+  .deck-card:hover { border-color: var(--border-strong); background: var(--bg-row-hover); }
+  .deck-card.is-preview { border-color: var(--accent-preview); background: var(--bg-row-selected); }
+  .row { display: flex; align-items: center; gap: 7px; min-width: 0; padding: 5px 10px; border-left: 2px solid transparent; border-bottom: 1px solid var(--border-hairline); cursor: grab; user-select: none; }
   .row:hover { background: var(--bg-row-hover); }
   .row.is-preview { background: var(--bg-row-selected); border-left-color: var(--accent-preview); }
   .fav-btn { width: 16px; height: 16px; padding: 0; border: none; background: transparent; color: var(--text-muted); cursor: pointer; flex-shrink: 0; opacity: 0.45; display: inline-flex; align-items: center; justify-content: center; }
   .fav-btn.on { color: #fbbf24; opacity: 1; }
   .meta { flex: 1; min-width: 0; pointer-events: none; }
   .title { font-size: 12px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .sub { display: flex; align-items: center; gap: 4px; font-size: 10px; color: var(--text-secondary); margin-top: 1px; }
+  .sub { display: flex; align-items: center; gap: 4px; font-size: 10px; color: var(--text-secondary); margin-top: 2px; }
   .tag { display: inline-flex; align-items: center; gap: 2px; font-family: var(--font-mono); font-size: 9px; font-weight: 600; padding: 0 4px; border-radius: 3px; background: var(--badge-green-bg); color: var(--badge-green-fg); }
   .tag.room { background: var(--badge-amber-bg); color: var(--badge-amber-fg); }
   .tag.loop { background: var(--badge-blue-bg); color: var(--badge-blue-fg); }
   .row-edit-btn { opacity: 0; width: 20px; height: 20px; padding: 0; border: 1px solid var(--border-strong); border-radius: 4px; background: var(--bg-control); color: var(--text-secondary); cursor: pointer; flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center; }
-  .row:hover .row-edit-btn, .is-preview .row-edit-btn { opacity: 1; }
-  .empty-note { padding: 24px 12px; text-align: center; font-size: 11px; color: var(--text-muted); line-height: 1.5; }
+  .row:hover .row-edit-btn, .deck-card:hover .row-edit-btn, .is-preview .row-edit-btn { opacity: 1; }
+  .empty-note { grid-column: 1 / -1; padding: 24px 12px; text-align: center; font-size: 11px; color: var(--text-muted); line-height: 1.5; }
 </style>

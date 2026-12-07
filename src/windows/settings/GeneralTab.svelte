@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { fmtMod } from "../../lib/shortcuts";
   import type { ProjectionSnapshot } from "../../lib/types";
   import { applyUiScale, getUiScale, UI_SCALE_OPTIONS } from "../../lib/uiTheme";
 
@@ -34,7 +35,7 @@
       <div class="stg-row">
         <div class="stg-info">
           <div class="stg-title">UI Scale (Text &amp; Controls)</div>
-          <div class="stg-sub">Enlarge operator text, buttons, and panels without affecting Audience/Stage outputs (⌘+ / ⌘- / ⌘0)</div>
+          <div class="stg-sub">Enlarge operator text, buttons, and panels without affecting Audience/Stage outputs ({fmtMod("+")} / {fmtMod("-")} / {fmtMod("0")})</div>
         </div>
         <div class="stg-ctrl">
           <button type="button" class="btn btn-compact" onclick={() => setScale(uiScale - 0.1)}>−</button>

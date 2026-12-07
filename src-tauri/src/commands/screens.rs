@@ -39,7 +39,7 @@ pub(crate) fn apply_screen_runtime(
 }
 
 #[tauri::command]
-pub fn toggle_screen(
+pub async fn toggle_screen(
     app: AppHandle,
     state: State<'_, AppState>,
     hub: State<'_, WebServerHub>,
@@ -57,7 +57,7 @@ pub fn toggle_screen(
 }
 
 #[tauri::command]
-pub fn upsert_screen(
+pub async fn upsert_screen(
     app: AppHandle,
     state: State<'_, AppState>,
     hub: State<'_, WebServerHub>,

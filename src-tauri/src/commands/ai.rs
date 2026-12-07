@@ -10,8 +10,25 @@ fn normalize_base(base_url: &str) -> String {
     }
 }
 
+fn curl_binary() -> String {
+    #[cfg(target_os = "windows")]
+    {
+        if let Ok(root) = std::env::var("SystemRoot") {
+            let sys_curl = std::path::PathBuf::from(root).join(r"System32\curl.exe");
+            if sys_curl.is_file() {
+                return sys_curl.to_string_lossy().into_owned();
+            }
+        }
+        return "curl.exe".to_string();
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        "curl".to_string()
+    }
+}
+
 fn run_curl_post(url: &str, api_key: &str, body: &str) -> Result<(u16, String), String> {
-    let mut cmd = Command::new("curl");
+    let mut cmd = Command::new(curl_binary());
     crate::ndi::hide_console_window(&mut cmd);
     cmd.arg("-sS")
         .arg("-m")
@@ -134,7 +151,7 @@ pub async fn ai_list_models(base_url: String, api_key: String) -> Result<Vec<Str
     tauri::async_runtime::spawn_blocking(move || {
         let base = normalize_base(&base_url);
         let url = format!("{base}/models");
-        let mut cmd = Command::new("curl");
+        let mut cmd = Command::new(curl_binary());
         crate::ndi::hide_console_window(&mut cmd);
         cmd.arg("-sS").arg("-m").arg("8");
         if !api_key.trim().is_empty() {

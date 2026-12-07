@@ -1,7 +1,7 @@
 pub mod screen;
 
 use serde::Serialize;
-use tauri::{AppHandle, LogicalPosition, LogicalSize, Monitor, PhysicalPosition, PhysicalSize, WebviewWindow};
+use tauri::{AppHandle, Monitor, PhysicalPosition, PhysicalSize, WebviewWindow};
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -44,6 +44,16 @@ pub fn list_displays(app: &AppHandle) -> Result<Vec<DisplayInfo>, String> {
         .collect())
 }
 
+fn friendly_display_name(raw_name: &str, idx: usize) -> String {
+    if let Some(rest) = raw_name.strip_prefix("\\\\.\\DISPLAY") {
+        if !rest.is_empty() && rest.chars().all(|c| c.is_ascii_digit()) {
+            return format!("Display {rest}");
+        }
+        return format!("Display {}", idx + 1);
+    }
+    raw_name.to_string()
+}
+
 fn monitor_to_info(
     idx: usize,
     m: &Monitor,
@@ -52,12 +62,13 @@ fn monitor_to_info(
 ) -> DisplayInfo {
     let raw_name = m.name().cloned().unwrap_or_else(|| format!("Display {}", idx + 1));
     let id = monitor_unique_id(idx, m, all);
+    let name = friendly_display_name(&raw_name, idx);
     let pos = m.position();
     let size = m.size();
     let is_primary = primary_name.map(|p| p == raw_name).unwrap_or(idx == 0);
     DisplayInfo {
         id,
-        name: raw_name,
+        name,
         width: size.width,
         height: size.height,
         x: pos.x,
@@ -79,16 +90,17 @@ pub(crate) fn apply_bounds_sized(
     let scale = monitor.scale_factor().max(1.0);
 
     if windowed {
-        let logical_mon_x = pos.x as f64 / scale;
-        let logical_mon_y = pos.y as f64 / scale;
-        let logical_mon_w = size.width as f64 / scale;
-        let logical_mon_h = size.height as f64 / scale;
-        let target_x = logical_mon_x + (logical_mon_w - win_w - 24.0).max(24.0);
-        let target_y = logical_mon_y + (logical_mon_h - win_h - 48.0).max(48.0);
-        win.set_size(LogicalSize::new(win_w, win_h))
+        let phys_w = (win_w * scale).round().max(320.0) as u32;
+        let phys_h = (win_h * scale).round().max(180.0) as u32;
+        let pad_x = (24.0 * scale).round() as i32;
+        let pad_y = (48.0 * scale).round() as i32;
+        let target_x = pos.x + (size.width as i32 - phys_w as i32 - pad_x).max(pad_x);
+        let target_y = pos.y + (size.height as i32 - phys_h as i32 - pad_y).max(pad_y);
+        win.set_position(PhysicalPosition::new(target_x, target_y))
             .map_err(|e| e.to_string())?;
-        win.set_position(LogicalPosition::new(target_x, target_y))
+        win.set_size(PhysicalSize::new(phys_w, phys_h))
             .map_err(|e| e.to_string())?;
+        let _ = win.set_size(PhysicalSize::new(phys_w, phys_h));
     } else {
         win.set_position(PhysicalPosition::new(pos.x, pos.y))
             .map_err(|e| e.to_string())?;

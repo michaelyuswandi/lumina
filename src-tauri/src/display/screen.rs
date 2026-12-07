@@ -1,4 +1,5 @@
-use tauri::{AppHandle, Manager, Monitor, WebviewUrl, WebviewWindowBuilder, WindowEvent};
+use tauri::window::Color;
+use tauri::{AppHandle, Manager, Monitor, Theme, WebviewUrl, WebviewWindowBuilder, WindowEvent};
 
 use crate::state::{AppState, ObsBgMode, OutputPlacement, OutputScreen, ScreenRole};
 
@@ -91,10 +92,13 @@ pub fn open_or_update_screen_window(
         let _ = existing.set_always_on_top(!use_windowed);
         apply_bounds_sized(&existing, &monitor, use_windowed, win_w, win_h)?;
         let _ = existing.show();
+        if !use_windowed {
+            let _ = apply_bounds_sized(&existing, &monitor, false, win_w, win_h);
+        }
         return Ok(chosen_id);
     }
 
-    let url = WebviewUrl::App(format!("index.html#/screen/{}", screen.id).into());
+    let url = WebviewUrl::App("index.html".into());
     let transparent = screen.role == ScreenRole::Obs && screen.obs_bg_mode == ObsBgMode::Transparent;
     let mut builder = WebviewWindowBuilder::new(app, &label, url)
         .title(format!("Lumina — {}", screen.name))
@@ -104,7 +108,13 @@ pub fn open_or_update_screen_window(
         .resizable(use_windowed)
         .always_on_top(!use_windowed)
         .skip_taskbar(!use_windowed)
-        .additional_browser_args("--autoplay-policy=no-user-gesture-required");
+        .visible(false)
+        .focused(false)
+        .theme(Some(Theme::Dark));
+
+    if !transparent {
+        builder = builder.background_color(Color(0, 0, 0, 255));
+    }
 
     if use_windowed {
         builder = builder.inner_size(win_w, win_h);
@@ -114,7 +124,16 @@ pub fn open_or_update_screen_window(
         .build()
         .map_err(|e| format!("Failed to create screen window '{}': {e}", screen.name))?;
 
+    #[cfg(not(target_os = "macos"))]
+    {
+        let _ = win.remove_menu();
+    }
+
     apply_bounds_sized(&win, &monitor, use_windowed, win_w, win_h)?;
+    let _ = win.show();
+    if !use_windowed {
+        let _ = apply_bounds_sized(&win, &monitor, false, win_w, win_h);
+    }
 
     let app_handle = app.clone();
     let sid = screen.id.clone();

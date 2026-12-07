@@ -11,6 +11,24 @@ export function saveStoredNum(key: string, val: number): void {
   try { localStorage.setItem(key, String(Math.round(val))); } catch {}
 }
 
+export function loadStoredStr(key: string, fallback: string): string {
+  try { return localStorage.getItem(key) ?? fallback; } catch { return fallback; }
+}
+
+export function saveStoredStr(key: string, val: string): void {
+  try { localStorage.setItem(key, val); } catch {}
+}
+
+export type GridSize = "xs" | "s" | "m" | "l";
+
+export function loadGridSize(key: string, fallback: GridSize = "m"): GridSize {
+  const raw = loadStoredStr(key, fallback);
+  return raw === "xs" || raw === "s" || raw === "m" || raw === "l" ? raw : fallback;
+}
+
+export type LibTab = "songs" | "decks" | "bible" | "media" | "props" | "templates";
+export const LIB_TAB_IDS: readonly LibTab[] = ["songs", "decks", "bible", "media", "props", "templates"];
+
 export function startSplitDrag(
   axis: "x" | "y",
   startEvent: PointerEvent,

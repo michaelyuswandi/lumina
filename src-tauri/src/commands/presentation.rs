@@ -7,7 +7,7 @@ use crate::state::{
 use super::emit_snapshot;
 
 #[tauri::command]
-pub fn upsert_presentation_deck(
+pub async fn upsert_presentation_deck(
     app: AppHandle,
     state: State<'_, AppState>,
     item: PresentationItem,

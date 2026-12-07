@@ -41,7 +41,7 @@ pub fn import_bible_file(
 }
 
 #[tauri::command]
-pub fn project_bible_verses(
+pub async fn project_bible_verses(
     app: AppHandle,
     state: State<'_, AppState>,
     verses: Vec<BibleVerse>,

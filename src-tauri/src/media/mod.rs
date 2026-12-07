@@ -19,17 +19,38 @@ pub fn mime_for_path(path: &Path) -> &'static str {
         .to_ascii_lowercase();
     match ext.as_str() {
         "mp4" | "m4v" => "video/mp4",
+        #[cfg(target_os = "windows")]
+        "mov" => "video/mp4",
+        #[cfg(not(target_os = "windows"))]
         "mov" => "video/quicktime",
         "webm" => "video/webm",
+        "mkv" => "video/x-matroska",
+        "avi" => "video/x-msvideo",
+        "wmv" => "video/x-ms-wmv",
+        "ts" | "m2ts" => "video/mp2t",
         "png" => "image/png",
         "jpg" | "jpeg" => "image/jpeg",
         "webp" => "image/webp",
+        "gif" => "image/gif",
+        "svg" => "image/svg+xml",
         "mp3" => "audio/mpeg",
         "wav" => "audio/wav",
         "m4a" | "aac" => "audio/mp4",
         "ogg" => "audio/ogg",
+        "flac" => "audio/flac",
         _ => "application/octet-stream",
     }
+}
+
+fn effective_mime<'a>(path: &Path, stored: &'a str) -> &'a str {
+    if stored.is_empty() || stored == "application/octet-stream" {
+        return mime_for_path(path);
+    }
+    #[cfg(target_os = "windows")]
+    if stored == "video/quicktime" {
+        return "video/mp4";
+    }
+    stored
 }
 
 /// Serve registered media assets via `media://` with HTTP 206 Range support
@@ -118,7 +139,8 @@ fn build_media_response_inner(
         return empty_status(StatusCode::NOT_FOUND);
     };
 
-    serve_local_file(Path::new(&asset.path), asset.mime.as_str(), range_header, head_only)
+    let file_path = Path::new(&asset.path);
+    serve_local_file(file_path, effective_mime(file_path, asset.mime.as_str()), range_header, head_only)
 }
 
 fn serve_local_file(file_path: &Path, mime: &str, range_header: Option<&str>, head_only: bool) -> Response<Vec<u8>> {
@@ -136,7 +158,9 @@ fn serve_local_file(file_path: &Path, mime: &str, range_header: Option<&str>, he
         }
         return Response::builder()
             .status(StatusCode::RANGE_NOT_SATISFIABLE)
+            .header(header::ACCEPT_RANGES, "bytes")
             .header(header::CONTENT_RANGE, format!("bytes */{total_len}"))
+            .header(header::ACCESS_CONTROL_ALLOW_ORIGIN, "*")
             .body(Vec::new())
             .unwrap_or_else(|_| empty_status(StatusCode::INTERNAL_SERVER_ERROR));
     }
@@ -152,6 +176,7 @@ fn serve_local_file(file_path: &Path, mime: &str, range_header: Option<&str>, he
             .header(header::ACCEPT_RANGES, "bytes")
             .header(header::CONTENT_LENGTH, total_len.to_string())
             .header(header::ACCESS_CONTROL_ALLOW_ORIGIN, "*")
+            .header(header::ACCESS_CONTROL_EXPOSE_HEADERS, "Content-Range, Content-Length, Accept-Ranges")
             .body(Vec::new())
             .unwrap_or_else(|_| empty_status(StatusCode::INTERNAL_SERVER_ERROR));
     }
@@ -167,6 +192,7 @@ fn serve_local_file(file_path: &Path, mime: &str, range_header: Option<&str>, he
         .header(header::ACCEPT_RANGES, "bytes")
         .header(header::CONTENT_LENGTH, buf.len().to_string())
         .header(header::ACCESS_CONTROL_ALLOW_ORIGIN, "*")
+        .header(header::ACCESS_CONTROL_EXPOSE_HEADERS, "Content-Range, Content-Length, Accept-Ranges")
         .body(buf)
         .unwrap_or_else(|_| empty_status(StatusCode::INTERNAL_SERVER_ERROR))
 }
@@ -197,6 +223,7 @@ fn build_partial_response(
         .header(header::CONTENT_RANGE, format!("bytes {start}-{end}/{total_len}"))
         .header(header::CONTENT_LENGTH, chunk_len.to_string())
         .header(header::ACCESS_CONTROL_ALLOW_ORIGIN, "*")
+        .header(header::ACCESS_CONTROL_EXPOSE_HEADERS, "Content-Range, Content-Length, Accept-Ranges")
         .body(buf)
         .unwrap_or_else(|_| empty_status(StatusCode::INTERNAL_SERVER_ERROR))
 }
@@ -233,6 +260,26 @@ fn parse_range(header_val: &str, total_len: u64) -> Option<(u64, u64)> {
 fn empty_status(status: StatusCode) -> Response<Vec<u8>> {
     Response::builder()
         .status(status)
+        .header(header::ACCESS_CONTROL_ALLOW_ORIGIN, "*")
+        .header(header::ACCESS_CONTROL_ALLOW_METHODS, "GET, HEAD, OPTIONS")
         .body(Vec::new())
         .unwrap_or_default()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn mime_covers_svg_flac_mkv_and_416_includes_cors() {
+        assert_eq!(mime_for_path(Path::new("logo.SVG")), "image/svg+xml");
+        assert_eq!(mime_for_path(Path::new("bgm.flac")), "audio/flac");
+        assert_eq!(mime_for_path(Path::new("clip.mkv")), "video/x-matroska");
+        let tmp = std::env::temp_dir().join(format!("sli-media-416-{}.mp4", std::process::id()));
+        std::fs::write(&tmp, b"12345").unwrap();
+        let resp = serve_local_file(&tmp, "video/mp4", Some("bytes=999-"), false);
+        assert_eq!(resp.status(), StatusCode::RANGE_NOT_SATISFIABLE);
+        assert_eq!(resp.headers().get(header::ACCESS_CONTROL_ALLOW_ORIGIN).unwrap(), "*");
+        let _ = std::fs::remove_file(&tmp);
+    }
 }

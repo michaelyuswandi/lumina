@@ -3,6 +3,13 @@ import { propApi } from "./propApi";
 import type { ProjectionSnapshot, StatePayload } from "./types";
 import { applyUiScale, stepUiScale } from "./uiTheme";
 
+export const isMacPlatform =
+  typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
+export const MOD_KEY = isMacPlatform ? "⌘" : "Ctrl";
+export const SHIFT_KEY = isMacPlatform ? "⇧" : "Shift";
+export const fmtMod = (key: string) => (isMacPlatform ? `⌘${key}` : `Ctrl+${key}`);
+export const fmtShiftMod = (key: string) => (isMacPlatform ? `⇧⌘${key}` : `Ctrl+Shift+${key}`);
+
 function isEditableTarget(target: HTMLElement | null): boolean {
   if (!target) return false;
   const tag = target.tagName;
@@ -14,6 +21,12 @@ function isEditableTarget(target: HTMLElement | null): boolean {
   return false;
 }
 
+export interface OperatorShortcutExtras {
+  onOpenSettings?: () => void;
+  onOpenSchedule?: () => void;
+  onSaveSchedule?: () => void;
+}
+
 export function handleOperatorKeydown(
   e: KeyboardEvent,
   modalOpen: boolean,
@@ -21,34 +34,47 @@ export function handleOperatorKeydown(
   onCloseModal: () => void,
   runAction: (promise: Promise<StatePayload>) => void,
   onGoLive?: () => void,
+  onToggleLibrary?: () => void,
+  onSelectLibTab?: (index: number) => void,
+  extra?: OperatorShortcutExtras,
 ): void {
-  if ((e.metaKey || e.ctrlKey) && !e.altKey) {
+  const target = e.target as HTMLElement | null;
+  if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey) {
     if (e.key === "=" || e.key === "+") { e.preventDefault(); stepUiScale(0.1); return; }
     if (e.key === "-" || e.key === "_") { e.preventDefault(); stepUiScale(-0.1); return; }
     if (e.key === "0") { e.preventDefault(); applyUiScale(1); return; }
+    if (e.key === "," && !isEditableTarget(target) && extra?.onOpenSettings) { e.preventDefault(); extra.onOpenSettings(); return; }
+    if (!modalOpen && e.key.toLowerCase() === "o" && extra?.onOpenSchedule) { e.preventDefault(); extra.onOpenSchedule(); return; }
+    if (!modalOpen && e.key.toLowerCase() === "s" && extra?.onSaveSchedule) { e.preventDefault(); extra.onSaveSchedule(); return; }
+    if (!modalOpen && e.key.toLowerCase() === "l" && onToggleLibrary) { e.preventDefault(); onToggleLibrary(); return; }
+    if (!modalOpen && /^[1-6]$/.test(e.key) && onSelectLibTab) { e.preventDefault(); onSelectLibTab(Number(e.key) - 1); return; }
   }
   if (modalOpen) {
     if (e.key === "Escape") onCloseModal();
     return;
   }
-  const target = e.target as HTMLElement | null;
   if (isEditableTarget(target)) return;
 
-  if (e.key === "ArrowRight" || e.key === "ArrowDown" || e.key === " ") {
+  if (e.key === "ArrowRight" || e.key === "ArrowDown" || e.key === " " || e.key === "PageDown") {
     e.preventDefault();
+    e.stopPropagation();
     runAction(api.stepLiveSlide(1));
-  } else if (e.key === "ArrowLeft" || e.key === "ArrowUp") {
+  } else if (e.key === "ArrowLeft" || e.key === "ArrowUp" || e.key === "PageUp") {
     e.preventDefault();
+    e.stopPropagation();
     runAction(api.stepLiveSlide(-1));
   } else if (e.key === "Home" && snapshot?.live.item) {
     e.preventDefault();
+    e.stopPropagation();
     runAction(api.goLive(snapshot.live.item.id, 0));
   } else if (e.key === "End" && snapshot?.live.item) {
     e.preventDefault();
+    e.stopPropagation();
     const last = Math.max(0, snapshot.live.item.slides.length - 1);
     runAction(api.goLive(snapshot.live.item.id, last));
   } else if (e.key === "Enter" && !target?.closest(".ctx-menu")) {
     e.preventDefault();
+    e.stopPropagation();
     if (onGoLive) onGoLive();
     else runAction(api.goLive());
   } else if (e.key === "F1") {

@@ -1,9 +1,11 @@
 <script lang="ts">
   import { untrack } from "svelte";
+  import GridSizeControl from "../../components/ui/GridSizeControl.svelte";
   import Icon from "../../components/ui/Icon.svelte";
   import { dropZone } from "../../lib/drag";
   import { mediaUrl } from "../../lib/ipc";
   import { formatLuxoraCueLabel, resolveEffectiveSlideLuxoraCue, resolveVideoDramaSync } from "../../lib/luxoraApi";
+  import { loadGridSize, saveStoredStr, type GridSize } from "../../lib/split";
   import { resolveItemStyle } from "../../lib/style";
   import { isSlideSentToStream, maxRevealStep, type MediaAsset, type PresentationItem, type ProjectionSnapshot } from "../../lib/types";
   import StageCanvas from "../output/StageCanvas.svelte";
@@ -42,22 +44,18 @@
     return curItem.kind !== "video" && p.kind === "media" && p.category !== "audio";
   }
 
-  let viewMode = $state<ViewMode>(
-    (localStorage.getItem("lumina.deckView") as ViewMode) === "list" ? "list" : "grid",
-  );
+  let viewMode = $state<ViewMode>((localStorage.getItem("lumina.deckView") as ViewMode) === "list" ? "list" : "grid");
+  let gridSize = $state<GridSize>(loadGridSize("lumina.deckGridSize", "m"));
+  const SLIDE_GRID_CSS: Record<GridSize, [number, number]> = { xs: [112, 7], s: [152, 9], m: [205, 12], l: [275, 14] };
   let confirmDeleteId = $state<string | null>(null);
 
   $effect(() => {
     const id = item?.id ?? null;
-    if (id !== untrack(() => confirmDeleteId)) {
-      confirmDeleteId = null;
-    }
+    if (id !== untrack(() => confirmDeleteId)) confirmDeleteId = null;
   });
 
-  function setViewMode(mode: ViewMode) {
-    viewMode = mode;
-    localStorage.setItem("lumina.deckView", mode);
-  }
+  const setViewMode = (mode: ViewMode) => { viewMode = mode; localStorage.setItem("lumina.deckView", mode); };
+  const setGridSize = (sz: GridSize) => { gridSize = sz; saveStoredStr("lumina.deckGridSize", sz); };
 
   let clipUrl = $derived(mediaUrl(clipAsset?.id ?? item?.clipMediaId));
   let baseStyle = $derived(resolveItemStyle(item, snapshot));
@@ -76,6 +74,30 @@
     });
     return list;
   });
+
+  function handleSlideClick(idx: number, e: MouseEvent) {
+    if (item && liveItemId === item.id) {
+      onGoLiveSlide(idx);
+    } else if (e.detail <= 1) {
+      onSelectSlide(idx);
+    }
+  }
+  function handleSlideKey(idx: number, e: KeyboardEvent) {
+    if (e.key === "Enter") { e.preventDefault(); e.stopPropagation(); onGoLiveSlide(idx); }
+  }
+  function slideDropHandlers(idx: number) {
+    return {
+      onOver: (p: { kind: string; category?: string }) => {
+        if (item && canDropSlideBg(p, item)) { dropSlideIdx = idx; return true; }
+        return false;
+      },
+      onLeave: () => { if (dropSlideIdx === idx) dropSlideIdx = null; },
+      onDrop: (p: { kind: string; category?: string; mediaId?: string }) => {
+        dropSlideIdx = null;
+        if (item && canDropSlideBg(p, item) && p.kind === "media" && p.mediaId) onSetSlideBg(item.id, idx, p.mediaId);
+      },
+    };
+  }
 </script>
 
 <main class="pane deck-pane">
@@ -92,6 +114,9 @@
           <button class="seg-btn" class:active={viewMode === "grid"} title="Grid View" aria-label="Grid View" onclick={() => setViewMode("grid")}><Icon name="layout-grid" size={12} /></button>
           <button class="seg-btn" class:active={viewMode === "list"} title="List View" aria-label="List View" onclick={() => setViewMode("list")}><Icon name="list" size={12} /></button>
         </div>
+        {#if viewMode === "grid"}
+          <GridSizeControl value={gridSize} onChange={setGridSize} title="Slide Thumbnail Size" />
+        {/if}
       {/if}
       <DeckToolbar
         {item}
@@ -147,20 +172,10 @@
             class:drop-bg={dropSlideIdx === idx}
             role="button"
             tabindex="0"
-            onclick={() => onSelectSlide(idx)}
-            ondblclick={() => onGoLiveSlide(idx)}
-            use:dropZone={{
-              onOver: (p) => {
-                if (canDropSlideBg(p, item)) { dropSlideIdx = idx; return true; }
-                return false;
-              },
-              onLeave: () => { if (dropSlideIdx === idx) dropSlideIdx = null; },
-              onDrop: (p) => {
-                dropSlideIdx = null;
-                if (canDropSlideBg(p, item) && p.kind === "media") onSetSlideBg(item.id, idx, p.mediaId);
-              },
-            }}
-            onkeydown={(e) => { if (e.key === "Enter") onGoLiveSlide(idx); }}
+            onclick={(e) => handleSlideClick(idx, e)}
+            ondblclick={() => { if (liveItemId !== item.id) onGoLiveSlide(idx); }}
+            onkeydown={(e) => handleSlideKey(idx, e)}
+            use:dropZone={slideDropHandlers(idx)}
           >
             <span class="row-idx tabular">{idx + 1}</span>
             <span class="stanza-tag">{slide.label}</span>
@@ -175,7 +190,7 @@
         {/each}
       </div>
     {:else if item}
-      <div class="slide-grid">
+      <div class="slide-grid size-{gridSize}" style:--grid-min="{SLIDE_GRID_CSS[gridSize][0]}px" style:--grid-gap="{SLIDE_GRID_CSS[gridSize][1]}px">
         {#each item.slides as slide, idx (`${slide.id}-${idx}`)}
           {@const isPreview = snapshot.previewSlideIndex === idx}
           {@const isLive = liveItemId === item.id && liveSlideIndex === idx}
@@ -188,20 +203,10 @@
             class:drop-bg={dropSlideIdx === idx}
             role="button"
             tabindex="0"
-            onclick={() => onSelectSlide(idx)}
-            ondblclick={() => onGoLiveSlide(idx)}
-            use:dropZone={{
-              onOver: (p) => {
-                if (canDropSlideBg(p, item)) { dropSlideIdx = idx; return true; }
-                return false;
-              },
-              onLeave: () => { if (dropSlideIdx === idx) dropSlideIdx = null; },
-              onDrop: (p) => {
-                dropSlideIdx = null;
-                if (canDropSlideBg(p, item) && p.kind === "media") onSetSlideBg(item.id, idx, p.mediaId);
-              },
-            }}
-            onkeydown={(e) => { if (e.key === "Enter") onGoLiveSlide(idx); }}
+            onclick={(e) => handleSlideClick(idx, e)}
+            ondblclick={() => { if (liveItemId !== item.id) onGoLiveSlide(idx); }}
+            onkeydown={(e) => handleSlideKey(idx, e)}
+            use:dropZone={slideDropHandlers(idx)}
           >
             <StageCanvas style={slideStyle} text={slide.lines} {item} {slide} playVideoBg={false} revealStep={999} animateMotion={false} />
             <div class="slide-top">
@@ -255,7 +260,9 @@
   .sec-btn.is-live { border-color: var(--accent-live); background: rgba(229, 72, 77, 0.22); }
 
   .deck-scroll { padding: 12px; }
-  .slide-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(205px, 1fr)); gap: 12px; }
+  .slide-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--grid-min, 205px), 1fr)); gap: var(--grid-gap, 12px); }
+  .slide-grid.size-xs .slide-card { padding: 4px 5px; }
+  .slide-grid.size-xs .stanza-tag, .slide-grid.size-xs .live-mark { font-size: 8.5px; padding: 0 4px; }
   .slide-card { position: relative; display: flex; flex-direction: column; justify-content: space-between; aspect-ratio: 16 / 9; padding: 6px 8px; border: 1px solid var(--border-strong); border-radius: 6px; text-align: left; cursor: pointer; overflow: hidden; }
   .slide-card:hover { border-color: rgba(255, 255, 255, 0.35); }
   .slide-card.is-preview { box-shadow: 0 0 0 2px var(--accent-preview); border-color: var(--accent-preview); }

@@ -27,6 +27,8 @@
 
   let videoEl = $state<HTMLVideoElement | null>(null);
   let curTime = $state(0);
+  let loadErr = $state<string | null>(null);
+  $effect(() => { clipUrl; loadErr = null; });
 
   let trimIn = $derived(Math.max(0, meta?.trimStartSec ?? 0));
   let isCuedLater = $derived(curTime > trimIn + 0.25);
@@ -65,15 +67,19 @@
 </script>
 
 <div class="clip-preview-wrap">
+  {#key clipUrl}
   <video
     bind:this={videoEl}
     class="clip-preview"
     src={clipUrl}
     controls
     muted
+    playsinline
     preload="metadata"
+    onerror={() => { loadErr = "Video gagal diputar. Di Windows, pastikan file memakai codec MP4 (H.264/VP9) atau file masih ada."; }}
     onloadedmetadata={(e) => {
       const el = e.currentTarget;
+      loadErr = null;
       const target = previewSeekSeconds !== null && previewSeekSeconds > 0.05 ? Math.max(trimIn, previewSeekSeconds) : trimIn;
       if (target > 0.05) el.currentTime = target;
       curTime = target;
@@ -82,6 +88,8 @@
     onseeked={(e) => syncTime(e.currentTarget)}
     ontimeupdate={(e) => syncTime(e.currentTarget)}
   ></video>
+  {/key}
+  {#if loadErr}<div class="clip-err">{loadErr}</div>{/if}
   <div class="clip-footer">
     <span class="clip-hint">
       Scrub to cue start point • <span class="kbd">⏎</span> Forward to Live
@@ -119,4 +127,5 @@
   .forward-btn { background: var(--badge-live-bg); border-color: var(--badge-live-border); color: var(--badge-live-fg); font-weight: 600; }
   .forward-btn:hover { filter: brightness(1.06); }
   .drama-on { border-color: var(--accent-preview); background: rgba(59, 130, 246, 0.18); color: #dbeafe; }
+  .clip-err { padding: 6px 10px; border-radius: 5px; border: 1px solid var(--badge-live-border); background: var(--badge-live-bg); color: var(--badge-live-fg); font-size: 11.5px; }
 </style>

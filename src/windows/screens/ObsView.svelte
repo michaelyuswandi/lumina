@@ -172,20 +172,13 @@
   {:else if !sentToStream}
     <!-- Slide marked Room Only: keep clean transparent/chroma/black frame on stream -->
   {:else if mode === "live" && isVideoClip && clipUrl}
-    <video
-      bind:this={clipEl}
-      class="obs-full-video"
-      src={clipUrl}
-      muted
-      playsinline
-      preload="auto"
-      onloadedmetadata={(e) => {
-        const target = syncTime ?? snapshot.videoTransport.seekSeconds ?? 0;
-        if (target > 0.05 && Math.abs(e.currentTarget.currentTime - target) > 0.15) e.currentTarget.currentTime = target;
-      }}
-    >
-      <track kind="captions" />
-    </video>
+    {#key clipUrl}
+      <video
+        bind:this={clipEl} class="obs-full-video" src={clipUrl} autoplay muted playsinline preload="auto"
+        onloadedmetadata={(e) => { const target = syncTime ?? snapshot.videoTransport.seekSeconds ?? 0; if (target > 0.05 && Math.abs(e.currentTarget.currentTime - target) > 0.15) e.currentTarget.currentTime = target; }}
+        oncanplay={(e) => { if (snapshot.videoTransport.playing && mode === "live") void e.currentTarget.play().catch(() => {}); }}
+      ><track kind="captions" /></video>
+    {/key}
   {:else if mode === "live" && isPresentationMedia}
     <div class="obs-full-media" class:has-bg={Boolean(fullBgUrl || explicitSlideBg)} style:background={explicitSlideBg ? presetBgStyle(explicitSlideBg) : undefined}>
       {#if fullBgUrl && bgIsVideo}

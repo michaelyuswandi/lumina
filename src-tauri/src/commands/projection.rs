@@ -25,7 +25,7 @@ pub fn select_preview_item(
 }
 
 #[tauri::command]
-pub fn go_live(
+pub async fn go_live(
     app: AppHandle,
     state: State<'_, AppState>,
     item_id: Option<String>,
@@ -53,7 +53,7 @@ pub fn step_live_slide(
 }
 
 #[tauri::command]
-pub fn set_override_mode(
+pub async fn set_override_mode(
     app: AppHandle,
     state: State<'_, AppState>,
     mode: OverrideMode,

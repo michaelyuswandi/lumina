@@ -1,11 +1,13 @@
 <script lang="ts">
+  import { MOD_KEY, SHIFT_KEY } from "../../lib/shortcuts";
+
   const groups = [
     {
       title: "Live Slide Navigation",
       color: "#3b82f6",
       rows: [
-        { keys: ["→", "↓", "Space"], desc: "Next live slide" },
-        { keys: ["←", "↑"], desc: "Previous live slide" },
+        { keys: ["→", "↓", "Space", "PgDn"], desc: "Next live slide" },
+        { keys: ["←", "↑", "PgUp"], desc: "Previous live slide" },
         { keys: ["1 – 9"], desc: "Jump directly to slide 1–9" },
         { keys: ["Enter"], desc: "Push selected Preview item Live" },
       ],
@@ -14,7 +16,7 @@
       title: "Spontaneous Song Sections",
       color: "#8b5cf6",
       rows: [
-        { keys: ["V"], desc: "Jump to Verse (V1)" },
+        { keys: ["V"], desc: "Jump to Verse (V1 / cycle verses)" },
         { keys: ["P"], desc: "Jump to Pre-Chorus (PC)" },
         { keys: ["C"], desc: "Jump to Chorus / Reff (C)" },
         { keys: ["B"], desc: "Jump to Bridge (B)" },
@@ -35,11 +37,11 @@
       title: "Workspace & Audio Deck",
       color: "#10b981",
       rows: [
-        { keys: ["⌘", ","], desc: "Open Preferences" },
-        { keys: ["⌘", "O"], desc: "Open Service Schedule (.lumina.json)" },
-        { keys: ["⌘", "S"], desc: "Save Service Schedule" },
-        { keys: ["⌘", "⇧", "P"], desc: "Play / Pause Audio Deck" },
-        { keys: ["⌘", "⇧", "F"], desc: "Fade Out Audio Deck" },
+        { keys: [MOD_KEY, ","], desc: "Open Preferences" },
+        { keys: [MOD_KEY, "O"], desc: "Open Service Schedule (.lumina / .json)" },
+        { keys: [MOD_KEY, "S"], desc: "Save Service Schedule" },
+        { keys: [MOD_KEY, SHIFT_KEY, "P"], desc: "Clear All Overlay Props" },
+        { keys: [MOD_KEY, SHIFT_KEY, "F"], desc: "Fade Out Audio Deck" },
       ],
     },
   ];

@@ -27,6 +27,8 @@
   let el = $state<HTMLVideoElement | null>(null);
   let lastSeekNonce = $state(0);
   let lastOutputClockAt = 0;
+  let videoError = $state<string | null>(null);
+  $effect(() => { clipUrl; videoError = null; });
 
   onMount(() =>
     listenVideoClock((p) => {
@@ -57,10 +59,12 @@
   });
 </script>
 
+{#key clipUrl}
 <video
   bind:this={el}
   class="monitor-video"
   src={clipUrl}
+  autoplay
   muted
   playsinline
   preload="auto"
@@ -68,6 +72,8 @@
   style:object-position={framing.objectPosition}
   style:transform={framing.transform}
   style:clip-path={framing.clipPath}
+  onerror={() => { videoError = "Video gagal dimuat / codec tidak didukung (gunakan MP4 H.264/VP9)"; }}
+  oncanplay={(e) => { if (transport.playing && overrideMode === "live") void e.currentTarget.play().catch(() => {}); }}
   ontimeupdate={(e) => {
     const v = e.currentTarget;
     onTime(v.currentTime, v.duration || 0);
@@ -88,6 +94,8 @@
   onended={(e) => pushTc(e.currentTarget, true)}
   onloadedmetadata={(e) => {
     const v = e.currentTarget;
+    videoError = null;
+    v.playbackRate = meta?.playbackRate ?? transport.playbackRate ?? 1.0;
     const dur = v.duration || 0;
     const tIn = meta?.trimStartSec ?? 0;
     const target = Math.max(tIn, transport.seekSeconds ?? 0);
@@ -95,6 +103,10 @@
     onTime(v.currentTime || target, dur);
   }}
 ></video>
+{/key}
+{#if videoError}
+  <div class="video-err">{videoError}</div>
+{/if}
 {#if framing.overlayBackground}
   <div class="monitor-overlay" style:background={framing.overlayBackground} style:opacity={framing.overlayOpacity}></div>
 {/if}
@@ -102,4 +114,5 @@
 <style>
   .monitor-video { width: 100%; height: 100%; object-fit: contain; background: #000000; }
   .monitor-overlay { position: absolute; inset: 0; pointer-events: none; }
+  .video-err { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: 12px; text-align: center; font-size: 11px; color: #fca5a5; background: rgba(0,0,0,0.82); }
 </style>

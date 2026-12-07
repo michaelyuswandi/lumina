@@ -258,7 +258,7 @@ impl AppState {
 
     pub fn step_live_wrapped_live(&self, delta: isize, wrap: bool) -> Result<LiveProjectionUpdate, String> {
         let mut data = self.inner.write().map_err(|_| "State lock poisoned".to_string())?;
-        super::presentation_ops::apply_step_live(&mut data, delta, wrap);
+        super::go_live_ops::apply_step_live(&mut data, delta, wrap);
         Ok(build_live_update(&data))
     }
 
@@ -276,17 +276,7 @@ impl AppState {
 
     pub fn jump_live_section_live(&self, prefix: &str) -> Result<LiveProjectionUpdate, String> {
         let mut data = self.inner.write().map_err(|_| "State lock poisoned".to_string())?;
-        let wanted = prefix.trim().to_ascii_uppercase();
-        if let Some(item) = &data.live_frozen_item {
-            if let Some(idx) = item
-                .slides
-                .iter()
-                .position(|s| s.label.to_ascii_uppercase().starts_with(&wanted))
-            {
-                data.live_slide_index = idx;
-                data.live_reveal_step = 0;
-            }
-        }
+        super::go_live_ops::apply_jump_live_section(&mut data, prefix);
         Ok(build_live_update(&data))
     }
 }
