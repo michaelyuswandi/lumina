@@ -1,0 +1,23 @@
+# OS & Editor
+.DS_Store
+Thumbs.db
+*.swp
+.vscode/
+
+# Dependencies & Build outputs
+node_modules/
+dist/
+.vite/
+src-tauri/target/
+src-tauri/gen/
+
+# Local test databases, bundles & secrets
+Data-1/
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+*.lumina
+.env
+.env.*

@@ -1,0 +1,165 @@
+:root,
+:root[data-theme="dark"] {
+  color-scheme: dark;
+
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", system-ui, sans-serif;
+  --font-display: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "SF Mono", ui-monospace, Menlo, Consolas, monospace;
+
+  /* Native macOS dark pro-app surfaces */
+  --bg-app: #141518;
+  --bg-panel: #1a1c20;
+  --bg-well: #111215;
+  --bg-elevated: #202329;
+  --bg-modal: #1c1e24;
+  --bg-nav: #15171c;
+  --bg-header: rgba(255, 255, 255, 0.02);
+  --bg-control: #23262c;
+  --bg-control-hover: #2b2f37;
+  --bg-row-hover: rgba(255, 255, 255, 0.045);
+  --bg-row-selected: rgba(59, 130, 246, 0.18);
+
+  /* Crisp 1px hairlines */
+  --border-hairline: rgba(255, 255, 255, 0.09);
+  --border-strong: rgba(255, 255, 255, 0.16);
+  --backdrop-scrim: rgba(7, 8, 11, 0.76);
+  --shadow-modal: 0 24px 64px rgba(0, 0, 0, 0.72);
+
+  /* Typography */
+  --text-primary: #eceef2;
+  --text-secondary: #9ba1ae;
+  --text-muted: #6e7582;
+
+  /* Studio tally & status accents */
+  --accent-preview: #3b82f6;
+  --accent-live: #e5484d;
+  --accent-live-soft: rgba(229, 72, 77, 0.16);
+  --accent-clear: #f59e0b;
+  --accent-logo: #10b981;
+
+  /* Semantic colored badges & controls */
+  --badge-blue-bg: rgba(59, 130, 246, 0.18);
+  --badge-blue-fg: #93c5fd;
+  --badge-blue-border: rgba(59, 130, 246, 0.42);
+  --badge-live-bg: rgba(229, 72, 77, 0.2);
+  --badge-live-fg: #fda4af;
+  --badge-live-border: rgba(229, 72, 77, 0.48);
+  --badge-amber-bg: rgba(245, 158, 11, 0.18);
+  --badge-amber-fg: #fcd34d;
+  --badge-amber-border: rgba(245, 158, 11, 0.45);
+  --badge-green-bg: rgba(16, 185, 129, 0.18);
+  --badge-green-fg: #6ee7b7;
+  --badge-green-border: rgba(16, 185, 129, 0.45);
+  --badge-purple-bg: rgba(139, 92, 246, 0.2);
+  --badge-purple-fg: #c4b5fd;
+  --badge-purple-border: rgba(139, 92, 246, 0.45);
+  --badge-teal-bg: rgba(6, 182, 212, 0.18);
+  --badge-teal-fg: #67e8f9;
+  --badge-teal-border: rgba(6, 182, 212, 0.42);
+
+  --kbd-bg: #121418;
+  --kbd-border: rgba(255, 255, 255, 0.18);
+  --kbd-shadow: inset 0 -1px 0 rgba(0, 0, 0, 0.45);
+  --switch-track: #303540;
+  --switch-border: #3d4350;
+  --range-track: rgba(255, 255, 255, 0.16);
+  --range-thumb: #eceef2;
+  --scrollbar-thumb: rgba(255, 255, 255, 0.14);
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+
+  /* Native macOS light pro-app surfaces */
+  --bg-app: #eceef2;
+  --bg-panel: #f7f8fa;
+  --bg-well: #ffffff;
+  --bg-elevated: #ffffff;
+  --bg-modal: #f5f6f9;
+  --bg-nav: #ebedf2;
+  --bg-header: rgba(15, 23, 42, 0.025);
+  --bg-control: #ffffff;
+  --bg-control-hover: #f1f3f7;
+  --bg-row-hover: rgba(15, 23, 42, 0.045);
+  --bg-row-selected: rgba(37, 99, 235, 0.12);
+
+  /* Crisp 1px hairlines */
+  --border-hairline: rgba(15, 23, 42, 0.1);
+  --border-strong: rgba(15, 23, 42, 0.18);
+  --backdrop-scrim: rgba(15, 23, 42, 0.38);
+  --shadow-modal: 0 24px 60px rgba(15, 23, 42, 0.22);
+
+  /* Typography */
+  --text-primary: #111827;
+  --text-secondary: #4b5563;
+  --text-muted: #8b93a2;
+
+  /* Studio tally & status accents */
+  --accent-preview: #2563eb;
+  --accent-live: #dc2626;
+  --accent-live-soft: rgba(220, 38, 38, 0.14);
+  --accent-clear: #d97706;
+  --accent-logo: #059669;
+
+  /* Semantic colored badges & controls */
+  --badge-blue-bg: rgba(37, 99, 235, 0.11);
+  --badge-blue-fg: #1d4ed8;
+  --badge-blue-border: rgba(37, 99, 235, 0.32);
+  --badge-live-bg: rgba(220, 38, 38, 0.11);
+  --badge-live-fg: #b91c1c;
+  --badge-live-border: rgba(220, 38, 38, 0.35);
+  --badge-amber-bg: rgba(217, 119, 6, 0.12);
+  --badge-amber-fg: #b45309;
+  --badge-amber-border: rgba(217, 119, 6, 0.35);
+  --badge-green-bg: rgba(5, 150, 105, 0.12);
+  --badge-green-fg: #047857;
+  --badge-green-border: rgba(5, 150, 105, 0.35);
+  --badge-purple-bg: rgba(124, 58, 237, 0.11);
+  --badge-purple-fg: #6d28d9;
+  --badge-purple-border: rgba(124, 58, 237, 0.32);
+  --badge-teal-bg: rgba(8, 145, 178, 0.11);
+  --badge-teal-fg: #0e7490;
+  --badge-teal-border: rgba(8, 145, 178, 0.32);
+
+  --kbd-bg: #f1f5f9;
+  --kbd-border: rgba(15, 23, 42, 0.2);
+  --kbd-shadow: inset 0 -1px 0 rgba(15, 23, 42, 0.14);
+  --switch-track: #cbd5e1;
+  --switch-border: #94a3b8;
+  --range-track: rgba(15, 23, 42, 0.16);
+  --range-thumb: #ffffff;
+  --scrollbar-thumb: rgba(15, 23, 42, 0.2);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#app {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: var(--bg-app);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  font-size: 13px;
+  line-height: 1.35;
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+}
+
+button,
+input,
+select {
+  font-family: inherit;
+  font-size: inherit;
+  color: inherit;
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+}

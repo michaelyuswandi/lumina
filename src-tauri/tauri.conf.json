@@ -1,0 +1,38 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Lumina",
+  "version": "0.1.0",
+  "identifier": "app.lumina.worship",
+  "build": {
+    "beforeDevCommand": "pnpm dev",
+    "devUrl": "http://localhost:1420",
+    "beforeBuildCommand": "pnpm build",
+    "frontendDist": "../dist"
+  },
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "title": "Lumina — Operator",
+        "width": 1340,
+        "height": 840,
+        "minWidth": 980,
+        "minHeight": 640,
+        "resizable": true,
+        "center": true
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self' tauri: asset: http://asset.localhost https://asset.localhost; script-src 'self' 'wasm-unsafe-eval' blob:; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: media: http://media.localhost asset: http://asset.localhost http://localhost:*; media-src 'self' blob: media: http://media.localhost http://localhost:*; frame-src 'self' https: http: blob: data:; font-src 'self' data: blob:; connect-src 'self' blob: data: ipc: http://ipc.localhost tauri: http://tauri.localhost media: http://media.localhost ws://localhost:1420 http://localhost:1420 http://localhost:*"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": "all",
+    "icon": [
+      "icons/icon.icns",
+      "icons/icon.ico",
+      "icons/icon.png"
+    ]
+  }
+}

@@ -1,0 +1,34 @@
+{
+  "name": "sli",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "check": "svelte-check --tsconfig ./tsconfig.json",
+    "tauri": "tauri",
+    "lint:lines": "node -e 'const fs=require(\"fs\"),p=require(\"path\");let bad=[];(function walk(d){for(const e of fs.readdirSync(d,{withFileTypes:true})){if([\"node_modules\",\"dist\",\"target\",\".git\"].includes(e.name))continue;const f=p.join(d,e.name);if(e.isDirectory())walk(f);else if(/\\.(rs|ts|svelte|css)$/.test(e.name)){const n=fs.readFileSync(f,\"utf8\").split(\"\\n\").length;if(n>300)bad.push(f+\": \"+n);}}})(\".\");if(bad.length){console.error(\"Over 300 lines:\\n\"+bad.join(\"\\n\"));process.exit(1);}console.log(\"All source files <= 300 lines.\");'"
+  },
+  "dependencies": {
+    "@fontsource/inter": "^5.3.0",
+    "@fontsource/merriweather": "^5.3.0",
+    "@fontsource/montserrat": "^5.3.0",
+    "@fontsource/oswald": "^5.3.0",
+    "@tauri-apps/api": "~2.12.5",
+    "@tauri-apps/plugin-dialog": "^2.8.4",
+    "@tauri-apps/plugin-opener": "^2.7.3",
+    "pdfjs-dist": "^6.5.438",
+    "three": "^0.187.0",
+    "troika-three-text": "^0.54.0"
+  },
+  "devDependencies": {
+    "@sveltejs/vite-plugin-svelte": "^7.3.2",
+    "@tauri-apps/cli": "~2.12.6",
+    "@types/three": "^0.187.0",
+    "svelte": "^5.59.2",
+    "svelte-check": "^4.7.8",
+    "typescript": "^6.0.3",
+    "vite": "^8.4.0"
+  }
+}

@@ -1,0 +1,233 @@
+<script lang="ts">
+  import Icon from "../../components/ui/Icon.svelte";
+  import { luxoraApi, subscribeLuxoraStatus } from "../../lib/luxoraApi";
+  import { applyUiTheme, getUiThemePref, resolveEffectiveTheme, subscribeUiTheme } from "../../lib/uiTheme";
+  import type { ActivePropState, DisplayInfo, LuxoraConfig, LuxoraStatus, OutputScreen, OverrideMode, ProjectionSnapshot, PropItem, RemoteConfig, RemoteSessionInfo, StageControlState, WebServerStatus } from "../../lib/types";
+  import LuxoraPopover from "./LuxoraPopover.svelte";
+  import PropsPopover from "./PropsPopover.svelte";
+  import RemotePopover from "./RemotePopover.svelte";
+  import ScreensPopover from "./ScreensPopover.svelte";
+  import StageControlPopover from "./StageControlPopover.svelte";
+
+  interface Props {
+    activeDisplay: DisplayInfo | null;
+    outputOpen: boolean;
+    stageOpen: boolean;
+    screens: OutputScreen[];
+    webServer: WebServerStatus;
+    remoteConfig: RemoteConfig;
+    remoteSessions: RemoteSessionInfo[];
+    luxoraConfig?: LuxoraConfig;
+    propsList?: PropItem[];
+    activeProps?: ActivePropState[];
+    inEditor: boolean;
+    liveStepLabel: string | null;
+    overrideMode: OverrideMode;
+    stageControl: StageControlState;
+    onSnapshot?: (snap: ProjectionSnapshot) => void;
+    onToggleOutput: () => void;
+    onToggleStage: () => void;
+    onToggleScreen: (screenId: string, enabled: boolean) => void;
+    onUpdateRemoteConfig: (cfg: RemoteConfig) => void;
+    onKickRemote: (sessionId: string) => void;
+    onUpdateStageControl: (opts: {
+      alertText?: string;
+      alertActive?: boolean;
+      timerDurationSec?: number;
+      timerAction?: "start" | "pause" | "reset";
+    }) => void;
+    onStepLive: (delta: number) => void;
+    onSetOverride: (mode: OverrideMode) => void;
+    onOpenDisplaySettings: () => void;
+    onOpenLuxoraSettings?: () => void;
+    onOpenSettings: () => void;
+  }
+
+  let {
+    activeDisplay, outputOpen, stageOpen, screens, webServer, remoteConfig, remoteSessions,
+    luxoraConfig, propsList = [], activeProps = [], inEditor, liveStepLabel, overrideMode, stageControl,
+    onSnapshot, onToggleOutput, onToggleStage, onToggleScreen, onUpdateRemoteConfig,
+    onKickRemote, onUpdateStageControl, onStepLive, onSetOverride, onOpenDisplaySettings, onOpenLuxoraSettings, onOpenSettings,
+  }: Props = $props();
+
+  let showStagePopover = $state(false);
+  let showScreensPopover = $state(false);
+  let showRemotePopover = $state(false);
+  let showPropsPopover = $state(false);
+  let showLuxoraPopover = $state(false);
+  let luxAnchorLeft = $state(260);
+  let luxStatus = $state<LuxoraStatus | null>(null);
+  let activeScreenCount = $derived(screens.filter((s) => s.enabled).length);
+  let isLightUi = $state(resolveEffectiveTheme(getUiThemePref()) === "light");
+
+  $effect(() => {
+    return subscribeUiTheme((effective) => {
+      isLightUi = effective === "light";
+    });
+  });
+
+  $effect(() => {
+    if (!luxoraConfig?.enabled) { luxStatus = null; return; }
+    return subscribeLuxoraStatus((st) => { luxStatus = st; });
+  });
+
+  function toggleQuickTheme() {
+    const next = isLightUi ? "dark" : "light";
+    applyUiTheme(next, false);
+  }
+
+  const overrides: Array<{ mode: OverrideMode; label: string; key: string }> = [
+    { mode: "live", label: "Live", key: "F1" },
+    { mode: "clearText", label: "Clear Text", key: "F2" },
+    { mode: "logo", label: "Logo", key: "F3" },
+    { mode: "blackout", label: "Blackout", key: "Esc" },
+  ];
+</script>
+
+<header class="topbar">
+  <div class="group">
+    <div class="brand">
+      <span class="tally-dot" class:on={outputOpen && overrideMode === "live"}></span>
+      <span class="brand-name">Lumina</span>
+    </div>
+
+    <span class="sep"></span>
+
+    <button class="btn output-btn" class:active={outputOpen} title="Open/Close Audience Output Screen" onclick={onToggleOutput}>
+      <Icon name="monitor" size={12} />
+      <span>{outputOpen ? "Output: ON" : "Output"}</span>
+    </button>
+
+    <button class="btn output-btn" class:active={stageOpen} title="Open/Close Stage Confidence Monitor" onclick={onToggleStage}>
+      <Icon name="tv" size={12} />
+      <span>{stageOpen ? "Stage: ON" : "Stage"}</span>
+    </button>
+
+    <button class="btn output-btn btn-compact tabular" class:active={activeScreenCount > 0} title="Screens ({activeScreenCount}/{screens.length}) — Manage All Physical & Web/OBS Screens" aria-label="Screens" onclick={() => (showScreensPopover = !showScreensPopover)}>
+      <Icon name="layers" size={12} />
+      <span>{activeScreenCount}/{screens.length}</span>
+    </button>
+
+    <button
+      class="btn output-btn btn-compact tabular"
+      class:active={remoteConfig.enabled && !remoteConfig.liveLocked}
+      class:stage-alert-on={remoteConfig.enabled && remoteConfig.liveLocked}
+      title="Remote Control & Operator 2 (HP / iPad / Web)"
+      aria-label="Remote Control"
+      onclick={() => (showRemotePopover = !showRemotePopover)}
+    >
+      <Icon name="smartphone" size={12} />
+      {#if remoteConfig.enabled}<span>{remoteConfig.liveLocked ? "LOCK" : remoteSessions.length}</span>{/if}
+    </button>
+
+    <button class="btn btn-compact" class:stage-alert-on={stageControl.alertActive || stageControl.timerRunning} title="Stage Alert Message & Countdown Timer" aria-label="Stage Alert and Timer" onclick={() => (showStagePopover = !showStagePopover)}>
+      <Icon name="timer" size={12} />
+      {#if stageControl.alertActive || stageControl.timerRunning}<span>{stageControl.alertActive ? "Alert" : "Timer"}</span>{/if}
+    </button>
+
+    <button class="btn btn-compact tabular" class:props-on={activeProps.length > 0} title="Live Overlay Props (⇧⌘P to Clear All)" aria-label="Overlay Props" onclick={() => (showPropsPopover = !showPropsPopover)}>
+      <Icon name="sparkles" size={12} />
+      {#if activeProps.length > 0}<span>{activeProps.length}</span>{/if}
+    </button>
+
+    {#if luxoraConfig?.enabled}
+      <button
+        class="btn btn-compact"
+        class:output-btn={true}
+        class:active={Boolean(luxStatus?.connected && !luxoraConfig.paused)}
+        class:stage-alert-on={luxoraConfig.paused}
+        title="Luxora Lighting Bridge"
+        onclick={(e) => { luxAnchorLeft = Math.round(e.currentTarget.getBoundingClientRect().left); showLuxoraPopover = !showLuxoraPopover; }}
+      >
+        <Icon name="zap" size={12} />
+        <span>{luxoraConfig.paused ? "PAUSED" : luxStatus?.connected ? (luxStatus.activeCueCode ? luxStatus.activeCueCode : "Luxora") : "OFF"}</span>
+      </button>
+    {/if}
+
+    <button class="btn-display tabular" title={activeDisplay ? `Target Display: ${activeDisplay.name} (${activeDisplay.width}×${activeDisplay.height})` : "Configure Second Screen & Display Placement"} onclick={onOpenDisplaySettings}>
+      <Icon name="monitor" size={11} />
+      <span>{activeDisplay ? activeDisplay.name : "Display"}</span>
+    </button>
+  </div>
+
+  <div class="group">
+    {#if inEditor}
+      <div class="seg" title="Control Live slides while editing">
+        <button class="seg-btn" onclick={() => onStepLive(-1)}><Icon name="chevron-left" size={11} /> Live</button>
+        {#if liveStepLabel}<span class="seg-lbl tabular">{liveStepLabel}</span>{/if}
+        <button class="seg-btn" onclick={() => onStepLive(1)}>Live <Icon name="chevron-right" size={11} /></button>
+      </div>
+    {/if}
+
+    {#each overrides as o (o.mode)}
+      <button
+        class="btn override-btn"
+        class:active-live={o.mode === "live" && overrideMode === "live"}
+        class:active-clear={o.mode === "clearText" && overrideMode === "clearText"}
+        class:active-logo={o.mode === "logo" && overrideMode === "logo"}
+        class:active-black={o.mode === "blackout" && overrideMode === "blackout"}
+        onclick={() => onSetOverride(o.mode)}
+      >
+        <span>{o.label}</span>
+        <span class="kbd">{o.key}</span>
+      </button>
+    {/each}
+
+    <span class="sep"></span>
+
+    <button class="btn gear-btn" title={isLightUi ? "Switch to Dark Theme" : "Switch to Light Theme"} aria-label="Toggle Theme" onclick={toggleQuickTheme}>
+      <Icon name={isLightUi ? "moon" : "sun"} size={14} />
+    </button>
+    <button class="btn gear-btn" title="Settings (⌘,)" aria-label="Settings" onclick={onOpenSettings}>
+      <Icon name="settings" size={14} />
+    </button>
+  </div>
+</header>
+
+{#if showStagePopover}
+  <StageControlPopover {stageControl} onUpdate={onUpdateStageControl} onClose={() => (showStagePopover = false)} />
+{/if}
+{#if showScreensPopover}
+  <ScreensPopover {screens} {webServer} {onToggleScreen} onOpenSettings={onOpenDisplaySettings} onClose={() => (showScreensPopover = false)} />
+{/if}
+{#if showRemotePopover}
+  <RemotePopover config={remoteConfig} sessions={remoteSessions} {webServer} onUpdateConfig={onUpdateRemoteConfig} onKick={onKickRemote} onClose={() => (showRemotePopover = false)} />
+{/if}
+{#if showPropsPopover && onSnapshot}
+  <PropsPopover {propsList} {activeProps} {screens} {onSnapshot} onClose={() => (showPropsPopover = false)} />
+{/if}
+{#if showLuxoraPopover && luxoraConfig?.enabled}
+  <LuxoraPopover
+    config={luxoraConfig}
+    status={luxStatus}
+    anchorLeft={luxAnchorLeft}
+    onTogglePause={() => void luxoraApi.updateConfig({ ...luxoraConfig, paused: !luxoraConfig.paused }).then((s) => onSnapshot?.(s))}
+    onOpenSettings={() => (onOpenLuxoraSettings ?? onOpenSettings)()}
+    onClose={() => (showLuxoraPopover = false)}
+  />
+{/if}
+
+<style>
+  .topbar { display: flex; align-items: center; justify-content: space-between; min-width: 0; overflow: hidden; padding: 0 12px; background: var(--bg-panel); border-bottom: 1px solid var(--border-hairline); gap: 8px; }
+  .group { display: flex; align-items: center; gap: 6px; min-width: 0; }
+  .brand { display: flex; align-items: center; gap: 7px; }
+  .tally-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--text-muted); }
+  .tally-dot.on { background: var(--accent-live); box-shadow: 0 0 0 2px var(--accent-live-soft); }
+  .brand-name { font-family: var(--font-display); font-weight: 700; font-size: 13px; letter-spacing: 0.06em; }
+  .sep { width: 1px; height: 18px; background: var(--border-hairline); margin: 0 2px; }
+  .btn-display { display: inline-flex; align-items: center; gap: 4px; height: 24px; max-width: 150px; padding: 0 7px; border: 1px solid var(--border-hairline); border-radius: 5px; background: var(--bg-well); color: var(--text-secondary); font-size: 11px; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .btn-display span { overflow: hidden; text-overflow: ellipsis; }
+  .btn-display:hover { color: var(--text-primary); border-color: var(--border-strong); }
+  .seg { display: inline-flex; border: 1px solid var(--border-strong); border-radius: 5px; overflow: hidden; background: var(--bg-well); }
+  .seg-btn { height: 24px; padding: 0 7px; border: none; border-right: 1px solid var(--border-hairline); background: transparent; color: var(--text-secondary); font-size: 11px; font-weight: 500; cursor: pointer; }
+  .seg-btn:last-child { border-right: none; }
+  .seg-lbl { display: inline-flex; align-items: center; padding: 0 7px; font-size: 10.5px; color: var(--text-secondary); border-right: 1px solid var(--border-hairline); }
+  .gear-btn { width: 26px; padding: 0; justify-content: center; }
+  .stage-alert-on { border-color: var(--badge-amber-border); background: var(--badge-amber-bg); color: var(--badge-amber-fg); }
+  .props-on { border-color: var(--badge-live-border); background: var(--badge-live-bg); color: var(--badge-live-fg); }
+  .output-btn.active { background: var(--badge-blue-bg); border-color: var(--badge-blue-border); color: var(--badge-blue-fg); }
+  .override-btn.active-live { background: var(--badge-live-bg); border-color: var(--badge-live-border); color: var(--badge-live-fg); }
+  .override-btn.active-clear { background: var(--badge-amber-bg); border-color: var(--badge-amber-border); color: var(--badge-amber-fg); }
+  .override-btn.active-logo { background: var(--badge-green-bg); border-color: var(--badge-green-border); color: var(--badge-green-fg); }
+  .override-btn.active-black { background: #09090b; border-color: #52525b; color: #ffffff; }
+</style>

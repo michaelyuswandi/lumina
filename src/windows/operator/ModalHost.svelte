@@ -1,0 +1,124 @@
+<script lang="ts">
+  import { api } from "../../lib/ipc";
+  import { audioApi } from "../../lib/audioApi";
+  import { presentationApi } from "../../lib/presentationApi";
+  import { DEFAULT_TRANSITION_CONFIG, workspaceScopeForItem } from "../../lib/transitions";
+  import type { DisplayInfo, MediaAsset, PresentationItem, ProjectionSnapshot, StatePayload } from "../../lib/types";
+  import MediaInspectorModal from "./MediaInspectorModal.svelte";
+  import SongContextMenu from "./SongContextMenu.svelte";
+  import TemplateModal from "./TemplateModal.svelte";
+  import TransitionPicker from "./TransitionPicker.svelte";
+  import SettingsModal, { type SettingsTab } from "../settings/SettingsModal.svelte";
+
+  interface Props {
+    snapshot: ProjectionSnapshot;
+    displays: DisplayInfo[];
+    contextMenu: { item: PresentationItem; x: number; y: number } | null;
+    inspectingMedia?: MediaAsset | null;
+    showTemplates: boolean;
+    initialTemplateId?: string | null;
+    showSettings: boolean;
+    settingsTab: SettingsTab;
+    transitionTarget?: { item: PresentationItem | null; open: boolean };
+    onCloseContext: () => void;
+    onCloseInspecting?: () => void;
+    onOpenEdit: (item: PresentationItem) => void;
+    onCloseTemplates: () => void;
+    onCloseSettings: () => void;
+    onCloseTransitions: () => void;
+    onRefreshDisplays: () => void;
+    onRunAction: (promise: Promise<StatePayload>, notice?: string) => void;
+    onSnapshot: (snap: ProjectionSnapshot, notice?: string) => void;
+  }
+
+  let {
+    snapshot, displays, contextMenu, inspectingMedia = null, showTemplates, initialTemplateId = null,
+    showSettings, settingsTab, transitionTarget = { item: null, open: false },
+    onCloseContext, onCloseInspecting, onOpenEdit, onCloseTemplates, onCloseSettings, onCloseTransitions,
+    onRefreshDisplays, onRunAction, onSnapshot,
+  }: Props = $props();
+</script>
+
+{#if contextMenu}
+  {@const activeCtx = contextMenu}
+  <SongContextMenu
+    item={activeCtx.item}
+    collections={snapshot.collections}
+    {snapshot}
+    x={activeCtx.x}
+    y={activeCtx.y}
+    onClose={onCloseContext}
+    onPreview={() => onRunAction(api.selectPreviewItem(activeCtx.item.id, 0))}
+    onGoLive={() => onRunAction(api.goLive(activeCtx.item.id, 0))}
+    onEdit={() => onOpenEdit(activeCtx.item)}
+    onToggleFavorite={() => onRunAction(api.toggleFavorite(activeCtx.item.id))}
+    onSetCollections={(cols) => onRunAction(api.setItemCollections(activeCtx.item.id, cols))}
+    onAddSchedule={() => onRunAction(api.addToSchedule(activeCtx.item.id))}
+    onDuplicate={() => onRunAction(api.duplicateSong(activeCtx.item.id), "Song duplicated")}
+    onDelete={() => onRunAction(api.deleteSong(activeCtx.item.id), "Song deleted")}
+    {onSnapshot}
+  />
+{/if}
+
+{#if showTemplates}
+  <TemplateModal
+    {snapshot}
+    {initialTemplateId}
+    onClose={onCloseTemplates}
+    onSaveTemplate={(tpl) => onRunAction(api.upsertTemplate(tpl), `Template "${tpl.name}" saved`)}
+    onDeleteTemplate={(id) => onRunAction(api.deleteTemplate(id), "Template deleted")}
+    onSetActive={(id) => onRunAction(api.setActiveTemplate(id), "Global template updated")}
+  />
+{/if}
+
+{#if showSettings}
+  <SettingsModal
+    {snapshot}
+    {displays}
+    initialTab={settingsTab}
+    onClose={onCloseSettings}
+    {onSnapshot}
+    {onRefreshDisplays}
+    onSetAutoOpenOutput={(enabled) => onRunAction(api.setAutoOpenOutputOnLive(enabled))}
+    onSetCopyMedia={(enabled) => onRunAction(api.setCopyMediaOnImport(enabled))}
+    onUpdateTheme={(theme) => onRunAction(api.updateTheme(theme))}
+    onSetLogoPath={(path) =>
+      onRunAction(api.setLogoMedia(path), path ? "Church logo updated" : "Logo reset")}
+    onToggleScreen={(id, en) => onRunAction(api.toggleScreen(id, en))}
+    onUpsertScreen={(scr) => onRunAction(api.upsertScreen(scr), `Saved screen "${scr.name}"`)}
+    onDeleteScreen={(id) => onRunAction(api.deleteScreen(id), "Screen deleted")}
+    onSetWebPort={(port) => onRunAction(api.setWebPort(port), `Web port updated to ${port}`)}
+    onResetScreens={() => onRunAction(api.resetScreens(), "Screens reset to defaults")}
+    onSetLiveSafety={(opts) => onRunAction(api.setLiveSafetyPrefs(opts))}
+  />
+{/if}
+
+{#if transitionTarget.open}
+  <TransitionPicker
+    config={snapshot.transitions ?? DEFAULT_TRANSITION_CONFIG}
+    mode={transitionTarget.item ? "item" : "workspace"}
+    initialScope={workspaceScopeForItem(transitionTarget.item, null)}
+    currentOverride={transitionTarget.item?.transition ?? null}
+    targetLabel={transitionTarget.item ? `Deck: ${transitionTarget.item.title}` : ""}
+    onSaveConfig={(cfg) => onRunAction(presentationApi.updateTransitionsConfig(cfg), "Transitions saved")}
+    onApplyOverride={(spec) => {
+      if (transitionTarget.item) {
+        onRunAction(presentationApi.updateDeckSettings(transitionTarget.item.id, { transition: spec }), "Deck transition updated");
+      }
+    }}
+    onClose={onCloseTransitions}
+  />
+{/if}
+
+{#if inspectingMedia}
+  <MediaInspectorModal
+    asset={inspectingMedia}
+    meta={(snapshot.audioMeta ?? {})[inspectingMedia.id] ?? {}}
+    screens={snapshot.screens}
+    {displays}
+    isCurrentAudioTrack={Boolean(snapshot.audioDeck.trackId === inspectingMedia.id)}
+    onSeekAudioPreview={(sec) => void onRunAction(api.controlAudio({ seekSeconds: sec }))}
+    onSave={(m) => inspectingMedia && void onRunAction(audioApi.setAudioTrackMeta(inspectingMedia.id, m), "Media settings saved")}
+    onClose={() => onCloseInspecting?.()}
+  />
+{/if}
