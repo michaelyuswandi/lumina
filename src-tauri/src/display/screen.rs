@@ -86,20 +86,43 @@ pub fn open_or_update_screen_window(
     let (win_w, win_h) = default_window_size(screen.role);
     let label = screen_window_label(&screen.id);
 
+    let transparent = screen.role == ScreenRole::Obs && screen.obs_bg_mode == ObsBgMode::Transparent;
+
     if let Some(existing) = app.get_webview_window(&label) {
-        let _ = existing.set_decorations(use_windowed);
-        let _ = existing.set_resizable(use_windowed);
-        let _ = existing.set_always_on_top(!use_windowed);
-        apply_bounds_sized(&existing, &monitor, use_windowed, win_w, win_h)?;
-        let _ = existing.show();
-        if !use_windowed {
+        if use_windowed {
+            #[cfg(target_os = "windows")]
+            let _ = existing.set_fullscreen(false);
+            let _ = existing.set_resizable(true);
+            let _ = existing.set_decorations(!transparent);
+            let _ = existing.set_shadow(!transparent);
+            let _ = existing.set_always_on_top(false);
+            let _ = existing.set_skip_taskbar(false);
+            apply_bounds_sized(&existing, &monitor, true, win_w, win_h)?;
+            let _ = existing.show();
+        } else {
+            let _ = existing.set_resizable(false);
+            let _ = existing.set_decorations(false);
+            let _ = existing.set_shadow(false);
+            let _ = existing.set_always_on_top(true);
+            let _ = existing.set_skip_taskbar(true);
+            apply_bounds_sized(&existing, &monitor, false, win_w, win_h)?;
+            let _ = existing.show();
+            #[cfg(target_os = "windows")]
+            {
+                let _ = existing.set_decorations(false);
+                if !transparent {
+                    let _ = existing.set_fullscreen(true);
+                } else {
+                    let _ = apply_bounds_sized(&existing, &monitor, false, win_w, win_h);
+                }
+            }
+            #[cfg(not(target_os = "windows"))]
             let _ = apply_bounds_sized(&existing, &monitor, false, win_w, win_h);
         }
         return Ok(chosen_id);
     }
 
     let url = WebviewUrl::App("index.html".into());
-    let transparent = screen.role == ScreenRole::Obs && screen.obs_bg_mode == ObsBgMode::Transparent;
     let mut builder = WebviewWindowBuilder::new(app, &label, url)
         .title(format!("Lumina — {}", screen.name))
         .decorations(use_windowed && !transparent)
@@ -132,6 +155,16 @@ pub fn open_or_update_screen_window(
     apply_bounds_sized(&win, &monitor, use_windowed, win_w, win_h)?;
     let _ = win.show();
     if !use_windowed {
+        #[cfg(target_os = "windows")]
+        {
+            let _ = win.set_decorations(false);
+            if !transparent {
+                let _ = win.set_fullscreen(true);
+            } else {
+                let _ = apply_bounds_sized(&win, &monitor, false, win_w, win_h);
+            }
+        }
+        #[cfg(not(target_os = "windows"))]
         let _ = apply_bounds_sized(&win, &monitor, false, win_w, win_h);
     }
 

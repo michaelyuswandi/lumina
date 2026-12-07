@@ -158,7 +158,7 @@
   .danger { border-color: var(--accent-live); color: #fecdd3; }
   .adv-split { flex: 1; min-height: 0; display: grid; grid-template-columns: 170px minmax(0, 1fr); border: 1px solid var(--border-strong); border-radius: 5px; overflow: hidden; background: var(--bg-well); }
   .slide-rail { border-right: 1px solid var(--border-hairline); padding: 4px; display: flex; flex-direction: column; gap: 2px; }
-  .rail-row { display: flex; align-items: center; gap: 5px; width: 100%; padding: 5px 6px; border: none; border-radius: 4px; background: transparent; text-align: left; cursor: pointer; }
+  .rail-row { flex-shrink: 0; display: flex; align-items: center; gap: 5px; width: 100%; padding: 5px 6px; border: none; border-radius: 4px; background: transparent; text-align: left; cursor: pointer; }
   .rail-row:hover { background: var(--bg-row-hover); }
   .rail-row.active { background: var(--bg-row-selected); }
   .rail-num { width: 14px; font-size: 10px; color: var(--text-muted); text-align: right; flex-shrink: 0; }

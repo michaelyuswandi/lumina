@@ -34,11 +34,11 @@ export function thumbUrl(assetId: string | null | undefined): string | null {
 export function fontStack(key: string): string {
   switch (key) {
     case "serif":
-      return '"New York", Georgia, "Times New Roman", serif';
+      return '"New York", "Merriweather", Georgia, "Times New Roman", serif';
     case "geometric":
       return '"Avenir Next", "Montserrat", "Segoe UI", sans-serif';
     case "condensed":
-      return '"DIN Condensed", "Arial Narrow", "Helvetica Neue", sans-serif';
+      return '"DIN Condensed", "Oswald", "Arial Narrow", "Helvetica Neue", sans-serif';
     case "system":
     case "":
       return 'var(--font-display)';

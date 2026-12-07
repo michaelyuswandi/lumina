@@ -45,6 +45,9 @@ jobs:
       - name: Frontend typecheck
         run: pnpm check
 
+      - name: Rust unit tests
+        run: cargo test --manifest-path src-tauri/Cargo.toml
+
       - name: Build Lumina Windows x64 installers (NSIS & MSI)
         run: pnpm tauri build --target x86_64-pc-windows-msvc
 
@@ -62,6 +65,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           name: Lumina ${{ github.ref_name }}
+          draft: true
           generate_release_notes: true
           files: |
             src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis/*.exe

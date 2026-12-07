@@ -67,8 +67,8 @@ pub(super) fn hydrate_from_db(db: Option<&Database>) -> HydratedData {
             global_bg: None,
             logo_bg: None,
             placement: OutputPlacement::Auto,
-            stage_placement: OutputPlacement::Windowed,
-            screens: default_screens(OutputPlacement::Auto, OutputPlacement::Windowed),
+            stage_placement: OutputPlacement::Auto,
+            screens: default_screens(OutputPlacement::Auto, OutputPlacement::Auto),
             web_port: 4242,
             copy_media_on_import: true,
             auto_open_output_on_live: true,
@@ -155,7 +155,7 @@ pub(super) fn hydrate_from_db(db: Option<&Database>) -> HydratedData {
         .ok()
         .flatten()
         .and_then(|s| serde_json::from_str::<OutputPlacement>(&s).ok())
-        .unwrap_or(OutputPlacement::Windowed);
+        .unwrap_or(OutputPlacement::Auto);
     let mut screens = db
         .load_kv("screens")
         .ok()

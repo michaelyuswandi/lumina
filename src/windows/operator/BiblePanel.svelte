@@ -226,7 +226,7 @@
   .b-tag { width: 44px; height: 22px; padding: 0 4px; border: 1px solid var(--border-strong); border-radius: 4px; background: var(--bg-well); font-size: 11px; text-align: center; }
   .rail-cols { display: flex; flex: 1; min-height: 0; overflow: hidden; }
   .books-col { flex: 1; min-width: 0; padding: 4px; display: flex; flex-direction: column; gap: 1px; }
-  .bk-btn { padding: 3px 6px; border: none; border-radius: 4px; background: transparent; color: var(--text-secondary); font-size: 11px; text-align: left; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .bk-btn { flex-shrink: 0; min-height: 22px; line-height: 1.35; padding: 3px 6px; border: none; border-radius: 4px; background: transparent; color: var(--text-secondary); font-size: 11px; text-align: left; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .bk-btn:hover { background: var(--bg-row-hover); color: var(--text-primary); }
   .bk-btn.active { background: var(--bg-row-selected); color: var(--text-primary); font-weight: 600; }
   .ch-col { width: 92px; flex-shrink: 0; border-left: 1px solid var(--border-hairline); padding: 4px; }

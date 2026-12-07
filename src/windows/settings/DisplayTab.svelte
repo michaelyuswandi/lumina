@@ -43,7 +43,7 @@
       transport: isWeb ? "web" : "display",
       enabled: false,
       displayId: null,
-      placement: role === "main" ? "auto" : "windowed",
+      placement: isWeb ? "windowed" : "auto",
       followOverrides: role === "main" || role === "obs",
       obsBgMode: role === "obs" ? "transparent" : "solidBlack",
       obsLowerThird: role === "obs",

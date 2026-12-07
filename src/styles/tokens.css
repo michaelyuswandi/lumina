@@ -160,6 +160,12 @@ select {
   color: inherit;
 }
 
+select option,
+select optgroup {
+  background-color: var(--bg-panel);
+  color: var(--text-primary);
+}
+
 .tabular {
   font-variant-numeric: tabular-nums;
 }

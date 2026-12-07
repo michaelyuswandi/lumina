@@ -137,7 +137,7 @@
   .lib-rail { display: flex; flex-direction: column; width: 196px; flex-shrink: 0; min-height: 0; border-right: 1px solid var(--border-hairline); background: var(--bg-well); user-select: none; -webkit-user-select: none; }
   .rail-scroll { padding: 6px; display: flex; flex-direction: column; gap: 6px; }
   .rail-group { display: flex; flex-direction: column; gap: 2px; }
-  .rail-item, .rail-col-row { display: flex; align-items: center; gap: 6px; width: 100%; height: 26px; padding: 0 7px; border: 1px solid transparent; border-radius: 5px; background: transparent; color: var(--text-secondary); font-size: 11.5px; font-weight: 500; text-align: left; cursor: pointer; }
+  .rail-item, .rail-col-row { flex-shrink: 0; display: flex; align-items: center; gap: 6px; width: 100%; height: 26px; padding: 0 7px; border: 1px solid transparent; border-radius: 5px; background: transparent; color: var(--text-secondary); font-size: 11.5px; font-weight: 500; text-align: left; cursor: pointer; }
   .rail-item:hover, .rail-col-row:hover { background: var(--bg-row-hover); color: var(--text-primary); }
   .rail-item.active, .rail-col-row.active { background: var(--bg-row-selected); border-color: var(--badge-blue-border); color: var(--text-primary); font-weight: 600; }
   .r-ico { display: inline-flex; align-items: center; justify-content: center; color: var(--text-muted); flex-shrink: 0; }
@@ -155,7 +155,7 @@
   .rail-del { border: none; background: transparent; color: var(--text-muted); font-size: 12px; width: 18px; height: 18px; border-radius: 3px; cursor: pointer; opacity: 0; flex-shrink: 0; }
   .rail-col-row:hover .rail-del { opacity: 0.75; }
   .rail-del:hover { opacity: 1 !important; color: var(--accent-live); background: var(--bg-control); }
-  .rail-new-btn { display: flex; align-items: center; justify-content: center; gap: 5px; height: 26px; margin-top: 2px; border: 1px dashed var(--border-strong); border-radius: 5px; background: transparent; color: var(--text-secondary); font-size: 11px; cursor: pointer; }
+  .rail-new-btn { flex-shrink: 0; display: flex; align-items: center; justify-content: center; gap: 5px; height: 26px; margin-top: 2px; border: 1px dashed var(--border-strong); border-radius: 5px; background: transparent; color: var(--text-secondary); font-size: 11px; cursor: pointer; }
   .rail-new-btn:hover { color: var(--text-primary); border-color: var(--accent-preview); background: var(--bg-row-hover); }
   .rail-form { display: flex; gap: 4px; margin-top: 2px; }
   .rail-in { flex: 1; min-width: 0; height: 24px; padding: 0 6px; border: 1px solid var(--accent-preview); border-radius: 4px; background: var(--bg-panel); color: var(--text-primary); font-size: 11px; outline: none; }

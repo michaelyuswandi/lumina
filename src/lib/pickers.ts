@@ -9,12 +9,12 @@ export async function pickMediaFiles(kind: MediaKind | "all"): Promise<string[]>
         {
           name: "All Media (Video, Image, Audio)",
           extensions: [
-            "mp4", "mov", "m4v", "webm", "mkv",
+            "mp4", "mov", "m4v", "webm", "mkv", "wmv", "avi",
             "png", "jpg", "jpeg", "webp",
             "mp3", "wav", "m4a", "aac", "ogg", "flac",
           ],
         },
-        { name: "Videos", extensions: ["mp4", "mov", "m4v", "webm", "mkv"] },
+        { name: "Videos", extensions: ["mp4", "mov", "m4v", "webm", "mkv", "wmv", "avi"] },
         { name: "Images", extensions: ["png", "jpg", "jpeg", "webp"] },
         { name: "Audio", extensions: ["mp3", "wav", "m4a", "aac", "ogg", "flac"] },
       ],

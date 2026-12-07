@@ -1,15 +1,16 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import { api, applyStatePayload, onMenuAction, onProjectionUpdated, onThumbnailReady } from "../../lib/ipc";
+  import { api, applyStatePayload, isTauriRuntime, onMenuAction, onProjectionUpdated, onThumbnailReady } from "../../lib/ipc";
   import { dispatchScheduleDrop, runExportBundle, runImportAllMedia, runOpenSchedule, runSaveSchedule } from "../../lib/operatorHelpers";
   import { presentationApi } from "../../lib/presentationApi";
   import { syncNdiScreens } from "../../lib/ndiRenderer";
   import { pickAndAddTempToSchedule } from "../../lib/pdf";
-  import { handleOperatorKeydown } from "../../lib/shortcuts";
+  import { handleOperatorKeydown, isMacPlatform } from "../../lib/shortcuts";
   import { findSnapshotItem } from "../../lib/style";
   import { LIB_TAB_IDS, loadStoredNum, loadStoredStr, saveStoredNum, saveStoredStr, startSplitDrag, type LibTab } from "../../lib/split";
   import { isSlideSentToStream, type DisplayInfo, type MediaAsset, type OverrideMode, type PresentationItem, type ProjectionSnapshot, type StatePayload } from "../../lib/types";
   import type { SettingsTab } from "../settings/SettingsModal.svelte";
+  import WinMenuBar from "./WinMenuBar.svelte";
   import TopBar from "./TopBar.svelte";
   import LeftCenterArea from "./LeftCenterArea.svelte";
   import MonitorPair from "./MonitorPair.svelte";
@@ -138,7 +139,11 @@
 <svelte:window onkeydowncapture={onWindowKeydown} />
 
 {#if snapshot}
-  <div class="operator-shell">
+  {@const showWinMenu = isTauriRuntime && !isMacPlatform}
+  <div class="operator-shell" class:has-menubar={showWinMenu}>
+    {#if showWinMenu}
+      <WinMenuBar outputOpen={snapshot.outputOpen} stageOpen={snapshot.stageOpen} overrideMode={snapshot.overrideMode} {libOpen} onNewSong={() => { editingSong = null; showSongModal = true; }} onNewDeck={() => { editingDeck = null; showDeckEditor = true; }} onOpenSchedule={handleOpenSchedule} onSaveSchedule={handleSaveSchedule} onExportBundle={handleExportBundle} onToggleOutput={() => void runAction(api.toggleOutputWindow(!snapshot?.outputOpen, null))} onToggleStage={() => void runAction(api.toggleStageWindow(!snapshot?.stageOpen, null))} onSetOverride={(mode: OverrideMode) => void runAction(api.setOverrideMode(mode))} onToggleLibrary={() => setLibOpen(!libOpen)} onOpenSettings={openSettings} onShowAbout={() => (statusNotice = "Lumina v0.1.1 — Church Presentation Engine")} />
+    {/if}
     <TopBar
       {activeDisplay} outputOpen={snapshot.outputOpen} stageOpen={snapshot.stageOpen} screens={snapshot.screens} webServer={snapshot.webServer} inEditor={showSongModal || showDeckEditor}
       propsList={snapshot.props ?? []} activeProps={snapshot.activeProps ?? []}
