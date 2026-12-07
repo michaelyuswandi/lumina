@@ -94,6 +94,8 @@ pub(crate) fn apply_bounds_sized(
             .map_err(|e| e.to_string())?;
         win.set_size(PhysicalSize::new(size.width, size.height))
             .map_err(|e| e.to_string())?;
+        // Re-apply size once after cross-monitor DPI change (Windows WM_DPICHANGED).
+        let _ = win.set_size(PhysicalSize::new(size.width, size.height));
     }
     Ok(())
 }

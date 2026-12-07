@@ -48,17 +48,27 @@ pub fn handle_media_request(app: &AppHandle, req: Request<Vec<u8>>) -> Response<
     let Some(state) = app.try_state::<AppState>() else {
         return empty_status(StatusCode::INTERNAL_SERVER_ERROR);
     };
+    let is_head = req.method().as_str() == "HEAD";
     let range_header = req
         .headers()
         .get(header::RANGE)
         .and_then(|v| v.to_str().ok());
-    build_media_response(&state, path_str, range_header)
+    build_media_response_inner(&state, path_str, range_header, is_head)
 }
 
 pub fn build_media_response(
     state: &AppState,
     path_str: &str,
     range_header: Option<&str>,
+) -> Response<Vec<u8>> {
+    build_media_response_inner(state, path_str, range_header, false)
+}
+
+fn build_media_response_inner(
+    state: &AppState,
+    path_str: &str,
+    range_header: Option<&str>,
+    head_only: bool,
 ) -> Response<Vec<u8>> {
     let path_str = path_str.trim_start_matches('/');
     if let Some(eph_sub) = path_str
@@ -68,7 +78,7 @@ pub fn build_media_response(
         let Some(eph_path) = state.ephemeral_file(eph_sub) else {
             return empty_status(StatusCode::NOT_FOUND);
         };
-        return serve_local_file(&eph_path, mime_for_path(&eph_path), range_header);
+        return serve_local_file(&eph_path, mime_for_path(&eph_path), range_header, head_only);
     }
     if let Some(deck_sub) = path_str
         .strip_prefix("thumb/deck/")
@@ -77,7 +87,7 @@ pub fn build_media_response(
         let Some(deck_path) = state.deck_media_file(deck_sub) else {
             return empty_status(StatusCode::NOT_FOUND);
         };
-        return serve_local_file(&deck_path, mime_for_path(&deck_path), range_header);
+        return serve_local_file(&deck_path, mime_for_path(&deck_path), range_header, head_only);
     }
     if let Some(thumb_id) = path_str.strip_prefix("thumb/") {
         if thumb_id.is_empty() {
@@ -108,10 +118,10 @@ pub fn build_media_response(
         return empty_status(StatusCode::NOT_FOUND);
     };
 
-    serve_local_file(Path::new(&asset.path), asset.mime.as_str(), range_header)
+    serve_local_file(Path::new(&asset.path), asset.mime.as_str(), range_header, head_only)
 }
 
-fn serve_local_file(file_path: &Path, mime: &str, range_header: Option<&str>) -> Response<Vec<u8>> {
+fn serve_local_file(file_path: &Path, mime: &str, range_header: Option<&str>, head_only: bool) -> Response<Vec<u8>> {
     let Ok(mut file) = File::open(file_path) else {
         return empty_status(StatusCode::NOT_FOUND);
     };
@@ -122,7 +132,7 @@ fn serve_local_file(file_path: &Path, mime: &str, range_header: Option<&str>) ->
 
     if let Some(range_str) = range_header {
         if let Some((start, end)) = parse_range(range_str, total_len) {
-            return build_partial_response(&mut file, mime, start, end, total_len);
+            return build_partial_response(&mut file, mime, start, end, total_len, head_only);
         }
         return Response::builder()
             .status(StatusCode::RANGE_NOT_SATISFIABLE)
@@ -131,8 +141,19 @@ fn serve_local_file(file_path: &Path, mime: &str, range_header: Option<&str>) ->
             .unwrap_or_else(|_| empty_status(StatusCode::INTERNAL_SERVER_ERROR));
     }
 
-    if total_len > MAX_RANGE_CHUNK {
-        return build_partial_response(&mut file, mime, 0, MAX_RANGE_CHUNK - 1, total_len);
+    if total_len > MAX_RANGE_CHUNK && !head_only {
+        return build_partial_response(&mut file, mime, 0, MAX_RANGE_CHUNK - 1, total_len, false);
+    }
+
+    if head_only {
+        return Response::builder()
+            .status(StatusCode::OK)
+            .header(header::CONTENT_TYPE, mime)
+            .header(header::ACCEPT_RANGES, "bytes")
+            .header(header::CONTENT_LENGTH, total_len.to_string())
+            .header(header::ACCESS_CONTROL_ALLOW_ORIGIN, "*")
+            .body(Vec::new())
+            .unwrap_or_else(|_| empty_status(StatusCode::INTERNAL_SERVER_ERROR));
     }
 
     let mut buf = Vec::with_capacity(total_len as usize);
@@ -156,12 +177,18 @@ fn build_partial_response(
     start: u64,
     end: u64,
     total_len: u64,
+    head_only: bool,
 ) -> Response<Vec<u8>> {
     let chunk_len = (end - start + 1) as usize;
-    let mut buf = vec![0u8; chunk_len];
-    if file.seek(SeekFrom::Start(start)).is_err() || file.read_exact(&mut buf).is_err() {
-        return empty_status(StatusCode::INTERNAL_SERVER_ERROR);
-    }
+    let buf = if head_only {
+        Vec::new()
+    } else {
+        let mut data = vec![0u8; chunk_len];
+        if file.seek(SeekFrom::Start(start)).is_err() || file.read_exact(&mut data).is_err() {
+            return empty_status(StatusCode::INTERNAL_SERVER_ERROR);
+        }
+        data
+    };
 
     Response::builder()
         .status(StatusCode::PARTIAL_CONTENT)

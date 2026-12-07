@@ -103,7 +103,8 @@ pub fn open_or_update_screen_window(
         .transparent(transparent)
         .resizable(use_windowed)
         .always_on_top(!use_windowed)
-        .skip_taskbar(!use_windowed);
+        .skip_taskbar(!use_windowed)
+        .additional_browser_args("--autoplay-policy=no-user-gesture-required");
 
     if use_windowed {
         builder = builder.inner_size(win_w, win_h);
