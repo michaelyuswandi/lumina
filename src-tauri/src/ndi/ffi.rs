@@ -135,7 +135,7 @@ impl NdiRuntime {
         let candidates = ["/usr/local/lib/libndi.so", "/usr/lib/libndi.so", "libndi.so"];
 
         for path in candidates {
-            let handle = unsafe { open_lib(path) };
+            let handle = unsafe { open_lib(&path) };
             if handle.is_null() {
                 continue;
             }
