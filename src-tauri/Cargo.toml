@@ -5,6 +5,10 @@ description = "Lumina — Modern Church Presentation Engine"
 authors = ["SLI Contributors"]
 edition = "2021"
 
+[[bin]]
+name = "Lumina"
+path = "src/main.rs"
+
 [lib]
 name = "sli_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]

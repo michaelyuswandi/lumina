@@ -17,7 +17,7 @@ fn default_window_size(role: ScreenRole) -> (f64, f64) {
     }
 }
 
-fn resolve_screen_monitor(
+pub(crate) fn resolve_screen_monitor(
     app: &AppHandle,
     screen: &OutputScreen,
     exclude_display: Option<&str>,
@@ -189,4 +189,21 @@ pub fn close_screen_window(app: &AppHandle, screen_id: &str) -> Result<(), Strin
         existing.close().map_err(|e| e.to_string())?;
     }
     Ok(())
+}
+
+pub fn handle_main_window_event(window: &tauri::Window, event: &WindowEvent) {
+    if window.label() != "main" {
+        return;
+    }
+    if matches!(event, WindowEvent::CloseRequested { .. } | WindowEvent::Destroyed) {
+        let app = window.app_handle();
+        for (label, win) in app.webview_windows() {
+            if label != "main" {
+                let _ = win.destroy();
+            }
+        }
+        if matches!(event, WindowEvent::Destroyed) {
+            app.exit(0);
+        }
+    }
 }

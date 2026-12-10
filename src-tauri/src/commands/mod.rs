@@ -4,6 +4,7 @@ pub mod bible;
 pub mod display;
 pub mod ephemeral;
 pub mod fonts;
+pub mod html;
 pub mod luxora;
 pub mod mcp;
 pub mod media;
@@ -28,6 +29,12 @@ fn sync_ndi(app: &AppHandle) {
     }
 }
 
+fn sync_browser_out(app: &AppHandle) {
+    if let Some(state) = app.try_state::<AppState>() {
+        crate::web::browser_out::sync_browser_output(app, &state);
+    }
+}
+
 pub fn broadcast_snapshot(app: &AppHandle, snap: &ProjectionSnapshot) {
     let _ = app.emit("projection:updated", snap);
     if let (Some(hub), Some(state)) = (app.try_state::<WebServerHub>(), app.try_state::<AppState>()) {
@@ -36,6 +43,7 @@ pub fn broadcast_snapshot(app: &AppHandle, snap: &ProjectionSnapshot) {
         }
     }
     sync_ndi(app);
+    sync_browser_out(app);
 }
 
 pub fn emit_snapshot(app: &AppHandle, snap: &ProjectionSnapshot) -> Result<(), String> {
@@ -46,6 +54,7 @@ pub fn emit_snapshot(app: &AppHandle, snap: &ProjectionSnapshot) -> Result<(), S
         }
     }
     sync_ndi(app);
+    sync_browser_out(app);
     Ok(())
 }
 
@@ -55,6 +64,7 @@ pub fn broadcast_live_update(app: &AppHandle, live: &LiveProjectionUpdate) {
         hub.broadcast_live(live);
     }
     sync_ndi(app);
+    sync_browser_out(app);
 }
 
 pub fn emit_live_update(app: &AppHandle, live: &LiveProjectionUpdate) -> Result<(), String> {
@@ -63,5 +73,6 @@ pub fn emit_live_update(app: &AppHandle, live: &LiveProjectionUpdate) -> Result<
         hub.broadcast_live(live);
     }
     sync_ndi(app);
+    sync_browser_out(app);
     Ok(())
 }

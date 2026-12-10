@@ -2,9 +2,10 @@
   import { untrack } from "svelte";
   import { mediaUrl } from "../../lib/ipc";
   import { computeMediaFraming } from "../../lib/mediaFraming";
-  import { acquireLiveStream, normalizeHtmlInputUrl, releaseLiveStream, resolveLiveHttpBase } from "../../lib/split";
+  import { acquireLiveStream, releaseLiveStream, resolveLiveHttpBase } from "../../lib/split";
   import { presetBgStyle } from "../../lib/style";
-  import type { AudioTrackMeta, BgFitMode, MediaAsset } from "../../lib/types";
+  import type { AudioTrackMeta, BgFitMode, HtmlNavState, MediaAsset } from "../../lib/types";
+  import HtmlStageFrame from "./HtmlStageFrame.svelte";
   import ShaderBgCanvas from "./ShaderBgCanvas.svelte";
 
   interface Props {
@@ -17,12 +18,20 @@
     bgPlaybackRate?: number;
     webPort?: number;
     mediaMeta?: Record<string, AudioTrackMeta>;
+    htmlNav?: HtmlNavState | null;
+    htmlInteractive?: boolean;
+    htmlMirrorClicks?: boolean;
+    onHtmlMirrorClick?: (xPct: number, yPct: number) => void;
+    canvasWidth?: number;
+    canvasHeight?: number;
     onMediaReady?: (el: HTMLVideoElement | null) => void;
   }
 
   let {
     asset, preset, hidden, transitionMs = 240, bgFit = "cover",
-    bgBlurPx = 0, bgPlaybackRate = 1.0, webPort = 4242, mediaMeta = {}, onMediaReady = undefined,
+    bgBlurPx = 0, bgPlaybackRate = 1.0, webPort = 4242, mediaMeta = {},
+    htmlNav = null, htmlInteractive = false, htmlMirrorClicks = false, onHtmlMirrorClick = undefined,
+    canvasWidth = 1280, canvasHeight = 720, onMediaReady = undefined,
   }: Props = $props();
 
   interface DeckSlot { asset: MediaAsset | null; preset: string; }
@@ -41,12 +50,6 @@
   let liveEls = $state<{ a: HTMLVideoElement | null; b: HTMLVideoElement | null }>({ a: null, b: null });
   let corsFailedUrl = $state<string | null>(null);
   let releaseTimer: ReturnType<typeof setTimeout> | null = null;
-
-  function htmlSrcFor(a: MediaAsset): string {
-    const base = resolveLiveHttpBase(webPort);
-    if (a.path.startsWith("live://html/file:")) return `${base}/api/live-html/${a.id}`;
-    return normalizeHtmlInputUrl(a.path.slice("live://html/url:".length));
-  }
 
   $effect(() => {
     const key = `${asset?.id ?? ""}|${asset?.path ?? ""}|${preset}`;
@@ -115,6 +118,7 @@
     <div
       class="deck-layer bg-preset-{slot.data.preset}"
       class:visible={isActive}
+      class:interactive={isActive && htmlInteractive}
       style:background={presetBgStyle(slot.data.preset)}
     >
       {#if a && isCamLive(a)}
@@ -127,14 +131,17 @@
           style:transform={bgBlurPx > 0 && bgFit === "cover" ? "scale(1.04)" : undefined}
         ></video>
       {:else if a && isHtmlLive(a)}
-        <iframe
-          class="bg-media live-iframe"
-          src={htmlSrcFor(a)}
-          sandbox="allow-scripts allow-same-origin allow-presentation"
-          allow="autoplay; fullscreen"
-          title={a.name}
-          style:filter={bgBlurPx > 0 ? `blur(${bgBlurPx}px)` : undefined}
-        ></iframe>
+        <HtmlStageFrame
+          asset={a}
+          {webPort}
+          htmlNav={isActive ? htmlNav : null}
+          interactive={isActive && htmlInteractive}
+          mirrorClicks={isActive && htmlMirrorClicks}
+          onMirrorClick={onHtmlMirrorClick}
+          blurPx={bgBlurPx}
+          {canvasWidth}
+          {canvasHeight}
+        />
       {:else if a && isMjpegLive(a)}
         <img
           class="bg-media"
@@ -207,6 +214,7 @@
   .deck-wrap.hidden { opacity: 0; }
   .deck-layer { opacity: 0; transition: opacity var(--tx-ms, 240ms) ease; pointer-events: none; overflow: hidden; }
   .deck-layer.visible { opacity: 1; }
+  .deck-layer.visible.interactive { pointer-events: auto; }
   .bg-media { object-fit: cover; }
   .live-iframe { border: none; pointer-events: none; background: transparent; }
 </style>

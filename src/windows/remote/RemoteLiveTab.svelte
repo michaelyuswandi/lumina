@@ -49,7 +49,7 @@
       <div class="card-head">
         <span class="tag live">{snapshot.overrideMode.toUpperCase()}</span>
         <span class="title">{liveItem?.title ?? "Nothing Live"}</span>
-        {#if liveItem}<span class="cnt tabular">{liveIdx + 1}/{liveItem.slides.length}</span>{/if}
+        {#if liveItem}<span class="cnt tabular">{#if (snapshot.htmlNav?.totalSlides ?? 0) > 0}HTML {(snapshot.htmlNav?.currentSlide ?? 0) + 1}/{snapshot.htmlNav?.totalSlides}{:else}{liveIdx + 1}/{liveItem.slides.length}{/if}</span>{/if}
       </div>
       <div class="card-body">{curSlide ? stripSectionTag(curSlide.lines) || `[${curSlide.label}]` : "Waiting for Go Live…"}</div>
     </div>

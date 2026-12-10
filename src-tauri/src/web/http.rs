@@ -92,8 +92,8 @@ pub fn handle_connection(
         serve_sse(stream, app, clients, shutdown);
     } else if let Some(media_id) = path.strip_prefix("/api/live-stream/") {
         serve_live_stream(&mut stream, app, media_id);
-    } else if let Some(media_id) = path.strip_prefix("/api/live-html/") {
-        serve_live_html(&mut stream, app, media_id);
+    } else if let Some(tail) = path.strip_prefix("/api/live-html/") {
+        super::html_serve::serve_live_html_route(&mut stream, app, tail);
     } else if let Some(media_sub) = path.strip_prefix("/api/media/") {
         serve_media(&mut stream, app, &format!("asset/{media_sub}"), range_header, method == "HEAD");
     } else if let Some(thumb_sub) = path.strip_prefix("/api/thumb/") {
@@ -186,16 +186,6 @@ fn serve_live_stream(stream: &mut TcpStream, app: &AppHandle, media_id: &str) {
     hub.serve_mjpeg(stream, media_id, &asset.path, ndi_rt);
 }
 
-fn serve_live_html(stream: &mut TcpStream, app: &AppHandle, media_id: &str) {
-    let Some(st) = app.try_state::<AppState>() else { write_simple(stream, 500, "text/plain", b"State unavailable"); return; };
-    let Ok(Some(asset)) = st.find_media(media_id) else { write_simple(stream, 404, "text/plain", b"HTML asset not found"); return; };
-    let Some(fp) = asset.path.strip_prefix("live://html/file:") else { write_simple(stream, 400, "text/plain", b"Not local HTML"); return; };
-    match std::fs::read(fp) {
-        Ok(bytes) => write_simple(stream, 200, "text/html; charset=utf-8", &bytes),
-        Err(_) => write_simple(stream, 404, "text/plain", b"HTML file missing on disk"),
-    }
-}
-
 fn serve_media(
     stream: &mut TcpStream,
     app: &AppHandle,
@@ -263,17 +253,24 @@ fn serve_frontend(stream: &mut TcpStream, app: &AppHandle, raw_path: &str) {
     write_simple(stream, 404, "text/plain", b"Not Found (build frontend dist first)");
 }
 
-fn mime_for_asset(path: &str) -> &'static str {
-    if path.ends_with(".html") { "text/html; charset=utf-8" }
+pub(super) fn mime_for_asset(path: &str) -> &'static str {
+    if path.ends_with(".html") || path.ends_with(".htm") { "text/html; charset=utf-8" }
     else if path.ends_with(".js") || path.ends_with(".mjs") { "application/javascript; charset=utf-8" }
     else if path.ends_with(".css") { "text/css; charset=utf-8" }
     else if path.ends_with(".woff") { "font/woff" }
     else if path.ends_with(".woff2") { "font/woff2" }
+    else if path.ends_with(".ttf") { "font/ttf" }
+    else if path.ends_with(".otf") { "font/otf" }
     else if path.ends_with(".wasm") { "application/wasm" }
     else if path.ends_with(".svg") { "image/svg+xml" }
     else if path.ends_with(".png") { "image/png" }
     else if path.ends_with(".jpg") || path.ends_with(".jpeg") { "image/jpeg" }
+    else if path.ends_with(".gif") { "image/gif" }
     else if path.ends_with(".webp") { "image/webp" }
+    else if path.ends_with(".mp4") { "video/mp4" }
+    else if path.ends_with(".webm") { "video/webm" }
+    else if path.ends_with(".mp3") { "audio/mpeg" }
+    else if path.ends_with(".wav") { "audio/wav" }
     else if path.ends_with(".json") { "application/json" }
     else { "application/octet-stream" }
 }

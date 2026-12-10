@@ -3,8 +3,10 @@ import type { LuxoraConfig, LuxoraCue } from "./luxoraTypes";
 import type { ScreenContentMode, ScreenLayout, SliceRegion } from "./layoutTypes";
 import type { SlideElement, SlideVideoSettings, TransitionConfig, TransitionSpec } from "./presentationTypes";
 import type { RemoteConfig, RemoteSessionInfo, WebServerStatus } from "./remoteTypes";
+import type { HtmlNavState } from "./htmlBridge";
 
 export * from "./audioTypes";
+export type { HtmlDeckMeta, HtmlNavState } from "./htmlBridge";
 export * from "./luxoraTypes";
 export type { ScreenContentMode, ScreenLayout, SliceRegion, StageWidget, WidgetKind } from "./layoutTypes";
 export * from "./presentationTypes";
@@ -276,6 +278,7 @@ export interface ProjectionSnapshot {
   props?: import("./propTypes").PropItem[]; activeProps?: import("./propTypes").ActivePropState[];
   luxoraConfig?: LuxoraConfig; luxoraCues?: Record<string, LuxoraCue>;
   customBackgrounds?: CustomBackground[];
+  htmlNav?: HtmlNavState;
 }
 
 export interface CustomBackground {

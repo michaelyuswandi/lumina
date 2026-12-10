@@ -109,7 +109,7 @@
       {#if viewMode === "grid"}<GridSizeControl value={gridSize} onChange={setGridSize} title="Deck Card Size" />{/if}
       <IconButton icon="plus" label="New" tooltip="Create New Presentation Deck" onclick={onNewDeck} />
       <IconButton icon="sparkles" label="AI" tooltip="AI / Smart Deck Builder" variant="primary" onclick={() => (showAiModal = true)} />
-      <IconButton icon="folder-input" label={importing ? "…" : "Import"} tooltip="Import PDF, PPTX, Images, or Video" disabled={importing} onclick={handleImport} />
+      <IconButton icon="folder-input" label={importing ? "…" : "Import"} tooltip="Import PDF, PPTX, HTML, Images, or Video" disabled={importing} onclick={handleImport} />
     </div>
 
     {#if statusMsg}<div class="imp-status">{statusMsg}</div>{/if}

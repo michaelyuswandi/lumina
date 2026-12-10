@@ -8,8 +8,8 @@ use super::ephemeral_ops::{find_any_item, prune_orphaned_ephemeral};
 use super::hydrate::hydrate_from_db;
 use super::macro_models::ActionMacro;
 use super::models::{
-    ActivePropState, AudioDeckState, AudioPlaylist, AudioTrackMeta, CustomBackground, LiveTarget,
-    LuxoraConfig, LuxoraCue, MediaAsset, OutputPlacement, OutputScreen, OverrideMode,
+    ActivePropState, AudioDeckState, AudioPlaylist, AudioTrackMeta, CustomBackground, HtmlNavState,
+    LiveTarget, LuxoraConfig, LuxoraCue, MediaAsset, OutputPlacement, OutputScreen, OverrideMode,
     PresentationItem, PresentationTemplate, ProjectionSnapshot, PropItem, RemoteConfig,
     ScheduleEntry, SlideTheme, StageControlState, TransitionConfig, VideoTransport,
     WebServerStatus,
@@ -64,6 +64,7 @@ pub(super) struct EngineData {
     pub props: Vec<PropItem>, pub active_props: Vec<ActivePropState>,
     pub luxora_config: LuxoraConfig, pub luxora_cues: HashMap<String, LuxoraCue>,
     pub custom_backgrounds: Vec<CustomBackground>,
+    pub html_nav: HtmlNavState,
     pub next_seq: u64,
 }
 
@@ -162,7 +163,7 @@ impl AppState {
                 remote_lockout_until_ms: 0, action_macros: h.action_macros, transitions: h.transitions,
                 audio_playlists: h.audio_playlists, audio_meta: h.audio_meta, props: h.props,
                 active_props: Vec::new(), luxora_config: h.luxora_config, luxora_cues: h.luxora_cues,
-                custom_backgrounds: h.custom_backgrounds, next_seq,
+                custom_backgrounds: h.custom_backgrounds, html_nav: HtmlNavState::default(), next_seq,
             }),
             db,
             media_dir, thumbs_dir, ephemeral_dir, deck_media_dir,
@@ -299,5 +300,6 @@ pub(super) fn build_snapshot(data: &EngineData) -> ProjectionSnapshot {
         props: data.props.clone(), active_props: data.active_props.clone(),
         luxora_config: data.luxora_config.clone(), luxora_cues: data.luxora_cues.clone(),
         custom_backgrounds: data.custom_backgrounds.clone(),
+        html_nav: data.html_nav.clone(),
     }
 }

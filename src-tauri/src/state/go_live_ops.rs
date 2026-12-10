@@ -7,6 +7,9 @@ pub(super) fn slide_max_reveal_step(slide: &Slide) -> usize {
 }
 
 pub(super) fn apply_step_live(data: &mut EngineData, delta: isize, wrap: bool) {
+    if super::html_ops::try_step_html_live(data, delta, wrap) {
+        return;
+    }
     let Some(item) = &data.live_frozen_item else { return };
     let len = item.slides.len();
     if len == 0 || delta == 0 {
@@ -137,6 +140,7 @@ pub(super) fn apply_go_live(
         }
         super::prop_ops::apply_schedule_prop_cues(data);
     }
+    super::html_ops::sync_html_on_go_live(data);
     Ok(())
 }
 

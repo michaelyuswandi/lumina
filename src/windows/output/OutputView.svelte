@@ -177,6 +177,8 @@
       mediaMeta={snapshot.audioMeta ?? {}}
       revealStep={snapshot.live.revealStep ?? 0}
       animateMotion={true}
+      webPort={snapshot.webServer?.port ?? 4242}
+      htmlNav={snapshot.htmlNav ?? null}
       {canvasWidth}
       {canvasHeight}
       {contentMode}

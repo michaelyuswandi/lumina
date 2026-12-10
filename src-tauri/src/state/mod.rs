@@ -8,6 +8,8 @@ pub mod collection_ops;
 pub mod ephemeral_media_ops;
 pub mod ephemeral_ops;
 mod go_live_ops;
+pub mod html_models;
+pub mod html_ops;
 mod hydrate;
 pub mod layout_models;
 pub mod live_input_ops;
@@ -43,6 +45,8 @@ pub mod transport_ops;
 #[cfg(test)]
 mod audio_tests;
 #[cfg(test)]
+mod html_tests;
+#[cfg(test)]
 mod media_tests;
 #[cfg(test)]
 mod presentation_tests;
@@ -61,7 +65,7 @@ pub use macro_models::ActionMacro;
 pub use remote_models::{RemoteConfig, RemoteRole};
 pub use prop_models::{ActivePropState, PropItem, PropOverridePolicy, PropRouting};
 pub use models::{
-    EwScanReport, ImportConflictMode, ImportResult, MediaKind, ObsBgMode, OutputPlacement,
+    EwScanReport, HtmlNavState, ImportConflictMode, ImportResult, MediaKind, ObsBgMode, OutputPlacement,
     OutputScreen, OverrideMode, PresentationItem, PresentationTemplate, ProjectionSnapshot,
     ScreenRole, ScreenTransport, SlideTheme, SongStyleOverride, StorageStats,
     TransitionConfig, TransitionSpec, WebServerStatus,

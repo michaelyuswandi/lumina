@@ -4,9 +4,9 @@ use serde::{Deserialize, Serialize};
 
 use super::ephemeral_ops::find_any_item;
 use super::models::{
-    ActivePropState, AudioDeckState, AudioPlaylist, AudioTrackMeta, LiveTarget, MediaAsset,
-    OutputPlacement, OutputScreen, OverrideMode, PresentationItem, ProjectionSnapshot, PropItem,
-    RemoteConfig, RemoteSessionInfo, SlideTheme, StageControlState, TransitionConfig,
+    ActivePropState, AudioDeckState, AudioPlaylist, AudioTrackMeta, HtmlNavState, LiveTarget,
+    MediaAsset, OutputPlacement, OutputScreen, OverrideMode, PresentationItem, ProjectionSnapshot,
+    PropItem, RemoteConfig, RemoteSessionInfo, SlideTheme, StageControlState, TransitionConfig,
     VideoTransport, WebServerStatus,
 };
 use super::projection::{AppState, EngineData};
@@ -54,6 +54,8 @@ pub struct LiveProjectionUpdate {
     pub props: Vec<PropItem>,
     #[serde(default)]
     pub active_props: Vec<ActivePropState>,
+    #[serde(default)]
+    pub html_nav: HtmlNavState,
 }
 
 pub(super) fn collect_referenced_media(data: &EngineData) -> Vec<MediaAsset> {
@@ -150,6 +152,7 @@ pub(super) fn build_live_update(data: &EngineData) -> LiveProjectionUpdate {
         audio_meta: data.audio_meta.clone(),
         props: data.props.clone(),
         active_props: data.active_props.clone(),
+        html_nav: data.html_nav.clone(),
     }
 }
 
@@ -221,6 +224,7 @@ pub(super) fn build_output_snapshot(data: &EngineData) -> ProjectionSnapshot {
         props: data.props.clone(), active_props: data.active_props.clone(),
         luxora_config: Default::default(), luxora_cues: Default::default(),
         custom_backgrounds: Vec::new(),
+        html_nav: data.html_nav.clone(),
     }
 }
 

@@ -272,7 +272,7 @@ pub fn handle_action(stream: &mut TcpStream, app: &AppHandle, auth_token: Option
     }
 }
 
-fn percent_decode(s: &str) -> String {
+pub(super) fn percent_decode(s: &str) -> String {
     let mut out = Vec::with_capacity(s.len());
     let bytes = s.as_bytes();
     let mut i = 0;

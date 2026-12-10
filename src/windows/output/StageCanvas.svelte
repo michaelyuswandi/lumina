@@ -5,7 +5,7 @@
   import { observeResize } from "../../lib/resizePool";
   import { presetBgStyle, stripSectionTag, type ResolvedRenderStyle } from "../../lib/style";
   import { resolveSlideTransition } from "../../lib/transitions";
-  import type { AudioTrackMeta, OverrideMode, PresentationItem, ScreenContentMode, Slide, TransitionConfig } from "../../lib/types";
+  import type { AudioTrackMeta, HtmlNavState, OverrideMode, PresentationItem, ScreenContentMode, Slide, TransitionConfig } from "../../lib/types";
   import type { Component } from "svelte";
   import BrandLogo from "../../components/ui/BrandLogo.svelte";
   import BackgroundDeck from "./BackgroundDeck.svelte";
@@ -29,6 +29,11 @@
     canvasWidth?: number;
     canvasHeight?: number;
     contentMode?: ScreenContentMode;
+    webPort?: number;
+    htmlNav?: HtmlNavState | null;
+    htmlInteractive?: boolean;
+    htmlMirrorClicks?: boolean;
+    onHtmlMirrorClick?: (xPct: number, yPct: number) => void;
   }
 
   let {
@@ -47,6 +52,11 @@
     canvasWidth = 1280,
     canvasHeight = 720,
     contentMode = "full",
+    webPort = 4242,
+    htmlNav = null,
+    htmlInteractive = false,
+    htmlMirrorClicks = false,
+    onHtmlMirrorClick = undefined,
   }: Props = $props();
 
   let stageEl = $state<HTMLDivElement | null>(null);
@@ -143,6 +153,11 @@
       {canvasHeight}
       hidden={mode === "blackout"}
       animate={animateMotion}
+      {webPort}
+      {htmlNav}
+      {htmlInteractive}
+      {htmlMirrorClicks}
+      {onHtmlMirrorClick}
     />
   {:else}
     {#if !playVideoBg}
@@ -171,6 +186,13 @@
         bgBlurPx={style.bgBlurPx}
         bgPlaybackRate={style.bgPlaybackRate}
         {mediaMeta}
+        {webPort}
+        {htmlNav}
+        {htmlInteractive}
+        {htmlMirrorClicks}
+        {onHtmlMirrorClick}
+        {canvasWidth}
+        {canvasHeight}
         onMediaReady={(el) => (activeVideoEl = el)}
       />
     {/if}

@@ -33,6 +33,10 @@ export async function importPresentationFiles(
     } else if (lower.endsWith(".pptx")) {
       onStatus?.(`Importing PowerPoint "${stemOf(path)}"…`);
       latest = await presentationApi.importPptxDeck(path, addToSchedule);
+    } else if (lower.endsWith(".html") || lower.endsWith(".htm")) {
+      const name = stemOf(path);
+      onStatus?.(`Importing HTML slide "${name}"…`);
+      latest = await presentationApi.createHtmlSlideDeck(name, `live://html/file:${path}`, addToSchedule, false);
     } else {
       mediaPaths.push(path);
     }

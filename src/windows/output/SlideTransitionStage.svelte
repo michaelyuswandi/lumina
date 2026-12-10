@@ -2,10 +2,11 @@
   import { onDestroy, untrack } from "svelte";
   import { mediaUrl } from "../../lib/ipc";
   import { computeMediaFraming } from "../../lib/mediaFraming";
-  import { normalizeHtmlInputUrl, resolveLiveHttpBase } from "../../lib/split";
+  import { resolveLiveHttpBase } from "../../lib/split";
   import { presetBgStyle, type ResolvedRenderStyle } from "../../lib/style";
   import { directionVector, wipeClipFrom } from "../../lib/transitions";
-  import { clonePlain, type AudioTrackMeta, type MediaAsset, type SlideElement, type SlideVideoSettings, type TransitionSpec } from "../../lib/types";
+  import { clonePlain, type AudioTrackMeta, type HtmlNavState, type MediaAsset, type SlideElement, type SlideVideoSettings, type TransitionSpec } from "../../lib/types";
+  import HtmlStageFrame from "./HtmlStageFrame.svelte";
   import ShaderBgCanvas from "./ShaderBgCanvas.svelte";
   import SlideElementsLayer from "./SlideElementsLayer.svelte";
 
@@ -24,6 +25,11 @@
     canvasHeight?: number;
     hidden?: boolean;
     animate?: boolean;
+    webPort?: number;
+    htmlNav?: HtmlNavState | null;
+    htmlInteractive?: boolean;
+    htmlMirrorClicks?: boolean;
+    onHtmlMirrorClick?: (xPct: number, yPct: number) => void;
   }
 
   interface SlideFrame {
@@ -41,6 +47,7 @@
   let {
     slideKey, style, cleanText, elements, revealStep, enterSpec, exitSpec,
     videoSettings = null, mediaMeta = {}, stageScale = 1, canvasWidth = 1280, canvasHeight = 720, hidden = false, animate = true,
+    webPort = 4242, htmlNav = null, htmlInteractive = false, htmlMirrorClicks = false, onHtmlMirrorClick = undefined,
   }: Props = $props();
 
   let seq = 1;
@@ -151,14 +158,17 @@
         style:filter={frame.style.bgBlurPx > 0 ? `blur(${frame.style.bgBlurPx}px)` : undefined}
       />
     {:else if frame.bgAsset?.kind === "liveInput" && frame.bgAsset.path.startsWith("live://html/")}
-      <iframe
-        class="bg-media"
-        style="border:none;pointer-events:none;background:transparent;"
-        src={frame.bgAsset.path.startsWith("live://html/file:") ? `${resolveLiveHttpBase(4242)}/api/live-html/${frame.bgAsset.id}` : normalizeHtmlInputUrl(frame.bgAsset.path.slice("live://html/url:".length))}
-        sandbox="allow-scripts allow-same-origin allow-presentation"
-        allow="autoplay; fullscreen"
-        title={frame.bgAsset.name}
-      ></iframe>
+      <HtmlStageFrame
+        asset={frame.bgAsset}
+        {webPort}
+        htmlNav={isCurrent ? htmlNav : null}
+        interactive={isCurrent && htmlInteractive}
+        mirrorClicks={isCurrent && htmlMirrorClicks}
+        onMirrorClick={onHtmlMirrorClick}
+        blurPx={frame.style.bgBlurPx}
+        {canvasWidth}
+        {canvasHeight}
+      />
     {:else if frame.bgAsset?.kind === "liveInput" && (frame.bgAsset.path.startsWith("live://stream/") || frame.bgAsset.path.startsWith("live://rtmp-listen/") || frame.bgAsset.path.startsWith("live://ndi/"))}
       <img class="bg-media" src="{resolveLiveHttpBase(4242)}/api/live-stream/{frame.bgAsset.id}" alt="" style:object-fit={frame.style.bgFit} />
     {:else if !frame.bgAsset && frame.style.bgPreset.startsWith("shader:")}

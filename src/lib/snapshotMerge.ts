@@ -63,6 +63,7 @@ export function mergeLiveUpdate(
     audioMeta: patch.audioMeta ?? prev.audioMeta,
     props: patch.props ?? prev.props,
     activeProps: patch.activeProps ?? prev.activeProps,
+    htmlNav: patch.htmlNav ?? prev.htmlNav,
   };
 }
 

@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { api, pickHtmlFile } from "../../lib/ipc";
+  import { presentationApi } from "../../lib/presentationApi";
   import type { NdiSourceInfo, ProjectionSnapshot } from "../../lib/types";
 
   interface Props {
@@ -16,7 +17,9 @@
   let htmlMode = $state<"url" | "file">("url");
   let htmlUrl = $state("");
   let htmlFile = $state("");
-  let htmlName = $state("Web Overlay");
+  let htmlName = $state("Web Slide");
+  let htmlAsDeck = $state(true);
+  let htmlBrowserWin = $state(false);
   let streamMode = $state<"pull" | "push">("pull");
   let streamUrl = $state("");
   let rtmpPort = $state(1935);
@@ -59,6 +62,20 @@
     err = null;
     try {
       const snap = await api.addLiveInput(name, path, mime);
+      onAdded(snap);
+      onClose();
+    } catch (e) { err = e instanceof Error ? e.message : String(e); }
+    finally { busy = false; }
+  }
+
+  async function submitHtml() {
+    busy = true;
+    err = null;
+    try {
+      const src = htmlMode === "url" ? `live://html/url:${htmlUrl.trim()}` : `live://html/file:${htmlFile}`;
+      const snap = htmlAsDeck
+        ? await presentationApi.createHtmlSlideDeck(htmlName, src, true, htmlMode === "url" && htmlBrowserWin)
+        : await api.addLiveInput(htmlName, src, "text/html");
       onAdded(snap);
       onClose();
     } catch (e) { err = e instanceof Error ? e.message : String(e); }
@@ -114,9 +131,13 @@
             <button class="btn" onclick={async () => { const p = await pickHtmlFile(); if (p) { htmlFile = p; htmlName = p.split(/[\\/]/).pop()?.replace(/\.html?$/i, "") || "HTML Overlay"; } }}>Browse…</button>
           </div>
         {/if}
-        <label class="fld"><span>Display Name</span><input bind:value={htmlName} placeholder="Web Overlay" /></label>
-        <button class="btn primary" disabled={busy || !htmlName.trim() || (htmlMode === "url" ? !htmlUrl.trim() : !htmlFile)} onclick={() => void submit(htmlName, htmlMode === "url" ? `live://html/url:${htmlUrl.trim()}` : `live://html/file:${htmlFile}`, "text/html")}>
-          Add HTML / Web Input
+        <label class="fld"><span>Display Name</span><input bind:value={htmlName} placeholder="Web Slide" /></label>
+        <label class="chk"><input type="checkbox" bind:checked={htmlAsDeck} /><span>Add to Schedule as Controllable Slide Deck (Operator &amp; Remote)</span></label>
+        {#if htmlMode === "url" && htmlAsDeck}
+          <label class="chk"><input type="checkbox" bind:checked={htmlBrowserWin} /><span>Use Native Browser Window on Output (for sites blocking iframe)</span></label>
+        {/if}
+        <button class="btn primary" disabled={busy || !htmlName.trim() || (htmlMode === "url" ? !htmlUrl.trim() : !htmlFile)} onclick={() => void submitHtml()}>
+          {htmlAsDeck ? "Add HTML / Web Slide Deck" : "Add HTML / Web Input"}
         </button>
       {:else if tab === "stream"}
         <div class="seg">
@@ -180,4 +201,6 @@
   .ndi-u { font-size: 10px; color: var(--text-muted); }
   .btn.primary { background: rgba(59, 130, 246, 0.28); border-color: var(--accent-preview); color: #eff6ff; font-weight: 600; }
   .err { font-size: 11px; color: #fca5a5; }
+  .chk { display: flex; align-items: center; gap: 7px; font-size: 11px; color: var(--text-secondary); cursor: pointer; }
+  .chk input { width: auto; }
 </style>

@@ -1,15 +1,18 @@
 <script lang="ts">
-  import { untrack } from "svelte";
+  import { onMount, untrack } from "svelte";
   import Icon from "../../components/ui/Icon.svelte";
   import { dropZone } from "../../lib/drag";
+  import { findItemHtmlAsset, listenHtmlMeta, type HtmlNavState } from "../../lib/htmlBridge";
   import { mediaUrl } from "../../lib/ipc";
   import { resolveVideoDramaSync, setVideoDramaSync } from "../../lib/luxoraApi";
   import { computeMediaFraming } from "../../lib/mediaFraming";
+  import { presentationApi } from "../../lib/presentationApi";
   import { resolveItemStyle } from "../../lib/style";
   import { isSlideSentToStream, maxRevealStep, type ActionMacro, type PresentationItem, type ProjectionSnapshot, type SlideTheme } from "../../lib/types";
   import StageCanvas from "../output/StageCanvas.svelte";
   import ObsView from "../screens/ObsView.svelte";
   import StageView from "../stage/StageView.svelte";
+  import HtmlWebControlBar from "./HtmlWebControlBar.svelte";
   import LiveMonitorVideo from "./LiveMonitorVideo.svelte";
   import RightBottomDrawer from "./RightBottomDrawer.svelte";
   import VideoTransportBar from "./VideoTransportBar.svelte";
@@ -42,10 +45,46 @@
   let previewDrop = $state(false);
   let autoAdvanceSec = $state<number>(0);
   let liveView = $state<"main" | "obs" | "stage">("main");
+  let previewHtmlInteractive = $state(false);
+  let previewHtmlMirror = $state(false);
+  let previewHtmlCmd = $state<HtmlNavState | null>(null);
+  let lastPreviewHtmlKey = $state("");
+  let lastLiveHtmlSeq = $state(0);
+  let lastReportedMeta = $state("");
 
   let liveItem = $derived(snapshot.live.item);
   let previewSlide = $derived(previewItem?.slides[snapshot.previewSlideIndex] ?? null);
   let liveSlide = $derived(liveItem?.slides[snapshot.live.slideIndex] ?? null);
+  let previewHtmlAsset = $derived(findItemHtmlAsset(previewItem, snapshot.previewSlideIndex, snapshot.media));
+  let liveHtmlAsset = $derived(findItemHtmlAsset(liveItem, snapshot.live.slideIndex, snapshot.media));
+  let webPort = $derived(snapshot.webServer?.port ?? 4242);
+
+  $effect(() => {
+    const k = `${previewItem?.id ?? ""}|${previewHtmlAsset?.id ?? ""}`;
+    if (k !== untrack(() => lastPreviewHtmlKey)) {
+      lastPreviewHtmlKey = k;
+      previewHtmlInteractive = false;
+      previewHtmlMirror = false;
+      previewHtmlCmd = null;
+    }
+  });
+
+  $effect(() => {
+    const nav = snapshot.htmlNav;
+    if (!nav || nav.seq <= 0 || nav.seq === untrack(() => lastLiveHtmlSeq)) return;
+    lastLiveHtmlSeq = nav.seq;
+    if (previewItem?.id && previewItem.id === liveItem?.id) {
+      previewHtmlCmd = { ...nav, seq: untrack(() => (previewHtmlCmd?.seq ?? 0) + 1) };
+    }
+  });
+
+  onMount(() => listenHtmlMeta((m) => {
+    if (!liveHtmlAsset || m.mediaId !== liveHtmlAsset.id) return;
+    const key = `${m.mediaId}|${m.totalSlides}|${m.currentSlide}`;
+    if (key === lastReportedMeta) return;
+    lastReportedMeta = key;
+    void presentationApi.reportHtmlDeckMeta(m.mediaId, m.totalSlides, m.currentSlide);
+  }));
   let liveMaxStep = $derived(maxRevealStep(liveSlide));
   let liveStep = $derived(snapshot.live.revealStep ?? 0);
   let liveSentToStream = $derived(isSlideSentToStream(liveItem, liveSlide));
@@ -141,11 +180,14 @@
             ></video>
             {#if previewClipFraming.overlayBackground}<div class="monitor-overlay" style:background={previewClipFraming.overlayBackground} style:opacity={previewClipFraming.overlayOpacity}></div>{/if}
           {:else if previewItem}
-            <StageCanvas style={previewStyle} text={previewSlide?.lines ?? ""} item={previewItem} slide={previewSlide} transitions={snapshot.transitions ?? null} mediaMeta={snapshot.audioMeta ?? {}} revealStep={999} animateMotion={true} allow3d={true} />
+            <StageCanvas style={previewStyle} text={previewSlide?.lines ?? ""} item={previewItem} slide={previewSlide} transitions={snapshot.transitions ?? null} mediaMeta={snapshot.audioMeta ?? {}} revealStep={999} animateMotion={true} allow3d={true} {webPort} htmlNav={previewHtmlAsset ? (previewItem?.id === liveItem?.id ? (previewHtmlCmd ?? snapshot.htmlNav ?? null) : previewHtmlCmd) : null} htmlInteractive={Boolean(previewHtmlAsset && previewHtmlInteractive)} htmlMirrorClicks={Boolean(previewHtmlAsset && previewHtmlMirror)} onHtmlMirrorClick={(xPct, yPct) => void presentationApi.controlLiveHtml({ action: "clickPct", xPct, yPct })} />
           {:else}
             <div class="stage-empty">No preview</div>
           {/if}
         </div>
+        {#if previewHtmlAsset}
+          <HtmlWebControlBar asset={previewHtmlAsset} mode="preview" htmlNav={snapshot.htmlNav ?? null} interactive={previewHtmlInteractive} mirrorClicks={previewHtmlMirror} onToggleInteractive={() => (previewHtmlInteractive = !previewHtmlInteractive)} onToggleMirror={() => { previewHtmlMirror = !previewHtmlMirror; if (previewHtmlMirror) previewHtmlInteractive = true; }} onPreviewCmd={(action, extra) => { previewHtmlCmd = { seq: (previewHtmlCmd?.seq ?? 0) + 1, action, url: extra?.url ?? null, totalSlides: 0, currentSlide: 0, activeMediaId: previewHtmlAsset?.id ?? null, browserWindow: false }; }} />
+        {/if}
         <div class="transport">
           <span class="item-name">{previewItem?.title ?? "—"}</span>
           <button class="btn go-live-btn" disabled={!previewItem} onclick={onGoLive}><Icon name="radio" size={12} /> Go Live <span class="kbd">⏎</span></button>
@@ -162,26 +204,14 @@
               <option value={0}>Auto: Off</option><option value={5}>Auto: 5s</option><option value={8}>Auto: 8s</option><option value={12}>Auto: 12s</option><option value={20}>Auto: 20s</option>
             </select>
           {/if}
-          {#if liveItem}<span class="tabular">{snapshot.live.slideIndex + 1}/{liveItem.slides.length}{#if liveMaxStep > 0} • {liveStep}/{liveMaxStep}{/if}</span>{/if}
+          {#if liveItem}<span class="tabular">{#if liveHtmlAsset && (snapshot.htmlNav?.totalSlides ?? 0) > 0}HTML {(snapshot.htmlNav?.currentSlide ?? 0) + 1}/{snapshot.htmlNav?.totalSlides}{:else}{snapshot.live.slideIndex + 1}/{liveItem.slides.length}{#if liveMaxStep > 0} • {liveStep}/{liveMaxStep}{/if}{/if}</span>{/if}
         </div>
       </div>
       <div class="stage-pad">
         <div class="stage-box" class:checker={liveView === "obs"} role="region" aria-label="Live Stage Monitor">
           {#if isLiveVideo && liveClipUrl && snapshot.overrideMode === "live"}
             <div class="live-video-layer" class:hidden-layer={liveView !== "main"}>
-              <LiveMonitorVideo
-                clipUrl={liveClipUrl}
-                {liveItem}
-                liveAsset={liveClipAsset}
-                meta={liveClipMeta}
-                transport={snapshot.videoTransport}
-                overrideMode={snapshot.overrideMode}
-                luxoraEnabled={Boolean(snapshot.luxoraConfig?.enabled)}
-                luxoraPaused={Boolean(snapshot.luxoraConfig?.paused)}
-                syncDramaTimecode={Boolean(snapshot.luxoraConfig?.syncDramaTimecode)}
-                dramaSyncActive={liveDramaSync.enabled}
-                onTime={(c, d) => { curTime = c; if (d > 0) durTime = d; }}
-              />
+              <LiveMonitorVideo clipUrl={liveClipUrl} {liveItem} liveAsset={liveClipAsset} meta={liveClipMeta} transport={snapshot.videoTransport} overrideMode={snapshot.overrideMode} luxoraEnabled={Boolean(snapshot.luxoraConfig?.enabled)} luxoraPaused={Boolean(snapshot.luxoraConfig?.paused)} syncDramaTimecode={Boolean(snapshot.luxoraConfig?.syncDramaTimecode)} dramaSyncActive={liveDramaSync.enabled} onTime={(c, d) => { curTime = c; if (d > 0) durTime = d; }} />
             </div>
           {/if}
           {#if liveView === "obs" && obsScreen}
@@ -190,7 +220,10 @@
           {:else if liveView === "stage" && stageScreen}
             <div class="mini-embed"><StageView {snapshot} screen={stageScreen} /></div>
           {:else if !(isLiveVideo && liveClipUrl && snapshot.overrideMode === "live")}
-            <StageCanvas style={liveStyle} text={liveSlide?.lines ?? ""} mode={snapshot.overrideMode} logoMediaId={snapshot.logoMediaId} item={liveItem} slide={liveSlide} transitions={snapshot.transitions ?? null} mediaMeta={snapshot.audioMeta ?? {}} revealStep={liveStep} animateMotion={true} allow3d={true} />
+            <StageCanvas style={liveStyle} text={liveSlide?.lines ?? ""} mode={snapshot.overrideMode} logoMediaId={snapshot.logoMediaId} item={liveItem} slide={liveSlide} transitions={snapshot.transitions ?? null} mediaMeta={snapshot.audioMeta ?? {}} revealStep={liveStep} animateMotion={true} allow3d={true} {webPort} htmlNav={snapshot.htmlNav ?? null} />
+          {/if}
+          {#if liveHtmlAsset && snapshot.htmlNav?.browserWindow && snapshot.overrideMode === "live"}
+            <span class="override-pill">BROWSER WINDOW ACTIVE</span>
           {/if}
           {#if snapshot.overrideMode !== "live"}
             <span class="override-pill">{snapshot.overrideMode === "blackout" ? "BLACKOUT • Esc" : snapshot.overrideMode === "clearText" ? "TEXT CLEARED • F2" : "LOGO • F3"}</span>
@@ -201,6 +234,9 @@
           {#if obsScreen}<button class="sw-pill" class:active={liveView === "obs"} onclick={() => (liveView = "obs")}><span class="dot" class:on={obsActive}></span>OBS / NDI</button>{/if}
           {#if stageScreen}<button class="sw-pill" class:active={liveView === "stage"} onclick={() => (liveView = "stage")}><span class="dot" class:on={stageActive}></span>Stage</button>{/if}
         </div>
+        {#if liveHtmlAsset && !isLiveVideo}
+          <HtmlWebControlBar asset={liveHtmlAsset} mode="live" htmlNav={snapshot.htmlNav ?? null} />
+        {/if}
         {#if isLiveVideo}
           <VideoTransportBar
             transport={snapshot.videoTransport} {curTime} {durTime} meta={liveClipMeta}
@@ -212,8 +248,8 @@
           <div class="transport">
             <span class="item-name">{liveItem?.title ?? "—"}</span>
             <div class="step-group">
-              <button class="btn" disabled={!liveItem || (snapshot.live.slideIndex <= 0 && liveStep <= 0)} onclick={() => onStepLive(-1)}><Icon name="chevron-left" size={12} /> Prev</button>
-              <button class="btn" disabled={!liveItem || (snapshot.live.slideIndex >= (liveItem?.slides.length ?? 1) - 1 && liveStep >= liveMaxStep)} onclick={() => onStepLive(1)}>Next <Icon name="chevron-right" size={12} /></button>
+              <button class="btn" disabled={!liveItem || (!liveHtmlAsset && snapshot.live.slideIndex <= 0 && liveStep <= 0)} onclick={() => onStepLive(-1)}><Icon name="chevron-left" size={12} /> Prev</button>
+              <button class="btn" disabled={!liveItem || (!liveHtmlAsset && snapshot.live.slideIndex >= (liveItem?.slides.length ?? 1) - 1 && liveStep >= liveMaxStep)} onclick={() => onStepLive(1)}>Next <Icon name="chevron-right" size={12} /></button>
             </div>
           </div>
         {/if}
@@ -221,17 +257,7 @@
     </section>
   </div>
 
-  <RightBottomDrawer
-    {snapshot}
-    {onUpdateTheme}
-    {onOpenTemplates}
-    {onOpenSettings}
-    {onOpenLuxoraSettings}
-    {onSnapshot}
-    {onExecuteMacro}
-    {onSaveMacros}
-    {onResetMacros}
-  />
+  <RightBottomDrawer {snapshot} {onUpdateTheme} {onOpenTemplates} {onOpenSettings} {onOpenLuxoraSettings} {onSnapshot} {onExecuteMacro} {onSaveMacros} {onResetMacros} />
 </aside>
 
 <style>

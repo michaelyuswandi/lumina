@@ -85,6 +85,35 @@ export const presentationApi = {
 
   aiListModels: (baseUrl: string, apiKey: string) =>
     invoke<string[]>("ai_list_models", { baseUrl, apiKey }),
+
+  createHtmlSlideDeck: (
+    name: string,
+    source: string,
+    addToSchedule = true,
+    browserWindow = false,
+  ) => invoke<ProjectionSnapshot>("create_html_slide_deck", { name, source, addToSchedule, browserWindow }),
+
+  controlLiveHtml: (opts: {
+    action: string;
+    slideIndex?: number | null;
+    xPct?: number | null;
+    yPct?: number | null;
+    key?: string | null;
+    url?: string | null;
+    browserWindow?: boolean | null;
+  }) =>
+    invoke("control_live_html", {
+      action: opts.action,
+      slideIndex: opts.slideIndex ?? null,
+      xPct: opts.xPct ?? null,
+      yPct: opts.yPct ?? null,
+      key: opts.key ?? null,
+      url: opts.url ?? null,
+      browserWindow: opts.browserWindow ?? null,
+    }),
+
+  reportHtmlDeckMeta: (mediaId: string, totalSlides: number, currentSlide: number) =>
+    invoke("report_html_deck_meta", { mediaId, totalSlides, currentSlide }),
 };
 
 export async function pickPresentationFiles(): Promise<string[]> {
@@ -94,8 +123,9 @@ export async function pickPresentationFiles(): Promise<string[]> {
     filters: [
       {
         name: "Presentations & Slide Media",
-        extensions: ["pdf", "pptx", "png", "jpg", "jpeg", "webp", "mp4", "mov", "m4v", "webm"],
+        extensions: ["pdf", "pptx", "html", "htm", "png", "jpg", "jpeg", "webp", "mp4", "mov", "m4v", "webm"],
       },
+      { name: "HTML Slides (.html)", extensions: ["html", "htm"] },
       { name: "PDF Slides (.pdf)", extensions: ["pdf"] },
       { name: "PowerPoint (.pptx)", extensions: ["pptx"] },
       { name: "Images & Videos", extensions: ["png", "jpg", "jpeg", "webp", "mp4", "mov", "m4v", "webm"] },

@@ -45,6 +45,7 @@ use commands::presentation::{
     update_transitions_config, upsert_presentation_deck,
 };
 use commands::fonts::list_system_fonts;
+use commands::html::{control_live_html, create_html_slide_deck, report_html_deck_meta};
 use commands::luxora::{
     get_luxora_status, pair_luxora, refresh_luxora_catalog, report_media_timecode,
     set_luxora_cue, trigger_luxora_cue, update_luxora_config,
@@ -95,6 +96,7 @@ pub fn run() {
             .on_menu_event(|app, event| menu::handle_menu_event(app, event.id().as_ref()));
     }
     builder
+        .on_window_event(display::screen::handle_main_window_event)
         .register_asynchronous_uri_scheme_protocol("media", |ctx, req, responder| {
             let app = ctx.app_handle().clone();
             tauri::async_runtime::spawn_blocking(move || {
@@ -121,9 +123,11 @@ pub fn run() {
             let lux_cfg = state.luxora_config();
             let mcp_hub = mcp::McpHub::new();
             mcp_hub.init_from_state(&app.handle(), &state);
+            let web_hub = web::WebServerHub::new();
+            web_hub.sync_for_state(&app.handle(), &state);
             app.manage(state);
             app.manage(mcp_hub);
-            app.manage(web::WebServerHub::new());
+            app.manage(web_hub);
             app.manage(ndi::NdiHub::new());
             app.manage(media::stream_bridge::LiveStreamHub::new());
             let lux_hub = luxora::LuxoraHub::new();
@@ -186,6 +190,7 @@ pub fn run() {
             jump_live_section,
             import_media_files,
             add_live_input,
+            create_html_slide_deck, control_live_html, report_html_deck_meta,
             project_media_clip,
             toggle_media_favorite,
             set_media_collections,

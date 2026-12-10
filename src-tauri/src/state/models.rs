@@ -13,7 +13,8 @@ pub use super::presentation_models::{
     DeckMeta, ElementAnimKind, ElementKind, ElementMotion, PresentationItem, Slide, SlideElement,
     SlideVideoSettings,
 };
-pub use super::prop_models::{ActivePropState, PropItem, PropOverridePolicy, PropRouting};
+pub use super::html_models::HtmlNavState;
+pub use super::prop_models::{ActivePropState, PropItem};
 pub use super::theme_models::{
     HorizontalAlign, PresentationTemplate, SlideTheme, SongStyleOverride, TextAlignMode,
 };
@@ -299,6 +300,8 @@ pub struct ProjectionSnapshot {
     pub luxora_cues: HashMap<String, LuxoraCue>,
     #[serde(default)]
     pub custom_backgrounds: Vec<CustomBackground>,
+    #[serde(default)]
+    pub html_nav: HtmlNavState,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]

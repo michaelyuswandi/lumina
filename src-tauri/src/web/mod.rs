@@ -1,3 +1,5 @@
+pub mod browser_out;
+mod html_serve;
 mod http;
 mod remote;
 mod remote_upload;
