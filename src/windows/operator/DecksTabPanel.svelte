@@ -164,10 +164,10 @@
   .imp-status { padding: 4px 10px; font-size: 10.5px; color: var(--badge-blue-fg); background: var(--badge-blue-bg); border-bottom: 1px solid var(--border-hairline); }
   .list { padding: 4px 0; overflow-x: hidden; }
   .decks-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--deck-min, 220px), 1fr)); gap: 7px; padding: 8px 10px; }
-  .deck-card { display: flex; align-items: center; gap: 7px; padding: 8px 10px; border: 1px solid var(--border-hairline); border-radius: 6px; background: var(--bg-well); cursor: grab; user-select: none; min-width: 0; }
+  .deck-card { display: flex; align-items: center; gap: 7px; padding: 8px 10px; border: 1px solid var(--border-hairline); border-radius: 6px; background: var(--bg-well); cursor: grab; user-select: none; -webkit-user-select: none; touch-action: none; -webkit-user-drag: none; min-width: 0; }
   .deck-card:hover { border-color: var(--border-strong); background: var(--bg-row-hover); }
   .deck-card.is-preview { border-color: var(--accent-preview); background: var(--bg-row-selected); }
-  .row { display: flex; align-items: center; gap: 7px; min-width: 0; padding: 5px 10px; border-left: 2px solid transparent; border-bottom: 1px solid var(--border-hairline); cursor: grab; user-select: none; }
+  .row { display: flex; align-items: center; gap: 7px; min-width: 0; padding: 5px 10px; border-left: 2px solid transparent; border-bottom: 1px solid var(--border-hairline); cursor: grab; user-select: none; -webkit-user-select: none; touch-action: none; -webkit-user-drag: none; }
   .row:hover { background: var(--bg-row-hover); }
   .row.is-preview { background: var(--bg-row-selected); border-left-color: var(--accent-preview); }
   .fav-btn { width: 16px; height: 16px; padding: 0; border: none; background: transparent; color: var(--text-muted); cursor: pointer; flex-shrink: 0; opacity: 0.45; display: inline-flex; align-items: center; justify-content: center; }

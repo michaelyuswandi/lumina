@@ -9,3 +9,4 @@ if (!target) {
 }
 
 mount(App, { target });
+document.getElementById("boot-preload")?.remove();

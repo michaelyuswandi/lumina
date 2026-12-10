@@ -113,6 +113,10 @@ pub enum SlideTransitionType {
     SlideUp,
     SweepWipe,
     Cut,
+    LetterCascade,
+    KineticSplit,
+    ChorusEcho,
+    AccentFrame,
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]

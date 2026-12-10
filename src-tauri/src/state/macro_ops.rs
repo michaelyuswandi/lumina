@@ -167,6 +167,29 @@ impl AppState {
                 MacroStep::LuxoraCue { cue } => {
                     luxora_cues.push(cue);
                 }
+                MacroStep::Video { action } => match action.as_str() {
+                    "play" => data.video_transport.playing = true,
+                    "pause" | "stop" => data.video_transport.playing = false,
+                    "toggleMute" => data.video_transport.muted = !data.video_transport.muted,
+                    _ => {}
+                },
+                MacroStep::GoLiveItem { item_id } => {
+                    let found = data
+                        .schedule
+                        .iter()
+                        .find(|e| e.item_id == item_id)
+                        .and_then(|e| e.inline_item.clone())
+                        .or_else(|| data.library.iter().find(|i| i.id == item_id).cloned());
+                    if let Some(item) = found {
+                        data.preview_item_id = Some(item_id.clone());
+                        data.preview_slide_index = 0;
+                        data.live_item_id = Some(item_id);
+                        data.live_frozen_item = Some(item);
+                        data.live_slide_index = 0;
+                        data.live_reveal_step = 0;
+                        data.override_mode = OverrideMode::Live;
+                    }
+                }
             }
         }
         Ok((build_snapshot(&data), luxora_cues))
@@ -225,5 +248,28 @@ mod tests {
         state.save_action_macros(vec![mac]).unwrap();
         let out = state.execute_action_macro("mac-jump").unwrap();
         assert_eq!(out.preview_item_id.as_deref(), Some(lib_id.as_str()));
+    }
+
+    #[test]
+    fn video_and_go_live_item_macros_work() {
+        let state = AppState::default();
+        let lib_id = state.snapshot().unwrap().library[0].id.clone();
+        let mac = ActionMacro {
+            id: "mac-vid".into(),
+            name: "Video + Go Live".into(),
+            color: "#2563eb".into(),
+            icon: "video".into(),
+            steps: vec![
+                MacroStep::GoLiveItem { item_id: lib_id.clone() },
+                MacroStep::Video { action: "play".into() },
+                MacroStep::Video { action: "toggleMute".into() },
+            ],
+        };
+        state.save_action_macros(vec![mac]).unwrap();
+        let out = state.execute_action_macro("mac-vid").unwrap();
+        assert_eq!(out.live.item.as_ref().map(|i| i.id.as_str()), Some(lib_id.as_str()));
+        assert_eq!(out.override_mode, OverrideMode::Live);
+        assert!(out.video_transport.playing);
+        assert!(out.video_transport.muted);
     }
 }

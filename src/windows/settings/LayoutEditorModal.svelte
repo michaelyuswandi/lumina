@@ -17,6 +17,8 @@
   let draft = $state<ScreenLayout>(untrack(() => resolveScreenLayout(screen)));
   let selectedWidgetId = $state<string | null>(untrack(() => draft.widgets[0]?.id ?? null));
   let sampleMode = $state(true);
+  let cleanPreview = $state(false);
+  let testAlert = $state(false);
   let showAddMenu = $state(false);
 
   const presets = [
@@ -108,9 +110,15 @@
               </div>
             {/if}
           </div>
+          <button class="btn" class:on={testAlert} onclick={() => (testAlert = !testAlert)}>
+            {testAlert ? "Alert: On" : "Test Alert"}
+          </button>
         {/if}
+        <button class="btn" class:on={cleanPreview} onclick={() => (cleanPreview = !cleanPreview)}>
+          {cleanPreview ? "Clean Preview" : "Edit Guides"}
+        </button>
         <button class="btn" class:on={sampleMode} onclick={() => (sampleMode = !sampleMode)}>
-          {sampleMode ? "Sample Text: On" : "Live Data Only"}
+          {sampleMode ? "Sample Text" : "Live Data"}
         </button>
         <button class="btn" onclick={() => applyPreset(roleDefaultPresetId(screen.role))}>Reset Default</button>
         <button class="btn primary" onclick={onClose}>Done</button>
@@ -152,6 +160,8 @@
         {snapshot}
         {selectedWidgetId}
         {sampleMode}
+        {cleanPreview}
+        {testAlert}
         onSelectWidget={(id) => (selectedWidgetId = id)}
         onMoveResize={(id, patch, commitNow) => updateWidget(id, patch, commitNow)}
       />

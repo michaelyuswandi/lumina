@@ -26,16 +26,14 @@
 <div class="stg-pane">
   <div class="stg-header">
     <h3>Live Safety &amp; Audio</h3>
-    <p>Configure projection safety rules, audio fade curves, UI scale, and LAN web server port.</p>
   </div>
 
   <div class="stg-section">
     <div class="stg-label"><span class="stg-label-dot" style="background:#3b82f6"></span>Operator Interface</div>
     <div class="stg-group">
       <div class="stg-row">
-        <div class="stg-info">
+        <div class="stg-info" title="{fmtMod('+')} / {fmtMod('-')} / {fmtMod('0')}">
           <div class="stg-title">UI Scale (Text &amp; Controls)</div>
-          <div class="stg-sub">Enlarge operator text, buttons, and panels without affecting Audience/Stage outputs ({fmtMod("+")} / {fmtMod("-")} / {fmtMod("0")})</div>
         </div>
         <div class="stg-ctrl">
           <button type="button" class="btn btn-compact" onclick={() => setScale(uiScale - 0.1)}>−</button>
@@ -56,7 +54,6 @@
       <div class="stg-row">
         <div class="stg-info">
           <div class="stg-title">Auto-open Main Output on Go Live</div>
-          <div class="stg-sub">Automatically opens the Audience Output window when pressing Go Live or F1</div>
         </div>
         <label class="stg-switch" aria-label="Auto-open Main Output on Go Live">
           <input
@@ -71,7 +68,6 @@
       <div class="stg-row">
         <div class="stg-info">
           <div class="stg-title">Stop Audio BGM during Blackout (Esc)</div>
-          <div class="stg-sub">Immediately stops Audio Deck playback in addition to video clips on Blackout</div>
         </div>
         <label class="stg-switch" aria-label="Stop Audio BGM during Blackout">
           <input
@@ -91,7 +87,6 @@
       <div class="stg-row">
         <div class="stg-info">
           <div class="stg-title">Fade-Out Duration</div>
-          <div class="stg-sub">Smooth volume ramp duration when clicking Fade Out in the Audio Deck</div>
         </div>
         <select
           class="stg-select tabular"
@@ -118,11 +113,9 @@
               {snapshot.webServer.running ? "RUNNING" : "STANDBY"}
             </span>
           </div>
-          <div class="stg-sub">
-            {snapshot.webServer.running
-              ? `Active on :${snapshot.webServer.port} (${snapshot.webServer.activeClients} connected)`
-              : "On-demand only — starts automatically when a Web screen is enabled"}
-          </div>
+          {#if snapshot.webServer.running}
+            <div class="stg-sub">Active on :{snapshot.webServer.port} ({snapshot.webServer.activeClients} connected)</div>
+          {/if}
         </div>
         <div class="stg-ctrl">
           <input class="port-in tabular" type="number" min="1024" max="65535" bind:value={portDraft} />

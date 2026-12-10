@@ -1,5 +1,6 @@
 pub mod audio_models;
 pub mod audio_ops;
+pub mod bg_ops;
 pub mod bible_ops;
 pub mod bundle_ops;
 pub mod bundle_zip;
@@ -32,6 +33,8 @@ pub mod seed;
 pub mod settings_ops;
 pub mod song_ops;
 pub mod song_parser;
+pub mod song_search;
+pub mod song_search_norm;
 pub mod stage_ops;
 pub mod template_ops;
 pub mod theme_models;
@@ -47,6 +50,8 @@ mod presentation_tests;
 mod prop_tests;
 #[cfg(test)]
 mod screen_tests;
+#[cfg(test)]
+mod song_search_tests;
 #[cfg(test)]
 mod tests;
 

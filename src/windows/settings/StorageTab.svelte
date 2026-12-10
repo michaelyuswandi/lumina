@@ -82,7 +82,6 @@
 <div class="stg-pane">
   <div class="stg-header">
     <h3>Media &amp; Storage</h3>
-    <p>Control local media copying, disk usage, and SQLite database backups.</p>
   </div>
 
   {#if stats}
@@ -116,7 +115,6 @@
       <div class="stg-row">
         <div class="stg-info">
           <div class="stg-title">Copy imported media into Lumina folder</div>
-          <div class="stg-sub">Recommended: prevents broken files if USB drives or source folders move</div>
         </div>
         <label class="stg-switch" aria-label="Copy imported media into Lumina folder">
           <input type="checkbox" checked={copyMediaOnImport} onchange={(e) => onSetCopyMedia(e.currentTarget.checked)} />
@@ -127,7 +125,6 @@
         <div class="stg-row">
           <div class="stg-info">
             <div class="stg-title">Consolidate External Media ({stats.externalMediaCount})</div>
-            <div class="stg-sub">Copy previously linked external files into Lumina's managed folder</div>
           </div>
           <button class="btn stg-primary" onclick={() => void handleConsolidate()}>Copy All Now</button>
         </div>
@@ -141,14 +138,12 @@
       <div class="stg-row">
         <div class="stg-info">
           <div class="stg-title">Clean Temporary Schedule Cache ({stats ? `${stats.ephemeralCount} item • ${formatBytes(stats.ephemeralSizeBytes)}` : "…"})</div>
-          <div class="stg-sub">Removes temporary PDF slides, guest videos, and images from Schedule &amp; disk</div>
         </div>
         <button class="btn" disabled={!stats || (stats.ephemeralSizeBytes === 0 && stats.ephemeralCount === 0)} onclick={() => void handleCleanTempCache()}>Clean Cache</button>
       </div>
       <div class="stg-row">
         <div class="stg-info">
           <div class="stg-title">Export Backup</div>
-          <div class="stg-sub">Create a compacted standalone SQLite copy via VACUUM INTO</div>
         </div>
         <button class="btn" onclick={() => void handleBackup()}>Export .db</button>
       </div>
@@ -156,7 +151,6 @@
         <div class="stg-row">
           <div class="stg-info">
             <div class="stg-title">Remove Sample Songs ({stats.sampleCount})</div>
-            <div class="stg-sub">Deletes starter songs while keeping your imported library intact</div>
           </div>
           <button class="btn" onclick={() => void handleClearSamples()}>Remove Samples</button>
         </div>
@@ -164,7 +158,6 @@
       <div class="stg-row">
         <div class="stg-info">
           <div class="stg-title">Clear All Songs</div>
-          <div class="stg-sub">Deletes all songs from SQLite (keeps imported media files)</div>
         </div>
         {#if confirmClearAll}
           <div class="stg-ctrl">

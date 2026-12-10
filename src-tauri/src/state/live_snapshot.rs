@@ -22,6 +22,8 @@ pub struct LiveProjectionUpdate {
     pub preview_slide_index: usize,
     pub live: LiveTarget,
     pub global_bg_media_id: Option<String>,
+    #[serde(default)]
+    pub global_bg_preset: Option<String>,
     pub logo_media_id: Option<String>,
     pub theme: SlideTheme,
     pub video_transport: VideoTransport,
@@ -122,6 +124,7 @@ pub(super) fn build_live_update(data: &EngineData) -> LiveProjectionUpdate {
             reveal_step: data.live_reveal_step,
         },
         global_bg_media_id: data.global_bg_media_id.clone(),
+        global_bg_preset: data.global_bg_preset.clone(),
         logo_media_id: data.logo_media_id.clone(),
         theme: data.theme.clone(),
         video_transport: data.video_transport.clone(),
@@ -186,6 +189,7 @@ pub(super) fn build_output_snapshot(data: &EngineData) -> ProjectionSnapshot {
             reveal_step: data.live_reveal_step,
         },
         global_bg_media_id: data.global_bg_media_id.clone(),
+        global_bg_preset: data.global_bg_preset.clone(),
         logo_media_id: data.logo_media_id.clone(),
         theme: data.theme.clone(),
         video_transport: data.video_transport.clone(),
@@ -216,6 +220,7 @@ pub(super) fn build_output_snapshot(data: &EngineData) -> ProjectionSnapshot {
         audio_playlists: data.audio_playlists.clone(), audio_meta: data.audio_meta.clone(),
         props: data.props.clone(), active_props: data.active_props.clone(),
         luxora_config: Default::default(), luxora_cues: Default::default(),
+        custom_backgrounds: Vec::new(),
     }
 }
 

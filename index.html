@@ -4,8 +4,91 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Lumina — Worship Presentation</title>
+    <style>
+      html, body, #app { margin: 0; width: 100%; height: 100%; }
+      #boot-preload {
+        position: fixed;
+        inset: 0;
+        z-index: 9999;
+        display: none;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        background: #141518;
+        color: #eceef2;
+        font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", system-ui, sans-serif;
+        user-select: none;
+        -webkit-user-select: none;
+      }
+      #boot-preload .bp-track {
+        width: 176px;
+        height: 2px;
+        margin-top: 20px;
+        border-radius: 999px;
+        background: rgba(255, 255, 255, 0.08);
+        overflow: hidden;
+      }
+      #boot-preload .bp-bar {
+        width: 44%;
+        height: 100%;
+        border-radius: 999px;
+        background: linear-gradient(90deg, rgba(245, 158, 11, 0.25), #f59e0b, rgba(255, 255, 255, 0.85));
+        animation: bp-slide 1.15s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+      }
+      #boot-preload .bp-title {
+        margin-top: 14px;
+        font-size: 16px;
+        font-weight: 700;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+      }
+      #boot-preload .bp-sub {
+        margin-top: 6px;
+        font-size: 11px;
+        color: #8b93a2;
+        letter-spacing: 0.02em;
+      }
+      @keyframes bp-slide {
+        0% { transform: translateX(-110%); }
+        100% { transform: translateX(260%); }
+      }
+    </style>
   </head>
   <body>
+    <div id="boot-preload" aria-hidden="true">
+      <svg viewBox="0 0 64 64" width="68" height="68">
+        <defs>
+          <radialGradient id="bp-aura" cx="42" cy="20" r="32" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stop-color="#f59e0b" stop-opacity="0.3" />
+            <stop offset="100%" stop-color="#f59e0b" stop-opacity="0" />
+          </radialGradient>
+        </defs>
+        <rect x="2" y="2" width="60" height="60" rx="14" fill="#14161d" stroke="rgba(255,255,255,0.14)" />
+        <rect x="2" y="2" width="60" height="60" rx="14" fill="url(#bp-aura)" />
+        <path d="M 18 16.5 C 18 15.67 18.67 15 19.5 15 H 25.5 C 26.33 15 27 15.67 27 16.5 V 39 H 44.5 C 45.33 39 46 39.67 46 40.5 V 46.5 C 46 47.33 45.33 48 44.5 48 H 19.5 C 18.67 48 18 47.33 18 46.5 Z" fill="#eceef2" />
+        <path d="M 42 12.5 Q 42 20 49.5 20 Q 42 20 42 27.5 Q 42 20 34.5 20 Q 42 20 42 12.5 Z" fill="#fbbf24" />
+        <circle cx="42" cy="20" r="1.45" fill="#fffbeb" />
+      </svg>
+      <div class="bp-title">Lumina</div>
+      <div class="bp-track"><div class="bp-bar"></div></div>
+      <div class="bp-sub">Starting workspace…</div>
+    </div>
+    <script>
+      (function () {
+        try {
+          var h = window.location.hash || "";
+          var isScreenHash = h.indexOf("#/screen/") === 0 || h.indexOf("#/remote") === 0 || h.indexOf("output") !== -1 || h.indexOf("stage") !== -1;
+          var tauri = window.__TAURI_INTERNALS__;
+          var lbl = tauri && tauri.metadata && tauri.metadata.currentWindow ? tauri.metadata.currentWindow.label : "";
+          var isOperator = !!tauri && !isScreenHash && (!lbl || lbl === "main");
+          if (isOperator) {
+            var el = document.getElementById("boot-preload");
+            if (el) el.style.display = "flex";
+            document.documentElement.style.background = "#141518";
+          }
+        } catch (e) {}
+      })();
+    </script>
     <div id="app"></div>
     <script type="module" src="/src/main.ts"></script>
   </body>

@@ -19,6 +19,7 @@
     onRemoveSchedule: (entryId: string) => void;
     onDropToSchedule: (payload: LuminaDragPayload, targetIndex: number | null) => void;
     onDropBgToItem: (mediaId: string, itemId: string) => void;
+    onDropBgPresetToItem: (preset: string, itemId: string) => void;
     onDropAudioToItem: (mediaId: string, itemId: string) => void;
     onDropTemplateToItem: (templateId: string, itemId: string) => void;
     onSaveSchedule: () => void;
@@ -28,14 +29,15 @@
     onAddTempSchedule: (kind: "pdf" | "video" | "image") => void;
     onAddSection: (title: string, color: string) => void;
     onUpdateSection: (entryId: string, title: string, color?: string) => void;
+    onOpenQuickSearch: () => void;
   }
 
   let {
     schedule, library, previewItemId, liveItemId,
     luxoraEnabled = false, luxoraCues = {},
     onPreviewItem, onGoLiveItem, onContextItem, onMoveSchedule, onRemoveSchedule,
-    onDropToSchedule, onDropBgToItem, onDropAudioToItem, onDropTemplateToItem,
-    onSaveSchedule, onExportBundle, onOpenSchedule, onClearSchedule, onAddTempSchedule, onAddSection, onUpdateSection,
+    onDropToSchedule, onDropBgToItem, onDropBgPresetToItem, onDropAudioToItem, onDropTemplateToItem,
+    onSaveSchedule, onExportBundle, onOpenSchedule, onClearSchedule, onAddTempSchedule, onAddSection, onUpdateSection, onOpenQuickSearch,
   }: Props = $props();
 
   let listEl = $state<HTMLDivElement | null>(null);
@@ -54,7 +56,8 @@
   let swipePx = $state(0);
   const SEC_COLORS = ["#3b82f6", "#d97706", "#16a34a", "#dc2626", "#a855f7"];
 
-  const acceptsScheduleDrop = (p: LuminaDragPayload) => !(p.kind === "media" && p.category === "audio");
+  const acceptsScheduleDrop = (p: LuminaDragPayload) =>
+    !(p.kind === "media" && p.category === "audio") && p.kind !== "bgPreset" && p.kind !== "template";
 
   function onRowWheel(e: WheelEvent, entryId: string) {
     if (Math.abs(e.deltaX) <= Math.abs(e.deltaY) * 1.2 || Math.abs(e.deltaX) < 3) return;
@@ -83,13 +86,14 @@
     onDrop: (p) => {
       const targetIdx = dropIdx;
       dropActive = false; dropIdx = null; dropTargetItemId = null;
-      if (p.kind !== "template" && acceptsScheduleDrop(p)) onDropToSchedule(p, targetIdx);
+      if (acceptsScheduleDrop(p)) onDropToSchedule(p, targetIdx);
     },
   }}
 >
   <div class="pane-header">
     <span class="sch-hdr-title">Schedule <span class="cnt tabular">{schedule.filter((s) => !s.sectionHeader).length}</span></span>
     <div class="sch-actions">
+      <button class="btn-mini" title="Quick Search & Paste Song List (⌘K)" onclick={onOpenQuickSearch}><Icon name="search" size={10} /> Quick</button>
       <div class="add-wrap">
         <button class="btn-mini btn-pdf" title="Add section header or temporary media" onclick={() => { showAddMenu = !showAddMenu; showSaveMenu = false; }}><Icon name="plus" size={10} /> Add</button>
         {#if showAddMenu}
@@ -135,7 +139,7 @@
   >
     {#each schedule as entry, idx (`${entry.entryId}-${idx}`)}
       {#if entry.sectionHeader}
-        <div class="row-shell" class:drop-here={dropIdx === idx} role="listitem" onpointerdown={(e) => beginLuminaDrag(e, { kind: "schedule", entryId: entry.entryId, fromIndex: idx }, entry.sectionHeader ?? "Section")} use:dropZone={{ onOver: (p) => { if (!acceptsScheduleDrop(p) || p.kind === "template") return false; dropActive = true; dropTargetItemId = null; dropIdx = idx; return true; }, onLeave: () => { if (dropIdx === idx) dropIdx = null; }, onDrop: (p) => { dropActive = false; dropIdx = null; if (p.kind !== "template" && acceptsScheduleDrop(p)) onDropToSchedule(p, idx); } }} ondblclick={() => { editingSecId = entry.entryId; editingSecTitle = entry.sectionHeader ?? ""; }}>
+        <div class="row-shell" class:drop-here={dropIdx === idx} role="listitem" onpointerdown={(e) => beginLuminaDrag(e, { kind: "schedule", entryId: entry.entryId, fromIndex: idx }, entry.sectionHeader ?? "Section")} use:dropZone={{ onOver: (p) => { if (!acceptsScheduleDrop(p)) return false; dropActive = false; dropTargetItemId = null; dropIdx = idx; return true; }, onLeave: () => { if (dropIdx === idx) dropIdx = null; }, onDrop: (p) => { dropActive = false; dropIdx = null; if (acceptsScheduleDrop(p)) onDropToSchedule(p, idx); } }} ondblclick={() => { editingSecId = entry.entryId; editingSecTitle = entry.sectionHeader ?? ""; }}>
           <div class="sec-row" style:border-left-color={entry.sectionColor || "#3b82f6"}>
             {#if editingSecId === entry.entryId}
               <input class="sec-in" bind:value={editingSecTitle} onkeydown={(e) => { if (e.key === "Enter" && editingSecTitle.trim()) { onUpdateSection(entry.entryId, editingSecTitle.trim()); editingSecId = null; } else if (e.key === "Escape") { editingSecId = null; } }} onblur={() => (editingSecId = null)} />
@@ -174,20 +178,21 @@
               use:dropZone={{
                 onOver: (p) => {
                   const editableStyle = item.kind !== "video" && item.kind !== "presentation";
-                  if (p.kind === "media" && p.category === "audio") { if (!editableStyle) return false; dropTargetItemId = item.id; dropTargetLabel = "Drop to link Audio ♪"; dropIdx = null; return true; }
+                  if (p.kind === "media" && p.category === "audio") { if (!editableStyle) return false; dropActive = false; dropTargetItemId = item.id; dropTargetLabel = "Drop to link Audio ♪"; dropIdx = null; return true; }
+                  if (p.kind === "bgPreset") { if (!editableStyle) return false; dropActive = false; dropTargetItemId = item.id; dropTargetLabel = "Drop to set Shader BG"; dropIdx = null; return true; }
+                  if (p.kind === "template") { if (!editableStyle) return false; dropActive = false; dropTargetItemId = item.id; dropTargetLabel = "Drop to apply Template"; dropIdx = null; return true; }
                   if (!acceptsScheduleDrop(p)) return false;
-                  dropActive = true;
-                  if (p.kind === "template") { if (!editableStyle) return false; dropTargetItemId = item.id; dropTargetLabel = "Drop to apply Template"; dropIdx = null; return true; }
-                  if (p.kind === "media" && editableStyle) { dropTargetItemId = item.id; dropTargetLabel = "Drop to set Song BG"; dropIdx = null; return true; }
-                  dropTargetItemId = null; dropIdx = idx; return true;
+                  if (p.kind === "media" && editableStyle) { dropActive = false; dropTargetItemId = item.id; dropTargetLabel = "Drop to set Song BG"; dropIdx = null; return true; }
+                  dropActive = false; dropTargetItemId = null; dropIdx = idx; return true;
                 },
                 onLeave: () => { if (dropTargetItemId === item.id) dropTargetItemId = null; if (dropIdx === idx) dropIdx = null; },
                 onDrop: (p) => {
                   dropActive = false; dropIdx = null; dropTargetItemId = null;
                   const editableStyle = item.kind !== "video" && item.kind !== "presentation";
-                  if (p.kind === "media" && editableStyle) { if (p.category === "audio") onDropAudioToItem(p.mediaId, item.id); else onDropBgToItem(p.mediaId, item.id); }
+                  if (p.kind === "bgPreset" && editableStyle) onDropBgPresetToItem(p.preset, item.id);
+                  else if (p.kind === "media" && editableStyle) { if (p.category === "audio") onDropAudioToItem(p.mediaId, item.id); else onDropBgToItem(p.mediaId, item.id); }
                   else if (p.kind === "template" && editableStyle) onDropTemplateToItem(p.templateId, item.id);
-                  else if (p.kind !== "template" && !(p.kind === "media" && p.category === "audio")) onDropToSchedule(p, idx);
+                  else if (p.kind !== "template" && p.kind !== "bgPreset" && !(p.kind === "media" && p.category === "audio")) onDropToSchedule(p, idx);
                 },
               }}
               onclick={() => { if (rowSwipe > 12) { swipedId = null; swipePx = 0; return; } onPreviewItem(item.id); }}
@@ -217,7 +222,7 @@
 </div>
 
 <style>
-  .schedule-half { display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden; }
+  .schedule-half { display: flex; flex: 1; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden; }
   .schedule-half.drag-over { background: rgba(59, 130, 246, 0.06); }
   .sch-hdr-title { display: inline-flex; align-items: center; gap: 4px; font-size: 10.5px; white-space: nowrap; }
   .cnt { font-size: 9.5px; padding: 0 4px; border-radius: 3px; background: var(--bg-control); border: 1px solid var(--border-hairline); color: var(--text-primary); }
@@ -238,7 +243,7 @@
   .row-shell { position: relative; overflow: hidden; border-top: 2px solid transparent; }
   .row-shell.drop-here { border-top-color: var(--accent-preview); box-shadow: inset 0 2px 0 rgba(59, 130, 246, 0.4); }
   .swipe-del { position: absolute; right: 0; top: 0; bottom: 0; width: 62px; border: none; background: #dc2626; color: #fff; font-size: 11px; font-weight: 600; cursor: pointer; z-index: 1; }
-  .row { position: relative; z-index: 2; display: flex; align-items: center; gap: 5px; padding: 5px 8px; border-left: 2px solid transparent; background: var(--bg-panel); cursor: grab; transition: transform 90ms ease-out; user-select: none; -webkit-user-select: none; }
+  .row { position: relative; z-index: 2; display: flex; align-items: center; gap: 5px; padding: 5px 8px; border-left: 2px solid transparent; background: var(--bg-panel); cursor: grab; transition: transform 90ms ease-out; user-select: none; -webkit-user-select: none; touch-action: none; -webkit-user-drag: none; }
   .row.drop-bg { background: rgba(16, 185, 129, 0.18); outline: 1px dashed var(--accent-logo); }
   .row:hover { background: var(--bg-row-hover); }
   .row.is-preview { background: var(--bg-row-selected); border-left-color: var(--accent-preview); }
@@ -256,7 +261,7 @@
   .sec-cols { display: flex; gap: 3px; }
   .sec-dot { width: 12px; height: 12px; border-radius: 50%; border: 1px solid var(--border-strong); cursor: pointer; padding: 0; }
   .sec-dot.sel { outline: 2px solid var(--text-primary); outline-offset: 1px; }
-  .sec-row { display: flex; align-items: center; gap: 6px; padding: 4px 8px; margin: 3px 0 1px; background: var(--bg-header); border-left: 3px solid #3b82f6; cursor: grab; }
+  .sec-row { display: flex; align-items: center; gap: 6px; padding: 4px 8px; margin: 3px 0 1px; background: var(--bg-header); border-left: 3px solid #3b82f6; cursor: grab; user-select: none; -webkit-user-select: none; touch-action: none; -webkit-user-drag: none; }
   .sec-badge { width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; }
   .sec-title { flex: 1; font-size: 10px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .empty-sch { padding: 18px 12px; text-align: center; font-size: 11.5px; color: var(--text-muted); }

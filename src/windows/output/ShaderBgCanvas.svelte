@@ -1,6 +1,11 @@
 <script lang="ts">
   import { onDestroy, onMount } from "svelte";
   import * as THREE from "three";
+  import { motionToFloat, parseShaderPreset, shaderCssPreview, symbolToFloat, type ShaderEngineId } from "../../lib/shaderCatalog";
+  import { buildFragmentShader } from "../../lib/shaderGlsl";
+  import { getBeatSnapshot } from "../../lib/audioBeat";
+  import { emptyShaderTexture, getCachedEngineTexture, loadEngineTexture } from "../../lib/shaderTextures";
+  import ShaderSceneOverlay from "../../lib/ShaderSceneOverlay.svelte";
 
   interface Props {
     preset: string;
@@ -10,15 +15,6 @@
   let { preset, hidden = false }: Props = $props();
   let hostEl = $state<HTMLDivElement | null>(null);
 
-  const MODE_MAP: Record<string, number> = {
-    "shader:bokeh": 0,
-    "shader:rays": 1,
-    "shader:clouds": 2,
-    "shader:fluted": 3,
-    "shader:nebula": 4,
-    "shader:gold": 5,
-  };
-
   const VERT = `
     varying vec2 vUv;
     void main() {
@@ -27,194 +23,232 @@
     }
   `;
 
-  const FRAG = `
-    precision mediump float;
-    uniform float uTime;
-    uniform vec2 uRes;
-    uniform int uMode;
-    varying vec2 vUv;
-
-    float hash(vec2 p) {
-      return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
-    }
-
-    float noise(vec2 p) {
-      vec2 i = floor(p);
-      vec2 f = fract(p);
-      f = f * f * (3.0 - 2.0 * f);
-      float a = hash(i);
-      float b = hash(i + vec2(1.0, 0.0));
-      float c = hash(i + vec2(0.0, 1.0));
-      float d = hash(i + vec2(1.0, 1.0));
-      return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
-    }
-
-    float fbm(vec2 p) {
-      float v = 0.0;
-      float a = 0.5;
-      for (int i = 0; i < 4; i++) {
-        v += a * noise(p);
-        p *= 2.02;
-        a *= 0.5;
-      }
-      return v;
-    }
-
-    vec3 renderBokeh(vec2 uv, float t) {
-      vec3 col = mix(vec3(0.04, 0.05, 0.12), vec3(0.11, 0.07, 0.18), uv.y);
-      for (int i = 0; i < 12; i++) {
-        float fi = float(i);
-        vec2 seed = vec2(fi * 1.37, fi * 2.91);
-        vec2 pos = vec2(
-          fract(hash(seed) + t * (0.015 + 0.01 * hash(seed + 3.0))),
-          fract(hash(seed + 7.0) + sin(t * 0.25 + fi) * 0.08)
-        );
-        pos.x *= uRes.x / max(uRes.y, 1.0);
-        vec2 p = uv;
-        p.x *= uRes.x / max(uRes.y, 1.0);
-        float r = 0.06 + 0.08 * hash(seed + 11.0);
-        float d = length(p - pos);
-        float ring = smoothstep(r, r * 0.35, d) * 0.32;
-        vec3 tint = mix(vec3(0.95, 0.65, 0.25), vec3(0.35, 0.65, 1.0), hash(seed + 17.0));
-        col += tint * ring;
-      }
-      return col;
-    }
-
-    vec3 renderRays(vec2 uv, float t) {
-      vec2 p = uv - vec2(0.25, 1.15);
-      float ang = atan(p.y, p.x);
-      float ray = sin(ang * 14.0 + t * 0.45) * 0.5 + 0.5;
-      float ray2 = sin(ang * 23.0 - t * 0.32) * 0.5 + 0.5;
-      float beam = pow(ray * 0.6 + ray2 * 0.4, 2.2) * smoothstep(1.6, 0.1, length(p));
-      vec3 base = mix(vec3(0.03, 0.05, 0.09), vec3(0.09, 0.14, 0.22), 1.0 - uv.y);
-      return base + vec3(0.88, 0.72, 0.42) * beam * 0.55;
-    }
-
-    vec3 renderClouds(vec2 uv, float t) {
-      float n1 = fbm(uv * vec2(2.4, 1.8) + vec2(t * 0.04, t * 0.015));
-      float n2 = fbm(uv * vec2(4.2, 3.1) - vec2(t * 0.06, -t * 0.02));
-      float c = smoothstep(0.32, 0.85, n1 * 0.65 + n2 * 0.35);
-      vec3 sky = mix(vec3(0.04, 0.06, 0.14), vec3(0.14, 0.10, 0.24), uv.y);
-      return mix(sky, vec3(0.45, 0.52, 0.78), c * 0.55);
-    }
-
-    vec3 renderFluted(vec2 uv, float t) {
-      float rib = sin(uv.x * 48.0 + sin(uv.y * 3.0 + t * 0.5)) * 0.5 + 0.5;
-      float wave = fbm(vec2(uv.x * 2.0 + t * 0.08, uv.y * 2.5 - t * 0.05));
-      vec3 c1 = vec3(0.04, 0.08, 0.14);
-      vec3 c2 = vec3(0.16, 0.42, 0.58);
-      vec3 c3 = vec3(0.85, 0.68, 0.36);
-      vec3 col = mix(c1, c2, wave);
-      return col + c3 * pow(rib, 4.0) * 0.22 * wave;
-    }
-
-    vec3 renderNebula(vec2 uv, float t) {
-      vec2 p = uv * 2.2 - 1.1;
-      float n = fbm(p + vec2(sin(t * 0.12), cos(t * 0.1)) * 0.4);
-      float n2 = fbm(p * 1.8 - vec2(t * 0.07, t * 0.05) + n);
-      vec3 col = vec3(0.03, 0.02, 0.08);
-      col += vec3(0.18, 0.32, 0.82) * smoothstep(0.25, 0.85, n);
-      col += vec3(0.68, 0.22, 0.58) * smoothstep(0.4, 0.92, n2) * 0.65;
-      return col;
-    }
-
-    vec3 renderGold(vec2 uv, float t) {
-      float w = fbm(vec2(uv.x * 3.0 + t * 0.05, uv.y * 2.4 - t * 0.04));
-      float sheen = smoothstep(0.42, 0.78, sin(uv.x * 6.0 + w * 5.0 + t * 0.35) * 0.5 + 0.5);
-      vec3 dark = vec3(0.05, 0.04, 0.03);
-      vec3 gold = vec3(0.76, 0.55, 0.20);
-      return mix(dark, gold, sheen * 0.58 + w * 0.22);
-    }
-
-    void main() {
-      vec3 col = vec3(0.05);
-      if (uMode == 0) col = renderBokeh(vUv, uTime);
-      else if (uMode == 1) col = renderRays(vUv, uTime);
-      else if (uMode == 2) col = renderClouds(vUv, uTime);
-      else if (uMode == 3) col = renderFluted(vUv, uTime);
-      else if (uMode == 4) col = renderNebula(vUv, uTime);
-      else col = renderGold(vUv, uTime);
-      gl_FragColor = vec4(col, 1.0);
-    }
-  `;
-
+  let cfg = $derived(parseShaderPreset(preset));
   let mat: THREE.ShaderMaterial | null = null;
+  let mesh: THREE.Mesh | null = null;
+  let scene: THREE.Scene | null = null;
+  let camera: THREE.OrthographicCamera | null = null;
   let renderer: THREE.WebGLRenderer | null = null;
+  let currentEngine: ShaderEngineId | null = null;
+  let currentImageId = "";
   let rafId = 0;
+  let accTime = 0;
+  let lastFrameMs = 0;
+  let currentSpeed = 0.65;
+  let currentAudioReactive = false;
+  let webglFailed = $state(false);
 
-  $effect(() => {
-    if (mat) mat.uniforms.uMode.value = MODE_MAP[preset] ?? 0;
-  });
-
-  onMount(() => {
-    if (!hostEl) return;
-    const scene = new THREE.Scene();
-    const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
-    renderer = new THREE.WebGLRenderer({ antialias: false, alpha: false, powerPreference: "low-power" });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
-    hostEl.appendChild(renderer.domElement);
-
-    mat = new THREE.ShaderMaterial({
+  function makeMaterial(c: ReturnType<typeof parseShaderPreset>, w = 1280, h = 720) {
+    const cachedTex = getCachedEngineTexture(c.engine, c.imageId);
+    const m = new THREE.ShaderMaterial({
       vertexShader: VERT,
-      fragmentShader: FRAG,
+      fragmentShader: buildFragmentShader(c.engine),
       uniforms: {
-        uTime: { value: 0 },
-        uRes: { value: new THREE.Vector2(1280, 720) },
-        uMode: { value: MODE_MAP[preset] ?? 0 },
+        uTime: { value: accTime },
+        uRes: { value: new THREE.Vector2(w, h) },
+        uColor1: { value: new THREE.Color(c.c1) },
+        uColor2: { value: new THREE.Color(c.c2) },
+        uAccent: { value: new THREE.Color(c.ac) },
+        uIntensity: { value: c.intensity },
+        uScale: { value: c.scale },
+        uAngle: { value: (c.angle * Math.PI) / 180 },
+        uBrightness: { value: c.brightness },
+        uContrast: { value: c.contrast },
+        uSaturation: { value: c.saturation },
+        uVariant: { value: c.variant },
+        uSymbol: { value: symbolToFloat(c.symbol) },
+        uTex: { value: cachedTex ?? emptyShaderTexture() },
+        uHasTex: { value: cachedTex ? 1.0 : 0.0 },
+        uBeat: { value: 0.0 },
+        uAudio: { value: 0.0 },
+        uMotion: { value: motionToFloat(c.imageMotion) },
       },
       depthTest: false,
       depthWrite: false,
     });
+    if (!cachedTex) {
+      loadEngineTexture(c.engine, (tex) => {
+        if (mat === m) {
+          m.uniforms.uTex.value = tex;
+          m.uniforms.uHasTex.value = 1.0;
+        }
+      }, c.imageId);
+    }
+    return m;
+  }
+
+  function startLoop() {
+    if (rafId || hidden || webglFailed || !renderer || !scene || !camera) return;
+    lastFrameMs = performance.now();
+    const tick = (now: number) => {
+      if (hidden || !renderer || !mat || !scene || !camera) {
+        rafId = 0;
+        return;
+      }
+      const dt = Math.min(0.1, Math.max(0, (now - lastFrameMs) / 1000));
+      lastFrameMs = now;
+      accTime += dt * (currentSpeed * 1.8);
+      mat.uniforms.uTime.value = accTime;
+      if (currentAudioReactive) {
+        const snap = getBeatSnapshot();
+        mat.uniforms.uBeat.value = snap.bass;
+        mat.uniforms.uAudio.value = snap.energy;
+      } else {
+        mat.uniforms.uBeat.value = 0.0;
+        mat.uniforms.uAudio.value = 0.0;
+      }
+      renderer.render(scene, camera);
+      rafId = requestAnimationFrame(tick);
+    };
+    rafId = requestAnimationFrame(tick);
+  }
+
+  function stopLoop() {
+    if (rafId) {
+      cancelAnimationFrame(rafId);
+      rafId = 0;
+    }
+  }
+
+  $effect(() => {
+    const c = cfg;
+    currentSpeed = c.speed;
+    currentAudioReactive = c.audioReactive;
+    if (!mesh || !mat) return;
+    if (currentEngine !== c.engine) {
+      const prevRes = mat.uniforms.uRes.value as THREE.Vector2;
+      mat.dispose();
+      mat = makeMaterial(c, prevRes.x, prevRes.y);
+      mesh.material = mat;
+      currentEngine = c.engine;
+      currentImageId = c.imageId;
+      return;
+    }
+    if (currentImageId !== c.imageId) {
+      currentImageId = c.imageId;
+      const targetMat = mat;
+      const cachedTex = getCachedEngineTexture(c.engine, c.imageId);
+      if (cachedTex) {
+        targetMat.uniforms.uTex.value = cachedTex;
+        targetMat.uniforms.uHasTex.value = 1.0;
+      } else {
+        targetMat.uniforms.uTex.value = emptyShaderTexture();
+        targetMat.uniforms.uHasTex.value = 0.0;
+        loadEngineTexture(c.engine, (tex) => {
+          if (mat === targetMat) {
+            targetMat.uniforms.uTex.value = tex;
+            targetMat.uniforms.uHasTex.value = 1.0;
+          }
+        }, c.imageId);
+      }
+    }
+    (mat.uniforms.uColor1.value as THREE.Color).set(c.c1);
+    (mat.uniforms.uColor2.value as THREE.Color).set(c.c2);
+    (mat.uniforms.uAccent.value as THREE.Color).set(c.ac);
+    mat.uniforms.uIntensity.value = c.intensity;
+    mat.uniforms.uScale.value = c.scale;
+    mat.uniforms.uAngle.value = (c.angle * Math.PI) / 180;
+    mat.uniforms.uBrightness.value = c.brightness;
+    mat.uniforms.uContrast.value = c.contrast;
+    mat.uniforms.uSaturation.value = c.saturation;
+    mat.uniforms.uVariant.value = c.variant;
+    mat.uniforms.uSymbol.value = symbolToFloat(c.symbol);
+    mat.uniforms.uMotion.value = motionToFloat(c.imageMotion);
+  });
+
+  $effect(() => {
+    if (hidden) stopLoop();
+    else startLoop();
+  });
+
+  onMount(() => {
+    if (!hostEl) return;
+    try {
+      renderer = new THREE.WebGLRenderer({ antialias: false, alpha: false, powerPreference: "low-power" });
+    } catch {
+      webglFailed = true;
+      return;
+    }
+    scene = new THREE.Scene();
+    camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+    hostEl.appendChild(renderer.domElement);
+
+    const onContextLost = (ev: Event) => {
+      ev.preventDefault();
+      stopLoop();
+      webglFailed = true;
+    };
+    renderer.domElement.addEventListener("webglcontextlost", onContextLost);
+
+    const initCfg = parseShaderPreset(preset);
+    currentEngine = initCfg.engine;
+    currentImageId = initCfg.imageId;
+    currentSpeed = initCfg.speed;
+    currentAudioReactive = initCfg.audioReactive;
+    mat = makeMaterial(initCfg);
     const geo = new THREE.PlaneGeometry(2, 2);
-    scene.add(new THREE.Mesh(geo, mat));
+    mesh = new THREE.Mesh(geo, mat);
+    scene.add(mesh);
 
     const syncSize = () => {
       if (!hostEl || !renderer || !mat) return;
       const w = Math.max(64, hostEl.clientWidth);
       const h = Math.max(64, hostEl.clientHeight);
       renderer.setSize(w, h, false);
-      mat.uniforms.uRes.value.set(w, h);
+      (mat.uniforms.uRes.value as THREE.Vector2).set(w, h);
     };
     syncSize();
     const ro = new ResizeObserver(syncSize);
     ro.observe(hostEl);
-
-    const start = performance.now();
-    const tick = () => {
-      rafId = requestAnimationFrame(tick);
-      if (hidden || !renderer || !mat) return;
-      mat.uniforms.uTime.value = (performance.now() - start) / 1000;
-      renderer.render(scene, camera);
-    };
-    tick();
+    if (!hidden) startLoop();
 
     return () => {
-      cancelAnimationFrame(rafId);
+      stopLoop();
       ro.disconnect();
+      renderer?.domElement.removeEventListener("webglcontextlost", onContextLost);
       geo.dispose();
       mat?.dispose();
       renderer?.dispose();
       renderer?.domElement.remove();
       mat = null;
+      mesh = null;
+      scene = null;
+      camera = null;
       renderer = null;
+      currentEngine = null;
     };
   });
 
-  onDestroy(() => {
-    if (rafId) cancelAnimationFrame(rafId);
-  });
+  onDestroy(stopLoop);
 </script>
 
-<div class="shader-host" bind:this={hostEl}></div>
+<div
+  class="shader-host"
+  bind:this={hostEl}
+  style:background={webglFailed ? shaderCssPreview(preset) : undefined}
+  style:filter={cfg.blur > 0 ? `blur(${cfg.blur}px)` : undefined}
+  style:transform={cfg.blur > 0 ? "scale(1.06)" : undefined}
+></div>
+<ShaderSceneOverlay {preset} />
+{#if cfg.dim > 0.01}
+  <div class="shader-dim" style:opacity={cfg.dim}></div>
+{/if}
 
 <style>
-  .shader-host {
+  .shader-host, .shader-dim {
     position: absolute;
     inset: 0;
     width: 100%;
     height: 100%;
     pointer-events: none;
+  }
+  .shader-host {
+    z-index: 0;
+  }
+  .shader-dim {
+    z-index: 3;
+    background: radial-gradient(circle at 50% 45%, rgba(0, 0, 0, 0.35), rgba(0, 0, 0, 0.92));
   }
   .shader-host :global(canvas) {
     width: 100% !important;

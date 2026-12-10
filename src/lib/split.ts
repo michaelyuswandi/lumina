@@ -26,8 +26,8 @@ export function loadGridSize(key: string, fallback: GridSize = "m"): GridSize {
   return raw === "xs" || raw === "s" || raw === "m" || raw === "l" ? raw : fallback;
 }
 
-export type LibTab = "songs" | "decks" | "bible" | "media" | "props" | "templates";
-export const LIB_TAB_IDS: readonly LibTab[] = ["songs", "decks", "bible", "media", "props", "templates"];
+export type LibTab = "songs" | "decks" | "bible" | "media" | "backgrounds" | "props" | "templates";
+export const LIB_TAB_IDS: readonly LibTab[] = ["songs", "decks", "bible", "media", "backgrounds", "props", "templates"];
 
 export function startSplitDrag(
   axis: "x" | "y",

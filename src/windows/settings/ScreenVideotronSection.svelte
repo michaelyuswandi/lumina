@@ -59,7 +59,6 @@
 <div class="stg-row">
   <div class="stg-info">
     <div class="stg-title">Canvas Aspect / Size</div>
-    <div class="stg-sub">Non-16:9 ultrawide videotron or vertical LED</div>
   </div>
   <div class="vid-ctrl">
     <select class="stg-select" value={ratioKey()} onchange={(e) => applyRatio(e.currentTarget.value)}>
@@ -81,7 +80,6 @@
 <div class="stg-row">
   <div class="stg-info">
     <div class="stg-title">HDMI Slice / VGA Packing</div>
-    <div class="stg-sub">Span 1 canvas across 2–3 HDMI or pack into 1 VGA port</div>
   </div>
   <select class="stg-select" value={sliceKey()} onchange={(e) => applySlicePreset(e.currentTarget.value)}>
     <option value="full">Full Canvas (No Slice)</option>
@@ -98,7 +96,6 @@
 <div class="stg-row">
   <div class="stg-info">
     <div class="stg-title">Content Zone Filter</div>
-    <div class="stg-sub">Separate lyrics wings vs center presentation</div>
   </div>
   <select class="stg-select" value={cMode} onchange={(e) => onUpdate({ contentMode: e.currentTarget.value as ScreenContentMode })}>
     <option value="full">Full (All Layers)</option>

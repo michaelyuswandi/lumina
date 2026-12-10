@@ -24,7 +24,6 @@
 <div class="stg-pane">
   <div class="stg-header">
     <h3>Appearance &amp; Projection Theme</h3>
-    <p>Choose operator interface theme (Light / Dark) and default stage typography.</p>
   </div>
 
   <div class="stg-section">
@@ -60,7 +59,6 @@
       <div class="stg-row">
         <div class="stg-info">
           <div class="stg-title">Projection Font Family</div>
-          <div class="stg-sub">Cross-platform font stacks tuned for macOS &amp; Windows</div>
         </div>
         <select class="stg-select" value={theme.fontFamily} onchange={(e) => patch({ fontFamily: e.currentTarget.value })}>
           <option value="system">System Sans (SF Pro / Segoe)</option>
@@ -73,7 +71,6 @@
       <div class="stg-row">
         <div class="stg-info">
           <div class="stg-title">Default Font Size</div>
-          <div class="stg-sub">Base point size on virtual 1280×720 stage</div>
         </div>
         <div class="stg-slider">
           <input type="range" min="36" max="84" step="2" value={theme.fontSizePx} oninput={(e) => patch({ fontSizePx: Number(e.currentTarget.value) })} />
@@ -84,7 +81,6 @@
       <div class="stg-row">
         <div class="stg-info">
           <div class="stg-title">Vertical Text Alignment</div>
-          <div class="stg-sub">Default vertical placement on Audience screen</div>
         </div>
         <div class="stg-seg">
           {#each [["top", "Top"], ["center", "Center"], ["lower", "Lower"]] as [val, lbl] (val)}
@@ -96,7 +92,6 @@
       <div class="stg-row">
         <div class="stg-info">
           <div class="stg-title">Safe-Area Edge Margin</div>
-          <div class="stg-sub">Prevents lyrics from clipping on projector/TV overscan</div>
         </div>
         <div class="stg-slider">
           <input type="range" min="3" max="14" step="1" value={theme.safeMarginPct} oninput={(e) => patch({ safeMarginPct: Number(e.currentTarget.value) })} />
@@ -107,7 +102,6 @@
       <div class="stg-row">
         <div class="stg-info">
           <div class="stg-title">Text Shadow Contrast</div>
-          <div class="stg-sub">Drop-shadow intensity over bright video backgrounds</div>
         </div>
         <div class="stg-slider">
           <input type="range" min="0.2" max="1" step="0.05" value={theme.shadowStrength} oninput={(e) => patch({ shadowStrength: Number(e.currentTarget.value) })} />
@@ -123,7 +117,6 @@
       <div class="stg-row">
         <div class="stg-info">
           <div class="stg-title">Background Scrim Darkness</div>
-          <div class="stg-sub">Darkening vignette behind lyrics for contrast</div>
         </div>
         <div class="stg-slider">
           <input type="range" min="0" max="0.85" step="0.05" value={theme.scrimOpacity} oninput={(e) => patch({ scrimOpacity: Number(e.currentTarget.value) })} />
@@ -134,7 +127,6 @@
       <div class="stg-row">
         <div class="stg-info">
           <div class="stg-title">Background Fit Mode</div>
-          <div class="stg-sub">Cover fills 16:9 screen; Contain preserves full frame</div>
         </div>
         <div class="stg-seg">
           {#each [["cover", "Cover"], ["contain", "Contain"]] as [val, lbl] (val)}
@@ -146,7 +138,6 @@
       <div class="stg-row">
         <div class="stg-info">
           <div class="stg-title">Motion Background Blur &amp; Speed</div>
-          <div class="stg-sub">Soften busy motion loops and adjust playback tempo</div>
         </div>
         <div class="stg-ctrl">
           <div class="stg-slider">
@@ -162,7 +153,6 @@
       <div class="stg-row">
         <div class="stg-info">
           <div class="stg-title">Slide &amp; Background Crossfade</div>
-          <div class="stg-sub">Duration of opacity crossfade between slides</div>
         </div>
         <select class="stg-select tabular" value={theme.transitionMs} onchange={(e) => patch({ transitionMs: Number(e.currentTarget.value) })}>
           <option value={0}>Instant Cut (0ms)</option><option value={180}>Fast (180ms)</option><option value={240}>Balanced (240ms)</option><option value={360}>Smooth (360ms)</option><option value={500}>Slow Worship (500ms)</option>

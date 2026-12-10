@@ -30,6 +30,7 @@
   let showTemplates = $state(false);
   let initialTemplateId = $state<string | null>(null);
   let showSettings = $state(false);
+  let showQuickSearch = $state(false);
   let settingsTab = $state<SettingsTab>("display");
   let editingSong = $state<PresentationItem | null>(null);
   let editingDeck = $state<PresentationItem | null>(null);
@@ -88,10 +89,11 @@
   function onWindowKeydown(e: KeyboardEvent) {
     handleOperatorKeydown(
       e,
-      showSongModal || showDeckEditor || showTemplates || showSettings || transitionModal.open,
+      showSongModal || showDeckEditor || showTemplates || showSettings || showQuickSearch || transitionModal.open,
       snapshot,
       () => {
         if (transitionModal.open) transitionModal = { item: null, open: false };
+        else if (showQuickSearch) showQuickSearch = false;
         else if (showTemplates || showSettings) { showTemplates = false; showSettings = false; }
         else if (showDeckEditor) showDeckEditor = false;
         else showSongModal = false;
@@ -100,7 +102,7 @@
       () => void runAction(api.goLive(null, null, activePreviewSeek)),
       () => setLibOpen(!libOpen),
       jumpLibTab,
-      { onOpenSettings: () => openSettings("display"), onOpenSchedule: () => void handleOpenSchedule(), onSaveSchedule: () => void handleSaveSchedule() },
+      { onOpenSettings: () => openSettings("display"), onOpenSchedule: () => void handleOpenSchedule(), onSaveSchedule: () => void handleSaveSchedule(), onQuickSearch: () => (showQuickSearch = !showQuickSearch) },
     );
   }
 
@@ -186,10 +188,7 @@
         onSaveTransitionsConfig={(cfg) => void runAction(presentationApi.updateTransitionsConfig(cfg), "Transitions saved")}
       />
     {:else}
-      <div
-        class="workspace-grid"
-        style:grid-template-columns="minmax(480px, 1fr) 7px {rightColW}px"
-      >
+      <div class="workspace-grid" style:grid-template-columns="minmax(480px, 1fr) 7px {rightColW}px">
       <LeftCenterArea
         {snapshot} {previewItem} {previewClip} {activePreviewSeek}
         {activeLibTab} {libOpen}
@@ -207,11 +206,18 @@
         onAddToSchedule={(itemId) => void runAction(api.addToSchedule(itemId))}
         onDropToSchedule={(p, idx) => dispatchScheduleDrop(p, idx, snapshot?.schedule.length ?? 1, runAction)}
         onDropBgToItem={(mediaId, itemId) => void runAction(api.setBackgroundMedia(mediaId, itemId), "Updated song background")}
+        onDropBgPresetToItem={(preset, itemId) => void runAction(api.setBackgroundPreset(preset, itemId), "Updated song shader background")}
         onDropAudioToItem={(mediaId, itemId) => void runAction(api.setItemAudio(itemId, mediaId), "Linked audio track to song")}
         onDropTemplateToItem={(tid, itemId) => void runAction(api.applyTemplateToItem(tid, itemId), "Applied template to song")}
+        onSetBgPresetForItem={(preset) => { if (previewItem) void runAction(api.setBackgroundPreset(preset, previewItem.id), "Applied shader background to song"); }}
+        onSetBgPresetGlobal={(preset) => void runAction(api.setBackgroundPreset(preset, null), preset ? "Updated global shader background" : "Cleared global shader background")}
+        onUpsertCustomBg={(bg) => void runAction(api.upsertCustomBackground(bg), `Saved "${bg.name}" to Background Studio`)}
+        onDeleteCustomBg={(id) => void runAction(api.deleteCustomBackground(id), "Deleted custom background")}
+        onSaveBgWithStyle={(bg, tpl) => void tryUi(async () => { await runAction(api.upsertCustomBackground(bg)); await runAction(api.upsertTemplate(tpl), `Saved "${bg.name}" + Style`); })}
         onSaveSchedule={() => void handleSaveSchedule()} onExportBundle={() => void handleExportBundle()} onOpenSchedule={() => void handleOpenSchedule()} onClearSchedule={() => void runAction(api.clearSchedule())} onAddTempSchedule={handleAddTemp}
         onAddSection={(title, color) => void runAction(api.addScheduleSection(title, color), `Added section "${title}"`)}
         onUpdateSection={(entryId, title, color) => void runAction(api.updateScheduleSection(entryId, title, color ?? null))}
+        onOpenQuickSearch={() => (showQuickSearch = true)}
         onNewSong={() => { editingSong = null; showSongModal = true; }}
         onEditSong={openItemEditor}
         onNewDeck={() => { editingDeck = null; showDeckEditor = true; }}
@@ -253,16 +259,14 @@
       <SplitHandle axis="x" label="Resize workspace and monitors" onDragStart={(e) => startSplitDrag("x", e, rightColW, 280, 540, -1, (v) => (rightColW = v), (v) => saveStoredNum("lumina.opRightW", v))} />
 
       <MonitorPair
-        {snapshot} {previewItem}
-        previewVideoSeconds={activePreviewSeek}
+        {snapshot} {previewItem} previewVideoSeconds={activePreviewSeek}
         onGoLive={() => void runAction(api.goLive(null, null, activePreviewSeek))}
         onStepLive={(delta, wrap) => void runAction(api.stepLiveSlide(delta, wrap))}
         onUpdateTheme={(theme) => void runAction(api.updateTheme(theme))}
-        onOpenTemplates={() => (showTemplates = true)}
-        onOpenSettings={() => openSettings("typography")}
-        onOpenLuxoraSettings={() => openSettings("luxora")}
+        onOpenTemplates={() => (showTemplates = true)} onOpenSettings={() => openSettings("typography")} onOpenLuxoraSettings={() => openSettings("luxora")}
         onSnapshot={(next) => (snapshot = next)}
         onSetPreviewBg={(mediaId) => { if (previewItem) void runAction(api.setBackgroundMedia(mediaId, previewItem.id), "Updated song background"); }}
+        onSetPreviewBgPreset={(preset) => { if (previewItem) void runAction(api.setBackgroundPreset(preset, previewItem.id), "Applied shader background to song"); }}
         onSetPreviewTemplate={(tid) => { if (previewItem) void runAction(api.applyTemplateToItem(tid, previewItem.id), "Applied template to song"); }}
         onControlVideo={(opts) => void runAction(api.controlVideo(opts))}
         onExecuteMacro={(id) => void runAction(api.executeActionMacro(id), "Action pad executed")}
@@ -284,17 +288,10 @@
   </div>
 
   <ModalHost
-    {snapshot} {displays} {contextMenu} {inspectingMedia} {showTemplates} {initialTemplateId} {showSettings} {settingsTab} transitionTarget={transitionModal}
-    onCloseContext={() => (contextMenu = null)}
-    onCloseInspecting={() => (inspectingMedia = null)}
-    onOpenEdit={openItemEditor}
-    onCloseTemplates={() => { showTemplates = false; initialTemplateId = null; }}
-    onCloseSettings={() => (showSettings = false)}
-    onCloseTransitions={() => (transitionModal = { item: null, open: false })}
-    onRefreshDisplays={() => void loadDisplays()}
-    onRunAction={(p, msg) => void runAction(p, msg)}
-    onSnapshot={(next, msg) => { snapshot = next; if (msg) statusNotice = msg; }}
+    {snapshot} {displays} {contextMenu} {inspectingMedia} {showTemplates} {initialTemplateId} {showSettings} {settingsTab} {showQuickSearch} transitionTarget={transitionModal}
+    onCloseContext={() => (contextMenu = null)} onCloseInspecting={() => (inspectingMedia = null)} onOpenEdit={openItemEditor}
+    onCloseTemplates={() => { showTemplates = false; initialTemplateId = null; }} onCloseSettings={() => (showSettings = false)} onCloseQuickSearch={() => (showQuickSearch = false)} onCloseTransitions={() => (transitionModal = { item: null, open: false })}
+    onRefreshDisplays={() => void loadDisplays()} onRunAction={(p, msg) => void runAction(p, msg)} onSnapshot={(next, msg) => { snapshot = next; if (msg) statusNotice = msg; }}
   />
-{:else}
-  <BootScreen {statusNotice} onRetry={() => void runAction(api.getSnapshot())} />
 {/if}
+<BootScreen ready={Boolean(snapshot)} {statusNotice} onRetry={() => void runAction(api.getSnapshot())} />

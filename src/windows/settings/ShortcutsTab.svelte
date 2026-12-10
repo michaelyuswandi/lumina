@@ -50,7 +50,6 @@
 <div class="stg-pane">
   <div class="stg-header">
     <h3>Keyboard Shortcuts</h3>
-    <p>Instant keyboard cues active whenever the Operator window is focused (outside text inputs).</p>
   </div>
 
   <div class="sc-grid">

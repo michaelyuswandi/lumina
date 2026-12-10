@@ -160,7 +160,7 @@
   .seg-btn.active { background: var(--bg-control-hover); color: var(--text-primary); }
   .tpl-scroll { flex: 1; min-height: 0; overflow-x: hidden; }
   .tpl-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--tpl-min, 175px), 1fr)); gap: 9px; padding: 9px 10px; }
-  .tpl-card { display: flex; flex-direction: column; border: 1px solid var(--border-strong); border-radius: 6px; overflow: hidden; background: var(--bg-well); cursor: grab; user-select: none; -webkit-user-select: none; }
+  .tpl-card { display: flex; flex-direction: column; border: 1px solid var(--border-strong); border-radius: 6px; overflow: hidden; background: var(--bg-well); cursor: grab; user-select: none; -webkit-user-select: none; touch-action: none; -webkit-user-drag: none; }
   .tpl-card:hover { border-color: rgba(255, 255, 255, 0.35); }
   .tpl-card.is-global { border-color: var(--accent-logo); box-shadow: 0 0 0 1px var(--accent-logo); }
   .card-stage { position: relative; aspect-ratio: 16 / 9; overflow: hidden; pointer-events: none; }
@@ -173,7 +173,7 @@
   .name { flex: 1; min-width: 0; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .spec { font-size: 10px; color: var(--text-muted); }
   .tpl-list { padding: 3px 0; }
-  .row { display: flex; align-items: center; gap: 8px; padding: 5px 10px; border-left: 2px solid transparent; border-bottom: 1px solid var(--border-hairline); cursor: grab; user-select: none; -webkit-user-select: none; }
+  .row { display: flex; align-items: center; gap: 8px; padding: 5px 10px; border-left: 2px solid transparent; border-bottom: 1px solid var(--border-hairline); cursor: grab; user-select: none; -webkit-user-select: none; touch-action: none; -webkit-user-drag: none; }
   .row:hover { background: var(--bg-row-hover); }
   .row.is-global { border-left-color: var(--accent-logo); background: rgba(16, 185, 129, 0.08); }
   .mini-stage { position: relative; width: 48px; height: 27px; border-radius: 3px; overflow: hidden; border: 1px solid var(--border-hairline); flex-shrink: 0; pointer-events: none; }

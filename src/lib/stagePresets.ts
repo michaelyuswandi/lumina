@@ -40,6 +40,7 @@ export function createWidget(
     alignV: overrides.alignV ?? "top",
     showSectionTag: overrides.showSectionTag ?? true,
     maxLines: overrides.maxLines ?? 0,
+    autoFit: overrides.autoFit ?? (kind === "currentSlide"),
     use24h: overrides.use24h ?? true,
     showSeconds: overrides.showSeconds ?? true,
     showDate: overrides.showDate ?? false,
@@ -59,11 +60,11 @@ export function buildPresetLayout(presetId: string): ScreenLayout {
       safeTopPct: 1, safeRightPct: 2, safeBottomPct: 1, safeLeftPct: 2,
       lowerThirdBgOpacity: 0.82, lowerThirdRadiusPx: 10, obsShadowPx: 3,
       widgets: [
-        createWidget("clock", { id: "clk", xPct: 2, yPct: 3, wPct: 32, hPct: 12, fontSizePx: 36, fontWeight: 700, alignV: "center" }),
-        createWidget("status", { id: "sts", xPct: 36, yPct: 3, wPct: 62, hPct: 12, fontSizePx: 18, alignH: "right", alignV: "center" }),
-        createWidget("timer", { id: "tmr", label: "Sermon Timer", xPct: 6, yPct: 18, wPct: 88, hPct: 47, fontSizePx: 132, fontWeight: 700, alignH: "center", alignV: "center", timerWarnSec: 180 }),
-        createWidget("currentSlide", { id: "cur", label: "Live Verse / Point", xPct: 2, yPct: 68, wPct: 96, hPct: 29, fontSizePx: 28, alignV: "center" }),
-        createWidget("alert", { id: "alt", xPct: 6, yPct: 67, wPct: 88, hPct: 12, fontSizePx: 28, textColor: "#fff1f2", bgColor: "#991b1b", borderColor: "#e5484d", borderWidthPx: 2, alignH: "center", alignV: "center" }),
+        createWidget("clock", { id: "clk", xPct: 2, yPct: 2, wPct: 32, hPct: 10, fontSizePx: 34, fontWeight: 700, paddingPx: 6, bgOpacity: 0.45, borderWidthPx: 0, alignV: "center" }),
+        createWidget("status", { id: "sts", xPct: 36, yPct: 2, wPct: 62, hPct: 10, fontSizePx: 16, paddingPx: 6, bgOpacity: 0.45, borderWidthPx: 0, alignH: "right", alignV: "center" }),
+        createWidget("timer", { id: "tmr", label: "Sermon Timer", xPct: 6, yPct: 14, wPct: 88, hPct: 48, fontSizePx: 132, fontWeight: 700, alignH: "center", alignV: "center", timerWarnSec: 180 }),
+        createWidget("currentSlide", { id: "cur", label: "Live Verse / Point", xPct: 2, yPct: 65, wPct: 96, hPct: 32, fontSizePx: 32, autoFit: true, alignV: "center" }),
+        createWidget("alert", { id: "alt", xPct: 2, yPct: 2, wPct: 96, hPct: 8, fontSizePx: 20, fontWeight: 700, paddingPx: 6, borderRadiusPx: 6, textColor: "#fff1f2", bgColor: "#991b1b", bgOpacity: 0.96, borderColor: "#f87171", borderWidthPx: 1, alignH: "center", alignV: "center" }),
       ],
     };
   }
@@ -74,12 +75,12 @@ export function buildPresetLayout(presetId: string): ScreenLayout {
       safeTopPct: 1, safeRightPct: 1.5, safeBottomPct: 1, safeLeftPct: 1.5,
       lowerThirdBgOpacity: 0.82, lowerThirdRadiusPx: 10, obsShadowPx: 3,
       widgets: [
-        createWidget("status", { id: "sts", xPct: 2, yPct: 2, wPct: 52, hPct: 9, fontSizePx: 18, alignV: "center" }),
-        createWidget("timer", { id: "tmr", xPct: 56, yPct: 2, wPct: 20, hPct: 9, fontSizePx: 24, fontWeight: 700, alignH: "center", alignV: "center" }),
-        createWidget("clock", { id: "clk", xPct: 78, yPct: 2, wPct: 20, hPct: 9, fontSizePx: 28, fontWeight: 700, alignH: "right", alignV: "center" }),
-        createWidget("currentSlide", { id: "cur", label: "On Stage Now", xPct: 2, yPct: 13, wPct: 56, hPct: 84, fontSizePx: 32, borderColor: "#e5484d", alignV: "center" }),
-        createWidget("schedule", { id: "sch", label: "Up Next", xPct: 60, yPct: 13, wPct: 38, hPct: 84, fontSizePx: 18, maxItems: 6 }),
-        createWidget("alert", { id: "alt", xPct: 2, yPct: 13, wPct: 96, hPct: 10, fontSizePx: 24, textColor: "#fff1f2", bgColor: "#991b1b", borderColor: "#e5484d", borderWidthPx: 2, alignH: "center", alignV: "center" }),
+        createWidget("status", { id: "sts", xPct: 1.5, yPct: 1.5, wPct: 52, hPct: 6.5, fontSizePx: 15, paddingPx: 6, bgOpacity: 0.45, borderWidthPx: 0, alignV: "center" }),
+        createWidget("timer", { id: "tmr", xPct: 55, yPct: 1.5, wPct: 22, hPct: 6.5, fontSizePx: 22, fontWeight: 700, paddingPx: 6, bgOpacity: 0.45, borderWidthPx: 0, alignH: "center", alignV: "center" }),
+        createWidget("clock", { id: "clk", xPct: 78.5, yPct: 1.5, wPct: 20, hPct: 6.5, fontSizePx: 24, fontWeight: 700, paddingPx: 6, bgOpacity: 0.45, borderWidthPx: 0, alignH: "right", alignV: "center" }),
+        createWidget("currentSlide", { id: "cur", label: "On Stage Now", xPct: 1.5, yPct: 9.5, wPct: 57, hPct: 89, fontSizePx: 42, autoFit: true, borderColor: "#e5484d", alignV: "center" }),
+        createWidget("schedule", { id: "sch", label: "Up Next", xPct: 60, yPct: 9.5, wPct: 38.5, hPct: 89, fontSizePx: 18, maxItems: 7 }),
+        createWidget("alert", { id: "alt", xPct: 1.5, yPct: 1.5, wPct: 97, hPct: 6.5, fontSizePx: 19, fontWeight: 700, paddingPx: 6, borderRadiusPx: 6, textColor: "#fff1f2", bgColor: "#991b1b", bgOpacity: 0.96, borderColor: "#f87171", borderWidthPx: 1, alignH: "center", alignV: "center" }),
       ],
     };
   }
@@ -90,13 +91,13 @@ export function buildPresetLayout(presetId: string): ScreenLayout {
       safeTopPct: 1, safeRightPct: 1.5, safeBottomPct: 1, safeLeftPct: 1.5,
       lowerThirdBgOpacity: 0.82, lowerThirdRadiusPx: 10, obsShadowPx: 3,
       widgets: [
-        createWidget("status", { id: "sts", xPct: 2, yPct: 2, wPct: 52, hPct: 8, fontSizePx: 17, alignV: "center" }),
-        createWidget("timer", { id: "tmr", xPct: 56, yPct: 2, wPct: 20, hPct: 8, fontSizePx: 24, alignH: "center", alignV: "center" }),
-        createWidget("clock", { id: "clk", xPct: 78, yPct: 2, wPct: 20, hPct: 8, fontSizePx: 26, fontWeight: 700, alignH: "right", alignV: "center" }),
-        createWidget("currentSlide", { id: "cur", xPct: 2, yPct: 12, wPct: 66, hPct: 54, fontSizePx: 42, fontWeight: 700, borderColor: "#3b82f6", alignV: "center" }),
-        createWidget("notes", { id: "not", label: "Song Key / Notes", xPct: 70, yPct: 12, wPct: 28, hPct: 54, fontSizePx: 24, textColor: "#fde68a", accentColor: "#f59e0b" }),
-        createWidget("nextSlide", { id: "nxt", xPct: 2, yPct: 68, wPct: 96, hPct: 29, fontSizePx: 26, fontWeight: 500, textColor: "#cbd5e1" }),
-        createWidget("alert", { id: "alt", xPct: 2, yPct: 12, wPct: 96, hPct: 10, fontSizePx: 24, textColor: "#fff1f2", bgColor: "#991b1b", borderColor: "#e5484d", borderWidthPx: 2, alignH: "center", alignV: "center" }),
+        createWidget("status", { id: "sts", xPct: 1.5, yPct: 1.5, wPct: 52, hPct: 6.5, fontSizePx: 15, paddingPx: 6, bgOpacity: 0.45, borderWidthPx: 0, alignV: "center" }),
+        createWidget("timer", { id: "tmr", xPct: 55, yPct: 1.5, wPct: 22, hPct: 6.5, fontSizePx: 22, paddingPx: 6, bgOpacity: 0.45, borderWidthPx: 0, alignH: "center", alignV: "center" }),
+        createWidget("clock", { id: "clk", xPct: 78.5, yPct: 1.5, wPct: 20, hPct: 6.5, fontSizePx: 24, fontWeight: 700, paddingPx: 6, bgOpacity: 0.45, borderWidthPx: 0, alignH: "right", alignV: "center" }),
+        createWidget("currentSlide", { id: "cur", xPct: 1.5, yPct: 9.5, wPct: 67, hPct: 58, fontSizePx: 48, fontWeight: 700, autoFit: true, borderColor: "#3b82f6", alignV: "center" }),
+        createWidget("notes", { id: "not", label: "Song Key / Notes", xPct: 70, yPct: 9.5, wPct: 28.5, hPct: 58, fontSizePx: 24, textColor: "#fde68a", accentColor: "#f59e0b" }),
+        createWidget("nextSlide", { id: "nxt", xPct: 1.5, yPct: 69, wPct: 97, hPct: 29.5, fontSizePx: 28, fontWeight: 500, autoFit: true, textColor: "#cbd5e1", alignV: "center" }),
+        createWidget("alert", { id: "alt", xPct: 1.5, yPct: 1.5, wPct: 97, hPct: 6.5, fontSizePx: 19, fontWeight: 700, paddingPx: 6, borderRadiusPx: 6, textColor: "#fff1f2", bgColor: "#991b1b", bgOpacity: 0.96, borderColor: "#f87171", borderWidthPx: 1, alignH: "center", alignV: "center" }),
       ],
     };
   }
@@ -128,13 +129,13 @@ export function buildPresetLayout(presetId: string): ScreenLayout {
     safeTopPct: 1, safeRightPct: 1.5, safeBottomPct: 1, safeLeftPct: 1.5,
     lowerThirdBgOpacity: 0.82, lowerThirdRadiusPx: 10, obsShadowPx: 3,
     widgets: [
-      createWidget("status", { id: "sts", xPct: 2, yPct: 2, wPct: 50, hPct: 8, fontSizePx: 17, alignV: "center" }),
-      createWidget("timer", { id: "tmr", xPct: 54, yPct: 2, wPct: 22, hPct: 8, fontSizePx: 24, fontWeight: 700, alignH: "center", alignV: "center" }),
-      createWidget("clock", { id: "clk", xPct: 78, yPct: 2, wPct: 20, hPct: 8, fontSizePx: 28, fontWeight: 700, alignH: "right", alignV: "center" }),
-      createWidget("currentSlide", { id: "cur", xPct: 2, yPct: 12, wPct: 96, hPct: 53, fontSizePx: 46, fontWeight: 700, borderColor: "#e5484d", alignV: "center" }),
-      createWidget("nextSlide", { id: "nxt", xPct: 2, yPct: 67, wPct: 96, hPct: 30, fontSizePx: 28, fontWeight: 500, textColor: "#cbd5e1" }),
-      createWidget("alert", { id: "alt", xPct: 2, yPct: 12, wPct: 96, hPct: 10, fontSizePx: 26, textColor: "#fff1f2", bgColor: "#991b1b", borderColor: "#e5484d", borderWidthPx: 2, alignH: "center", alignV: "center" }),
-      createWidget("notes", { id: "not", visible: false, label: "Song Key / Notes", xPct: 70, yPct: 67, wPct: 28, hPct: 30, fontSizePx: 22, textColor: "#fde68a", accentColor: "#f59e0b" }),
+      createWidget("status", { id: "sts", xPct: 1.5, yPct: 1.5, wPct: 52, hPct: 6.5, fontSizePx: 15, paddingPx: 6, bgOpacity: 0.45, borderWidthPx: 0, alignV: "center" }),
+      createWidget("timer", { id: "tmr", xPct: 55, yPct: 1.5, wPct: 22, hPct: 6.5, fontSizePx: 22, fontWeight: 700, paddingPx: 6, bgOpacity: 0.45, borderWidthPx: 0, alignH: "center", alignV: "center" }),
+      createWidget("clock", { id: "clk", xPct: 78.5, yPct: 1.5, wPct: 20, hPct: 6.5, fontSizePx: 24, fontWeight: 700, paddingPx: 6, bgOpacity: 0.45, borderWidthPx: 0, alignH: "right", alignV: "center" }),
+      createWidget("currentSlide", { id: "cur", xPct: 1.5, yPct: 9.5, wPct: 97, hPct: 58, fontSizePx: 56, fontWeight: 700, autoFit: true, paddingPx: 12, bgOpacity: 0.6, borderColor: "#e5484d", alignH: "center", alignV: "center" }),
+      createWidget("nextSlide", { id: "nxt", xPct: 1.5, yPct: 69, wPct: 97, hPct: 29.5, fontSizePx: 30, fontWeight: 500, autoFit: true, paddingPx: 10, bgOpacity: 0.6, textColor: "#cbd5e1", alignH: "center", alignV: "center" }),
+      createWidget("alert", { id: "alt", xPct: 1.5, yPct: 1.5, wPct: 97, hPct: 6.5, fontSizePx: 19, fontWeight: 700, paddingPx: 6, borderRadiusPx: 6, textColor: "#fff1f2", bgColor: "#991b1b", bgOpacity: 0.96, borderColor: "#f87171", borderWidthPx: 1, alignH: "center", alignV: "center" }),
+      createWidget("notes", { id: "not", visible: false, label: "Song Key / Notes", xPct: 70, yPct: 69, wPct: 28.5, hPct: 29.5, fontSizePx: 22, textColor: "#fde68a", accentColor: "#f59e0b" }),
     ],
   };
 }

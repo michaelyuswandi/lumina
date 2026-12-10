@@ -10,13 +10,26 @@
     snapshot: ProjectionSnapshot;
     selectedWidgetId: string | null;
     sampleMode: boolean;
+    cleanPreview?: boolean;
+    testAlert?: boolean;
     onSelectWidget: (id: string | null) => void;
     onMoveResize: (id: string, patch: Partial<StageWidget>, commit: boolean) => void;
   }
 
   let {
-    screen, layout, snapshot, selectedWidgetId, sampleMode, onSelectWidget, onMoveResize,
+    screen, layout, snapshot, selectedWidgetId, sampleMode, cleanPreview = false, testAlert = false, onSelectWidget, onMoveResize,
   }: Props = $props();
+
+  let renderedWidgets = $derived(
+    layout.widgets.filter((w) => {
+      if (!w.visible) return false;
+      if (w.kind === "alert") {
+        const liveAlert = Boolean(snapshot.stageControl.alertActive && snapshot.stageControl.alertText.trim());
+        return testAlert || liveAlert || (!cleanPreview && selectedWidgetId === w.id);
+      }
+      return true;
+    }),
+  );
 
   let frameEl = $state<HTMLDivElement | null>(null);
   let scale = $state(0.5);
@@ -123,6 +136,7 @@
     <div class="virtual-1280" style:transform="scale({scale})">
       <div
         class="safe-guide"
+        class:clean={cleanPreview}
         style:top="{layout.safeTopPct}%"
         style:right="{layout.safeRightPct}%"
         style:bottom="{layout.safeBottomPct}%"
@@ -147,22 +161,23 @@
           </div>
         {/if}
 
-        {#each layout.widgets.filter((w) => w.visible) as w (w.id)}
+        {#each renderedWidgets as w (w.id)}
           <div
             class="ed-slot"
-            class:sel={selectedWidgetId === w.id}
+            class:clean={cleanPreview}
+            class:sel={!cleanPreview && selectedWidgetId === w.id}
             role="button"
             tabindex="0"
             style:left="{w.xPct}%"
             style:top="{w.yPct}%"
             style:width="{w.wPct}%"
             style:height="{w.hPct}%"
-            onpointerdown={(e) => beginDrag(e, w, "move")}
-            onclick={(e) => { e.stopPropagation(); onSelectWidget(w.id); }}
-            onkeydown={(e) => { if (e.key === "Enter" || e.key === " ") { e.stopPropagation(); onSelectWidget(w.id); } }}
+            onpointerdown={(e) => { if (!cleanPreview) beginDrag(e, w, "move"); }}
+            onclick={(e) => { e.stopPropagation(); if (!cleanPreview) onSelectWidget(w.id); }}
+            onkeydown={(e) => { if (!cleanPreview && (e.key === "Enter" || e.key === " ")) { e.stopPropagation(); onSelectWidget(w.id); } }}
           >
             <StageWidgetContent widget={w} {snapshot} {screen} {nowMs} {sampleMode} />
-            {#if selectedWidgetId === w.id}
+            {#if !cleanPreview && selectedWidgetId === w.id}
               <span class="badge-pos tabular">{w.label} • {w.xPct}%, {w.yPct}% ({w.wPct}×{w.hPct}%)</span>
               <span class="hdl nw" role="presentation" onpointerdown={(e) => beginDrag(e, w, "nw")}></span>
               <span class="hdl ne" role="presentation" onpointerdown={(e) => beginDrag(e, w, "ne")}></span>
@@ -189,6 +204,7 @@
   }
   .virtual-1280 { position: relative; width: 1280px; height: 720px; flex-shrink: 0; transform-origin: center center; }
   .safe-guide { position: absolute; outline: 1px dashed rgba(148, 163, 184, 0.32); }
+  .safe-guide.clean { outline: none; }
   .main-prev {
     width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; text-align: center;
     white-space: pre-line; font-weight: 700; color: #f8fafc; padding: 36px; text-shadow: 0 3px 16px #000;
@@ -198,6 +214,7 @@
   .obs-bar { max-width: 92%; text-align: center; white-space: pre-line; font-weight: 700; color: #fff; }
   .obs-bar.bar { width: 92%; padding: 16px 28px; border: 1px solid rgba(255, 255, 255, 0.2); }
   .ed-slot { position: absolute; cursor: grab; outline: 1px dashed rgba(148, 163, 184, 0.35); }
+  .ed-slot.clean { cursor: default; outline: none; }
   .ed-slot:active { cursor: grabbing; }
   .ed-slot.sel { outline: 2px solid #3b82f6; z-index: 20; }
   .badge-pos {

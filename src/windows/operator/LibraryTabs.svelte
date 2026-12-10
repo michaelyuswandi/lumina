@@ -4,7 +4,8 @@
   import { dropZone } from "../../lib/drag";
   import { fmtMod } from "../../lib/shortcuts";
   import type { LibTab } from "../../lib/split";
-  import type { MediaAsset, PresentationItem, PresentationTemplate, ProjectionSnapshot, SlideTheme } from "../../lib/types";
+  import type { CustomBackground, MediaAsset, PresentationItem, PresentationTemplate, ProjectionSnapshot, SlideTheme } from "../../lib/types";
+  import BackgroundStudioTab from "./BackgroundStudioTab.svelte";
   import BiblePanel from "./BiblePanel.svelte";
   import DecksTabPanel from "./DecksTabPanel.svelte";
   import MediaTabPanel from "./MediaTabPanel.svelte";
@@ -17,8 +18,9 @@
     { id: "decks", label: "Decks", icon: "layers", shortcut: fmtMod("2") },
     { id: "bible", label: "Bible", icon: "book-open", shortcut: fmtMod("3") },
     { id: "media", label: "Media", icon: "image", shortcut: fmtMod("4") },
-    { id: "props", label: "Props", icon: "sparkles", shortcut: fmtMod("5") },
-    { id: "templates", label: "Styles", icon: "palette", shortcut: fmtMod("6") },
+    { id: "backgrounds", label: "BG Studio", icon: "sun", shortcut: fmtMod("5") },
+    { id: "props", label: "Props", icon: "sparkles", shortcut: fmtMod("6") },
+    { id: "templates", label: "Styles", icon: "palette", shortcut: fmtMod("7") },
   ];
 
   interface Props {
@@ -45,8 +47,14 @@
     onSetActiveTemplate: (templateId: string) => void; onApplyTemplateToPreview: (templateId: string) => void;
     onOpenTemplateEditor: (templateId?: string) => void; onInspectMedia: (asset: MediaAsset) => void; onSnapshot: (snap: ProjectionSnapshot) => void;
     onDropBgToItem: (mediaId: string, itemId: string) => void;
+    onDropBgPresetToItem: (preset: string, itemId: string) => void;
     onDropAudioToItem: (mediaId: string, itemId: string) => void;
     onDropTemplateToItem: (templateId: string, itemId: string) => void;
+    onSetBgPresetForItem: (preset: string) => void;
+    onSetBgPresetGlobal: (preset: string | null) => void;
+    onUpsertCustomBg: (bg: CustomBackground) => void;
+    onDeleteCustomBg: (id: string) => void;
+    onSaveBgWithStyle: (bg: CustomBackground, tpl: PresentationTemplate) => void;
   }
 
   let {
@@ -58,7 +66,8 @@
     onRemoveMedia, onProjectMedia, onCreateImageDeck, onSetBgForItem, onSetBgGlobal, onLoadAudio, onQueueAudio,
     onToggleMediaFavorite, onSetMediaCollections, onCreateMediaCollection, onDeleteMediaCollection,
     onSetActiveTemplate, onApplyTemplateToPreview, onOpenTemplateEditor, onInspectMedia, onSnapshot,
-    onDropBgToItem, onDropAudioToItem, onDropTemplateToItem,
+    onDropBgToItem, onDropBgPresetToItem, onDropAudioToItem, onDropTemplateToItem,
+    onSetBgPresetForItem, onSetBgPresetGlobal, onUpsertCustomBg, onDeleteCustomBg, onSaveBgWithStyle,
   }: Props = $props();
 
   let springTimer: ReturnType<typeof setTimeout> | null = null;
@@ -71,6 +80,7 @@
     if (tab === "songs") return fmtBadge(allSongs.length);
     if (tab === "decks") return fmtBadge(allDecks.length);
     if (tab === "media") return fmtBadge(nonLogoMediaCount);
+    if (tab === "backgrounds") return fmtBadge(50 + (snapshot?.customBackgrounds?.length ?? 0));
     if (tab === "props") return fmtBadge(snapshot?.activeProps?.length ?? 0);
     if (tab === "templates") return fmtBadge(templates.length);
     return "";
@@ -91,7 +101,7 @@
           use:dropZone={{
             onOver: (p) => {
               if (t.id !== "songs" || (libOpen && activeTab === "songs")) return false;
-              if ((p.kind === "media" && p.category !== "audio") || p.kind === "template") {
+              if ((p.kind === "media" && p.category !== "audio") || p.kind === "template" || p.kind === "bgPreset") {
                 if (!springTimer) springTimer = setTimeout(() => { if (!libOpen) onToggleOpen(); onSelectTab("songs"); springTimer = null; }, 140);
                 return true;
               }
@@ -109,7 +119,7 @@
     </div>
 
     <div class="tab-bar-right">
-      <span class="lib-hint">{fmtMod("1")}–6</span>
+      <span class="lib-hint">{fmtMod("1")}–7</span>
       <button
         type="button"
         class="chev-btn"
@@ -134,6 +144,19 @@
         {onSetBgForItem} {onSetBgGlobal} {onLoadAudio} {onQueueAudio} onToggleFavorite={onToggleMediaFavorite}
         {onSetMediaCollections} {onCreateMediaCollection} {onDeleteMediaCollection} {onInspectMedia} {onSnapshot}
       />
+    {:else if activeTab === "backgrounds"}
+      <BackgroundStudioTab
+        customBackgrounds={snapshot?.customBackgrounds ?? []}
+        globalBgPreset={snapshot?.globalBgPreset ?? null}
+        hasPreviewItem={Boolean(previewItemId)}
+        {media}
+        {onSnapshot}
+        onApplyToSong={onSetBgPresetForItem}
+        onApplyGlobal={onSetBgPresetGlobal}
+        {onUpsertCustomBg}
+        {onDeleteCustomBg}
+        onSaveWithStyle={onSaveBgWithStyle}
+      />
     {:else if activeTab === "props" && snapshot}
       <PropsPanel {snapshot} {onSnapshot} />
     {:else if activeTab === "templates"}
@@ -146,7 +169,7 @@
         {allSongs} {collections} {previewItemId}
         {onPreviewItem} {onGoLiveItem} {onContextItem} {onAddToSchedule} {onNewSong} {onEditSong}
         {onToggleFavorite} {onCreateCollection} {onDeleteCollection}
-        {onDropBgToItem} {onDropAudioToItem} {onDropTemplateToItem}
+        {onDropBgToItem} {onDropBgPresetToItem} {onDropAudioToItem} {onDropTemplateToItem}
       />
     {/if}
   </div>

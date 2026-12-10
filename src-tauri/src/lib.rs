@@ -4,6 +4,7 @@ mod db;
 mod display;
 mod import;
 mod luxora;
+mod mcp;
 mod media;
 #[cfg(target_os = "macos")]
 mod menu;
@@ -32,10 +33,11 @@ use commands::ephemeral::{
 };
 use commands::media::{
     add_audio_files_to_deck, add_live_input, control_audio, control_video, create_image_deck,
-    create_media_collection, delete_media_collection, delete_song, duplicate_song,
-    import_media_files, manage_audio_queue, project_media_clip, remove_media,
-    save_media_thumbnail, search_songs, set_background_media, set_item_audio, set_logo_media,
-    set_media_collections, toggle_media_favorite, upsert_song,
+    create_media_collection, delete_custom_background, delete_media_collection, delete_song,
+    duplicate_song, import_media_files, manage_audio_queue, project_media_clip, remove_media,
+    save_media_thumbnail, search_songs, set_background_media, set_background_preset,
+    set_item_audio, set_logo_media, set_media_collections, toggle_media_favorite,
+    upsert_custom_background, upsert_song,
 };
 use commands::presentation::{
     create_presentation_from_media, import_deck_media_files, import_pptx_deck,
@@ -47,6 +49,7 @@ use commands::luxora::{
     get_luxora_status, pair_luxora, refresh_luxora_catalog, report_media_timecode,
     set_luxora_cue, trigger_luxora_cue, update_luxora_config,
 };
+use commands::mcp::{get_mcp_status, regenerate_mcp_token, update_mcp_config};
 use commands::presentation_export::{save_exported_pdf, save_exported_slide_images};
 use commands::projection::{
     add_schedule_section, add_to_schedule, clear_schedule, execute_action_macro,
@@ -59,6 +62,7 @@ use commands::props::{
     clear_all_props, delete_prop, duplicate_prop, reorder_props, set_schedule_prop_cues,
     toggle_prop, update_prop_routing, upsert_prop,
 };
+use commands::schedule_search::{add_many_to_schedule, match_schedule_list, smart_search_items};
 use commands::screens::{
     delete_screen, ensure_live_server, get_ndi_status, kick_remote_session, list_ndi_sources,
     push_ndi_frame, refresh_web_status,
@@ -115,7 +119,10 @@ pub fn run() {
                 state.set_db_error(db_error);
             }
             let lux_cfg = state.luxora_config();
+            let mcp_hub = mcp::McpHub::new();
+            mcp_hub.init_from_state(&app.handle(), &state);
             app.manage(state);
+            app.manage(mcp_hub);
             app.manage(web::WebServerHub::new());
             app.manage(ndi::NdiHub::new());
             app.manage(media::stream_bridge::LiveStreamHub::new());
@@ -188,6 +195,9 @@ pub fn run() {
             create_image_deck,
             remove_media,
             set_background_media,
+            set_background_preset,
+            upsert_custom_background,
+            delete_custom_background,
             set_logo_media,
             manage_audio_queue,
             reorder_audio_queue,
@@ -272,6 +282,8 @@ pub fn run() {
             ai_list_models,
             get_luxora_status, update_luxora_config, pair_luxora, refresh_luxora_catalog,
             trigger_luxora_cue, set_luxora_cue, report_media_timecode,
+            get_mcp_status, update_mcp_config, regenerate_mcp_token,
+            smart_search_items, match_schedule_list, add_many_to_schedule,
         ])
         .run(tauri::generate_context!())
         .expect("error while running SLI application");

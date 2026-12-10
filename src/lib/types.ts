@@ -20,7 +20,9 @@ export type HorizontalAlign = "left" | "center" | "right";
 export type BgFitMode = "cover" | "contain";
 export type MediaKind = "bgVideo" | "bgImage" | "clipVideo" | "audio" | "logo" | "liveInput";
 export type TextRenderMode = "flat" | "kinetic" | "stage3d";
-export type SlideTransitionType = "fade" | "blurRise" | "cinemaTracking" | "staggerLines" | "zoomDepth" | "slideUp" | "sweepWipe" | "cut";
+export type SlideTransitionType =
+  | "fade" | "blurRise" | "cinemaTracking" | "staggerLines" | "zoomDepth" | "slideUp" | "sweepWipe" | "cut"
+  | "letterCascade" | "kineticSplit" | "chorusEcho" | "accentFrame";
 export type TextFinishStyle = "solid" | "glow" | "depth3d" | "reflectiveGlass" | "gradient";
 export type BlendModeType = "normal" | "screen" | "soft-light";
 
@@ -245,6 +247,7 @@ export interface ProjectionSnapshot {
   previewSlideIndex: number;
   live: LiveTarget;
   globalBgMediaId: string | null;
+  globalBgPreset?: string | null;
   logoMediaId: string | null;
   theme: SlideTheme;
   videoTransport: VideoTransport;
@@ -272,6 +275,17 @@ export interface ProjectionSnapshot {
   audioMeta?: Record<string, AudioTrackMeta>;
   props?: import("./propTypes").PropItem[]; activeProps?: import("./propTypes").ActivePropState[];
   luxoraConfig?: LuxoraConfig; luxoraCues?: Record<string, LuxoraCue>;
+  customBackgrounds?: CustomBackground[];
+}
+
+export interface CustomBackground {
+  id: string;
+  name: string;
+  category: string;
+  preset: string;
+  favorite?: boolean;
+  textColor?: string | null;
+  scrimOpacity?: number | null;
 }
 
 export type MacroStep =
@@ -283,7 +297,9 @@ export type MacroStep =
   | { kind: "previewSection"; sectionTitle: string; autoLive: boolean }
   | { kind: "setProp"; propId: string; active: boolean }
   | { kind: "clearAllProps"; groupFilter?: string | null }
-  | { kind: "luxoraCue"; cue: LuxoraCue };
+  | { kind: "luxoraCue"; cue: LuxoraCue }
+  | { kind: "video"; action: string }
+  | { kind: "goLiveItem"; itemId: string };
 
 export interface ActionMacro { id: string; name: string; color: string; icon: string; steps: MacroStep[]; }
 

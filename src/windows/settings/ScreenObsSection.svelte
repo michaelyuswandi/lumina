@@ -26,7 +26,6 @@
 <div class="stg-row">
   <div class="stg-info">
     <div class="stg-title">OBS Background</div>
-    <div class="stg-sub">Transparent for Browser Source, Chroma for capture</div>
   </div>
   <select
     class="stg-select"
@@ -42,7 +41,6 @@
 <div class="stg-row">
   <div class="stg-info">
     <div class="stg-title">Lower-Third Bar</div>
-    <div class="stg-sub">Pin lyrics &amp; scripture to bottom third with dark bar</div>
   </div>
   <label class="stg-switch" aria-label="Lower-Third Bar">
     <input
@@ -58,7 +56,6 @@
   <div class="stg-row">
     <div class="stg-info">
       <div class="stg-title">Auto-Fit Font Size</div>
-      <div class="stg-sub">Automatically shrink long lyrics/verses so faces stay uncovered</div>
     </div>
     <label class="stg-switch" aria-label="Auto-Fit Font Size">
       <input
@@ -74,7 +71,6 @@
     <div class="stg-row">
       <div class="stg-info">
         <div class="stg-title">Max Lower-Third Height ({Math.round(layout.lowerThirdMaxHeightPct ?? 24)}%)</div>
-        <div class="stg-sub">Shrink text automatically if bar exceeds this screen height</div>
       </div>
       <input
         class="obs-range"
@@ -91,7 +87,6 @@
   <div class="stg-row">
     <div class="stg-info">
       <div class="stg-title">Compact 2-Line Flow</div>
-      <div class="stg-sub">Join 4-line slides into 2 sleek lines with " • " in lower-third</div>
     </div>
     <label class="stg-switch" aria-label="Compact 2-Line Flow">
       <input
@@ -107,7 +102,6 @@
 <div class="stg-row">
   <div class="stg-info">
     <div class="stg-title">Show Clips &amp; Images Fullscreen</div>
-    <div class="stg-sub">Switch from lower-third to full media during announcements/videos</div>
   </div>
   <label class="stg-switch" aria-label="Show Clips Fullscreen">
     <input

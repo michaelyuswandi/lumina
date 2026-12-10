@@ -71,7 +71,7 @@ fn templates_live_safe_song_edit_and_crud_work() {
     let state = AppState::default();
     let snap = state.set_output_placement(OutputPlacement::Windowed).unwrap();
     assert_eq!(snap.output_placement, OutputPlacement::Windowed);
-    assert_eq!(snap.templates.len(), 5);
+    assert_eq!(snap.templates.len(), 6);
     assert_eq!(
         snap.templates[0].render_mode,
         super::theme_models::TextRenderMode::Flat
@@ -174,7 +174,7 @@ fn templates_live_safe_song_edit_and_crud_work() {
     assert!(dup_snap.library[0].title.contains("(Copy)"));
 
     let after_del_tpl = state.delete_template(new_tpl_id).unwrap();
-    assert_eq!(after_del_tpl.templates.len(), 5);
+    assert_eq!(after_del_tpl.templates.len(), 6);
 
     // Verify section tags never leak into slide text even with blank lines or bare headers
     let parsed = parse_lyrics_to_slides("[Verse 1]\n\nLine A\n\nChorus\nLine B\n\nReff:\nLine C");

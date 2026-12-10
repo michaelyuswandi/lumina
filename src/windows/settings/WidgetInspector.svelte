@@ -75,6 +75,7 @@
     <div class="wi-sec">
       <div class="wi-lbl">Widget Options</div>
       {#if widget.kind === "currentSlide" || widget.kind === "nextSlide"}
+        <label class="wi-chk"><input type="checkbox" checked={Boolean(widget.autoFit)} onchange={(e) => onUpdateWidget(widget.id, { autoFit: e.currentTarget.checked })} /><span>Auto-fit Text Size (Full)</span></label>
         <label class="wi-chk"><input type="checkbox" checked={widget.showSectionTag} onchange={(e) => onUpdateWidget(widget.id, { showSectionTag: e.currentTarget.checked })} /><span>Show Header &amp; Verse Tag (V1/C)</span></label>
         <div class="wi-row"><span>Max Lines (0=All)</span><input class="wi-num" type="number" min="0" max="12" value={widget.maxLines} oninput={(e) => onUpdateWidget(widget.id, { maxLines: num(e) })} /></div>
       {:else if widget.kind === "clock"}

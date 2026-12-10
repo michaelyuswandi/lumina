@@ -96,7 +96,7 @@
 </div>
 
 <style>
-  .m-card { display: flex; flex-direction: column; border: 1px solid var(--border-strong); border-radius: 6px; overflow: hidden; background: var(--bg-well); cursor: grab; user-select: none; -webkit-user-select: none; }
+  .m-card { display: flex; flex-direction: column; border: 1px solid var(--border-strong); border-radius: 6px; overflow: hidden; background: var(--bg-well); cursor: grab; user-select: none; -webkit-user-select: none; touch-action: none; -webkit-user-drag: none; }
   .m-card:hover { border-color: rgba(255, 255, 255, 0.35); }
   .m-card.is-preview { border-color: var(--accent-preview); box-shadow: 0 0 0 1px var(--accent-preview); }
   .m-card.is-live { border-color: var(--accent-live); box-shadow: 0 0 0 1px var(--accent-live); }
@@ -107,7 +107,7 @@
   .ov-btn { height: 18px; padding: 0 5px; border: 1px solid rgba(255, 255, 255, 0.25); border-radius: 3px; background: rgba(12, 14, 18, 0.85); color: #f8fafc; font-size: 9.5px; cursor: pointer; }
   .ov-btn:hover { background: var(--accent-preview); border-color: var(--accent-preview); }
   .card-name { padding: 4px 6px; font-size: 11px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
-  .row { display: flex; align-items: center; gap: 7px; min-width: 0; padding: 5px 10px; border-left: 2px solid transparent; border-bottom: 1px solid var(--border-hairline); cursor: grab; user-select: none; -webkit-user-select: none; }
+  .row { display: flex; align-items: center; gap: 7px; min-width: 0; padding: 5px 10px; border-left: 2px solid transparent; border-bottom: 1px solid var(--border-hairline); cursor: grab; user-select: none; -webkit-user-select: none; touch-action: none; -webkit-user-drag: none; }
   .row:hover { background: var(--bg-row-hover); }
   .row.is-preview { background: var(--bg-row-selected); border-left-color: var(--accent-preview); }
   .row.is-live { border-left-color: var(--accent-live); }

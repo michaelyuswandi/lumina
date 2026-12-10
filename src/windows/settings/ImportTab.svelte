@@ -77,7 +77,6 @@
 <div class="stg-pane">
   <div class="stg-header">
     <h3>Bible &amp; Song Import</h3>
-    <p>Manage offline Bible translations and import songs from EasyWorship or text files.</p>
   </div>
 
   <div class="stg-section">
@@ -109,7 +108,6 @@
       <div class="stg-row">
         <div class="stg-info">
           <div class="stg-title">When a matching song already exists</div>
-          <div class="stg-sub">Choose whether to skip duplicates or overwrite lyrics</div>
         </div>
         <div class="stg-seg">
           <button class="stg-seg-btn" class:active={conflictMode === "skipExisting"} onclick={() => (conflictMode = "skipExisting")}>Skip Duplicates</button>
@@ -126,7 +124,6 @@
         <div class="stg-ctrl" style="justify-content: space-between; width: 100%;">
           <div class="stg-info">
             <div class="stg-title">EasyWorship 6 / 7 Database</div>
-            <div class="stg-sub">Reads Songs.db &amp; SongWords.db safely (read-only)</div>
           </div>
           <button class="btn" disabled={busy} onclick={handleScanEw}>{busy ? "Scanning…" : "Choose Folder"}</button>
         </div>
@@ -151,7 +148,6 @@
       <div class="stg-row">
         <div class="stg-info">
           <div class="stg-title">Plain Text Batch (.txt)</div>
-          <div class="stg-sub">Supports # Title, [Verse 1], [Chorus], and --- song dividers</div>
         </div>
         <button class="btn" disabled={busy} onclick={handleImportTxt}>Select .txt Files</button>
       </div>

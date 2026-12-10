@@ -77,7 +77,6 @@
     <div class="stg-row">
       <div class="stg-info">
         <div class="stg-title">Layout Role</div>
-        <div class="stg-sub">Determines what this screen renders</div>
       </div>
       <select
         class="stg-select"
@@ -93,7 +92,6 @@
     <div class="stg-row">
       <div class="stg-info">
         <div class="stg-title">Output Transport</div>
-        <div class="stg-sub">Physical GPU display or LAN browser / OBS</div>
       </div>
       <div class="stg-seg">
         <button
@@ -118,7 +116,6 @@
       <div class="stg-row">
         <div class="stg-info">
           <div class="stg-title">Target Monitor</div>
-          <div class="stg-sub">Connected display on this computer</div>
         </div>
         <select
           class="stg-select tabular"
@@ -135,7 +132,6 @@
       <div class="stg-row">
         <div class="stg-info">
           <div class="stg-title">Window Mode</div>
-          <div class="stg-sub">Auto uses 16:9 on primary &amp; fullscreen on external</div>
         </div>
         <div class="stg-seg">
           {#each placements as p (p.value)}
@@ -154,15 +150,11 @@
         <div class="url-top">
           <div class="stg-info">
             <div class="stg-title">LAN / OBS Browser URL</div>
-            <div class="stg-sub">
-              {#if webServer.error}
-                <span class="err-txt">Server error: {webServer.error}</span>
-              {:else if webServer.running}
-                Live on port {webServer.port} • {webServer.activeClients} client(s) connected
-              {:else}
-                Web server starts automatically when this screen is enabled
-              {/if}
-            </div>
+            {#if webServer.error}
+              <div class="stg-sub"><span class="err-txt">Server error: {webServer.error}</span></div>
+            {:else if webServer.running}
+              <div class="stg-sub">Live on port {webServer.port} • {webServer.activeClients} client(s) connected</div>
+            {/if}
           </div>
           <div class="url-btns">
             {#if webServer.lanIps.length > 1}
@@ -187,7 +179,6 @@
     <div class="stg-row">
       <div class="stg-info">
         <div class="stg-title">Follow FOH Overrides</div>
-        <div class="stg-sub">React to Clear Text, Logo, and Blackout keys</div>
       </div>
       <label class="stg-switch" aria-label="Follow FOH Overrides">
         <input
@@ -202,7 +193,6 @@
     <div class="stg-row">
       <div class="stg-info">
         <div class="stg-title">Text Scale ({screen.fontScalePct}%)</div>
-        <div class="stg-sub">Fine-tune font size for this screen</div>
       </div>
       <input
         class="scale-range"

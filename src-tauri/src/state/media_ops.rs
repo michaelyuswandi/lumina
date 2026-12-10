@@ -268,6 +268,12 @@ impl AppState {
             }
         } else {
             data.global_bg_media_id = media_id.clone();
+            if media_id.is_some() {
+                data.global_bg_preset = None;
+                if let Some(db) = &self.db {
+                    let _ = db.save_kv("global_bg_preset", "");
+                }
+            }
             if let Some(db) = &self.db {
                 let _ = db.save_kv("global_bg_media_id", media_id.as_deref().unwrap_or(""));
             }

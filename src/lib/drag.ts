@@ -5,6 +5,7 @@ export type LuminaDragPayload =
   | { kind: "schedule"; entryId: string; fromIndex: number }
   | { kind: "bible"; verses: BibleVerse[] }
   | { kind: "media"; mediaId: string; category?: "video" | "image" | "audio" }
+  | { kind: "bgPreset"; preset: string }
   | { kind: "template"; templateId: string };
 
 export interface DropPosition {
@@ -67,7 +68,7 @@ function findMatchingZone(
   payload: LuminaDragPayload,
   pos: DropPosition,
 ): HTMLElement | null {
-  let cur = document.elementFromPoint(pos.clientX, pos.clientY) as HTMLElement | null;
+  let cur = document.elementFromPoint(pos.clientX, pos.clientY) as Element | null;
   while (cur) {
     const zone = cur.closest<HTMLElement>("[data-lumina-drop]");
     if (!zone) break;
@@ -99,6 +100,7 @@ export function beginLuminaDrag(
   const target = e.target as HTMLElement | null;
   if (target?.closest("button, input, select, textarea, a")) return;
 
+  e.preventDefault();
   activeCleanup?.();
 
   const startX = e.clientX;
@@ -118,11 +120,21 @@ export function beginLuminaDrag(
   };
   setSelectLock(true);
 
+  const updateHover = (pos: DropPosition) => {
+    const nextZone = findMatchingZone(payload, pos);
+    if (activeZone && activeZone !== nextZone) {
+      zoneMap.get(activeZone)?.onLeave?.();
+      if (nextZone) zoneMap.get(nextZone)?.onOver?.(payload, pos);
+    }
+    activeZone = nextZone;
+  };
+
   const activateDrag = (x: number, y: number) => {
     if (started) return;
     started = true;
     ghost = createGhost(label, x, y);
     document.body.style.cursor = "grabbing";
+    updateHover({ clientX: x, clientY: y });
   };
 
   holdTimer = setTimeout(() => {
@@ -136,6 +148,10 @@ export function beginLuminaDrag(
     }
   };
 
+  const preventNativeDrag = (ev: DragEvent) => {
+    ev.preventDefault();
+  };
+
   const cleanup = () => {
     if (holdTimer) {
       clearTimeout(holdTimer);
@@ -144,6 +160,7 @@ export function beginLuminaDrag(
     window.removeEventListener("pointermove", onMove, true);
     window.removeEventListener("pointerup", onUp, true);
     window.removeEventListener("pointercancel", onCancel, true);
+    window.removeEventListener("dragstart", preventNativeDrag, true);
     window.removeEventListener("keydown", onKey, true);
     ghost?.remove();
     ghost = null;
@@ -168,18 +185,15 @@ export function beginLuminaDrag(
       ghost.style.left = `${curX}px`;
       ghost.style.top = `${curY}px`;
     }
-    const pos = { clientX: curX, clientY: curY };
-    const nextZone = findMatchingZone(payload, pos);
-    if (activeZone && activeZone !== nextZone) {
-      zoneMap.get(activeZone)?.onLeave?.();
-    }
-    activeZone = nextZone;
+    updateHover({ clientX: curX, clientY: curY });
   };
 
   const onUp = (ev: PointerEvent) => {
     const wasDragging = started;
+    if (wasDragging) {
+      updateHover({ clientX: ev.clientX, clientY: ev.clientY });
+    }
     const targetZone = activeZone;
-    leaveActive();
     cleanup();
     if (wasDragging) {
       suppressTrailingClick();
@@ -190,6 +204,7 @@ export function beginLuminaDrag(
         });
       }
     }
+    leaveActive();
   };
 
   const onCancel = () => {
@@ -208,5 +223,6 @@ export function beginLuminaDrag(
   window.addEventListener("pointermove", onMove, true);
   window.addEventListener("pointerup", onUp, true);
   window.addEventListener("pointercancel", onCancel, true);
+  window.addEventListener("dragstart", preventNativeDrag, true);
   window.addEventListener("keydown", onKey, true);
 }

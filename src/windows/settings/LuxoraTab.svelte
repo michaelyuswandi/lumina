@@ -86,7 +86,6 @@
 <div class="stg-pane">
   <div class="stg-header">
     <h3>Lighting Bridge (Luxora v2)</h3>
-    <p>Optional 2-PC LAN integration to trigger lighting presets for songs, action pads, and drama timelines.</p>
   </div>
 
   <div class="stg-section">
@@ -104,11 +103,7 @@
               <span class="srv-pill">DISABLED</span>
             {/if}
           </div>
-          <div class="stg-sub">
-            {cfg.enabled
-              ? "Active: Lumina will send scene triggers & drama timecode to your Luxora FOH PC over LAN."
-              : "Off by default. Zero network traffic or lighting UI clutter when your church does not use Luxora."}
-          </div>
+
         </div>
         <label class="stg-switch" aria-label="Enable Luxora Lighting Sync">
           <input
@@ -130,7 +125,6 @@
         <div class="stg-row">
           <div class="stg-info">
             <div class="stg-title">FOH Lighting PC IP &amp; Port</div>
-            <div class="stg-sub">Enter the LAN IP shown in Luxora Remote Access (default port 7878) or localhost if on same PC</div>
           </div>
           <div class="stg-ctrl">
             <input class="txt-in mono" placeholder="192.168.1.45" bind:value={cfg.host} />
@@ -141,7 +135,6 @@
         <div class="stg-row">
           <div class="stg-info">
             <div class="stg-title">Pairing PIN</div>
-            <div class="stg-sub">4–8 digit PIN from Luxora Remote Access (saved locally once paired)</div>
           </div>
           <div class="stg-ctrl">
             <input class="pin-in mono" type="password" placeholder="PIN" bind:value={cfg.pin} />
@@ -172,19 +165,19 @@
       <div class="stg-label"><span class="stg-label-dot" style="background:#10b981"></span>Trigger Rules</div>
       <div class="stg-group">
         <div class="stg-row">
-          <div class="stg-info"><div class="stg-title">Auto-trigger on Song / Schedule Go Live &amp; Slide Step</div><div class="stg-sub">Fires lighting presets linked to songs, slides, or schedule entries</div></div>
+          <div class="stg-info"><div class="stg-title">Auto-trigger on Song / Schedule Go Live &amp; Slide Step</div></div>
           <label class="stg-switch"><input type="checkbox" checked={cfg.autoTriggerItems} onchange={(e) => void saveConfig({ ...cfg, autoTriggerItems: e.currentTarget.checked })} /><span class="stg-track"></span></label>
         </div>
         <div class="stg-row">
-          <div class="stg-info"><div class="stg-title">Execute Luxora steps in Action Macros</div><div class="stg-sub">Allows Action Pads (Worship, Sermon, Pre-Service) to trigger lighting scenes</div></div>
+          <div class="stg-info"><div class="stg-title">Execute Luxora steps in Action Macros</div></div>
           <label class="stg-switch"><input type="checkbox" checked={cfg.autoTriggerMacros} onchange={(e) => void saveConfig({ ...cfg, autoTriggerMacros: e.currentTarget.checked })} /><span class="stg-track"></span></label>
         </div>
         <div class="stg-row">
-          <div class="stg-info"><div class="stg-title">Sync Drama Video / Audio Timecode</div><div class="stg-sub">Streams playhead time (/api/sync) for clips &amp; tracks marked Drama Sync</div></div>
+          <div class="stg-info"><div class="stg-title">Sync Drama Video / Audio Timecode</div></div>
           <label class="stg-switch"><input type="checkbox" checked={cfg.syncDramaTimecode} onchange={(e) => void saveConfig({ ...cfg, syncDramaTimecode: e.currentTarget.checked })} /><span class="stg-track"></span></label>
         </div>
         <div class="stg-row">
-          <div class="stg-info"><div class="stg-title">Release lighting to Standby on Lumina Blackout (Esc)</div><div class="stg-sub">Keep OFF if projector blackout should not turn off stage lights</div></div>
+          <div class="stg-info"><div class="stg-title">Release lighting to Standby on Lumina Blackout (Esc)</div></div>
           <label class="stg-switch"><input type="checkbox" checked={cfg.syncBlackout} onchange={(e) => void saveConfig({ ...cfg, syncBlackout: e.currentTarget.checked })} /><span class="stg-track"></span></label>
         </div>
       </div>

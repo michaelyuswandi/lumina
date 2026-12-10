@@ -16,6 +16,8 @@ pub enum MacroStep {
     SetProp { prop_id: String, active: bool },
     ClearAllProps { #[serde(default)] group_filter: Option<String> },
     LuxoraCue { cue: LuxoraCue },
+    Video { action: String },
+    GoLiveItem { item_id: String },
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

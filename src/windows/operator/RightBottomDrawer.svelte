@@ -112,7 +112,7 @@
   {#if drawerOpen}
     <div class="drawer-body scroll-area">
       {#if bottomTab === "actions"}
-        <ActionPadsPanel macros={snapshot.actionMacros ?? []} templates={snapshot.templates} schedule={snapshot.schedule} propsList={snapshot.props ?? []} {luxoraEnabled} onExecute={onExecuteMacro} {onSaveMacros} {onResetMacros} />
+        <ActionPadsPanel macros={snapshot.actionMacros ?? []} templates={snapshot.templates} schedule={snapshot.schedule} media={snapshot.media} library={snapshot.library} propsList={snapshot.props ?? []} {luxoraEnabled} onExecute={onExecuteMacro} {onSaveMacros} {onResetMacros} />
       {:else if bottomTab === "lighting" && snapshot.luxoraConfig}
         <LightingPanel config={snapshot.luxoraConfig} status={luxStatus} {onSnapshot} onOpenSettings={onOpenLuxoraSettings} />
       {:else}

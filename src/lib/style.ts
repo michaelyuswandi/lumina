@@ -105,7 +105,7 @@ const FALLBACK_TEMPLATE: PresentationTemplate = {
 
 export function resolveItemStyle(
   item: (Pick<PresentationItem, "templateId" | "styleOverride" | "backgroundMediaId" | "backgroundPreset"> & { kind?: string }) | null,
-  snapshot: Pick<ProjectionSnapshot, "templates" | "activeTemplateId" | "globalBgMediaId" | "media" | "theme">,
+  snapshot: Pick<ProjectionSnapshot, "templates" | "activeTemplateId" | "globalBgMediaId" | "globalBgPreset" | "media" | "theme">,
   slide: Pick<Slide, "backgroundMediaId" | "backgroundPreset" | "backgroundColor" | "scrimOpacity" | "styleOverride"> | null = null,
 ): ResolvedRenderStyle {
   const tpl =
@@ -166,7 +166,7 @@ export function resolveItemStyle(
     safeMarginPct: tpl.safeMarginPct ?? 6,
     lowerThirdBg: slideOv.lowerThirdBg ?? songOv.lowerThirdBg ?? tpl.lowerThirdBg ?? false,
     bgAsset,
-    bgPreset: slide?.backgroundColor || slide?.backgroundPreset || item?.backgroundPreset || tpl.backgroundPreset || "slate-amber",
+    bgPreset: slide?.backgroundColor || slide?.backgroundPreset || (isPresentation ? item?.backgroundPreset : (snapshot.globalBgPreset || item?.backgroundPreset)) || tpl.backgroundPreset || "slate-amber",
     transitionMs: tpl.transitionMs ?? snapshot.theme?.transitionMs ?? 240,
     bgFit: isPresentation ? (presBgIsVideo ? "cover" : "contain") : (snapshot.theme?.bgFit ?? "cover"),
     bgBlurPx: isPresentation ? 0 : (snapshot.theme?.bgBlurPx ?? 0),

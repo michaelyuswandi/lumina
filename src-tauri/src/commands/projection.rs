@@ -214,7 +214,12 @@ pub fn execute_action_macro(
     state: State<'_, AppState>,
     macro_id: String,
 ) -> Result<ProjectionSnapshot, String> {
-    let (snap, luxora_cues) = state.execute_action_macro_with_luxora(&macro_id)?;
+    let (mut snap, luxora_cues) = state.execute_action_macro_with_luxora(&macro_id)?;
+    if snap.override_mode == OverrideMode::Live {
+        snap = crate::commands::display::ensure_output_open_if_auto(&app, &state, snap);
+    } else if snap.override_mode == OverrideMode::Blackout && luxora_cues.is_empty() {
+        crate::commands::luxora::trigger_for_override(&app, &state, OverrideMode::Blackout);
+    }
     crate::commands::luxora::trigger_macro_cues(&app, &state, luxora_cues);
     emit_snapshot(&app, &snap)?;
     Ok(snap)

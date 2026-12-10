@@ -36,6 +36,7 @@ export interface StageWidget {
   alignV: TextAlignMode;
   showSectionTag: boolean;
   maxLines: number;
+  autoFit?: boolean;
   use24h: boolean;
   showSeconds: boolean;
   showDate: boolean;

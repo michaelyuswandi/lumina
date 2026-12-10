@@ -243,11 +243,11 @@
   .b-ch-lbl { font-size: 11px; font-weight: 600; color: var(--text-primary); white-space: nowrap; padding: 0 3px; }
   .b-rng { width: 46px; height: 24px; padding: 0 5px; border: 1px solid var(--border-strong); border-radius: 4px; background: var(--bg-well); font-size: 11px; }
   .dash { font-size: 10px; color: var(--text-muted); }
-  .batch-bar { display: flex; align-items: center; gap: 5px; padding: 4px 10px; background: var(--badge-blue-bg); border-bottom: 1px solid var(--border-hairline); cursor: grab; }
+  .batch-bar { display: flex; align-items: center; gap: 5px; padding: 4px 10px; background: var(--badge-blue-bg); border-bottom: 1px solid var(--border-hairline); cursor: grab; user-select: none; -webkit-user-select: none; touch-action: none; }
   .batch-lbl { flex: 1; min-width: 0; font-size: 11px; font-weight: 600; color: var(--badge-blue-fg); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .b-note { padding: 4px 10px; font-size: 10.5px; color: var(--accent-preview); border-bottom: 1px solid var(--border-hairline); }
   .b-list { padding: 2px 0; }
-  .b-row { padding: 7px 10px; border-left: 2px solid transparent; border-bottom: 1px solid var(--border-hairline); cursor: pointer; }
+  .b-row { padding: 7px 10px; border-left: 2px solid transparent; border-bottom: 1px solid var(--border-hairline); cursor: pointer; user-select: none; -webkit-user-select: none; touch-action: none; }
   .b-row:hover { background: var(--bg-row-hover); }
   .b-row.selected { background: var(--bg-row-selected); border-left-color: var(--accent-preview); }
   .b-ref-bar { display: flex; align-items: center; gap: 6px; margin-bottom: 3px; }

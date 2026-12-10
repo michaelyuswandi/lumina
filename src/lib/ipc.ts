@@ -3,9 +3,10 @@ import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { mergeLiveUpdate } from "./snapshotMerge";
 import type {
   ActionMacro, BibleBookInfo, BibleStatus, BibleVerse, BundleExportReport, BundleImportReport,
-  DisplayInfo, EwScanReport, ImportConflictMode, ImportResult, LiveProjectionUpdate, MediaKind,
-  NdiSourceInfo, NdiStatus, OutputPlacement, OutputScreen, OverrideMode, PresentationTemplate,
-  ProjectionSnapshot, RemoteConfig, Slide, SlideTheme, SongStyleOverride, StorageStats, WebServerStatus,
+  CustomBackground, DisplayInfo, EwScanReport, ImportConflictMode, ImportResult,
+  LiveProjectionUpdate, MediaKind, NdiSourceInfo, NdiStatus, OutputPlacement, OutputScreen,
+  OverrideMode, PresentationTemplate, ProjectionSnapshot, RemoteConfig, Slide, SlideTheme,
+  SongStyleOverride, StorageStats, WebServerStatus,
 } from "./types";
 
 export * from "./pickers";
@@ -140,6 +141,15 @@ export const api = {
     itemId: string | null,
     slideIndex: number | null = null,
   ) => invoke<ProjectionSnapshot>("set_background_media", { mediaId, itemId, slideIndex }),
+  setBackgroundPreset: (
+    preset: string | null,
+    itemId: string | null,
+    slideIndex: number | null = null,
+  ) => invoke<ProjectionSnapshot>("set_background_preset", { preset, itemId, slideIndex }),
+  upsertCustomBackground: (background: CustomBackground) =>
+    invoke<ProjectionSnapshot>("upsert_custom_background", { background }),
+  deleteCustomBackground: (id: string) =>
+    invoke<ProjectionSnapshot>("delete_custom_background", { id }),
   setLogoMedia: (path: string | null) =>
     invoke<ProjectionSnapshot>("set_logo_media", { path }),
   controlVideo: (opts: {

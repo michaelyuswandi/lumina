@@ -48,8 +48,23 @@
   let clipMeta = $derived(item.clipMediaId ? snapshot?.audioMeta?.[item.clipMediaId] : undefined);
   let videoDramaSync = $derived(item.kind === "video" ? resolveVideoDramaSync(snapshot, item, clipMeta) : { enabled: false, autoArmed: false });
 
-  let clampedX = $derived(Math.min(x, window.innerWidth - 208));
-  let clampedY = $derived(Math.min(y, window.innerHeight - 310));
+  let menuEl = $state<HTMLDivElement | null>(null);
+  let menuW = $state(196);
+  let menuH = $state(300);
+
+  $effect(() => {
+    if (!menuEl) return;
+    menuW = menuEl.offsetWidth || 196;
+    menuH = menuEl.offsetHeight || 300;
+  });
+
+  let clampedX = $derived(Math.max(8, Math.min(x, window.innerWidth - menuW - 8)));
+  let clampedY = $derived.by(() => {
+    const vh = window.innerHeight;
+    if (y + menuH <= vh - 8) return Math.max(8, y);
+    const flipped = y - menuH;
+    return flipped >= 8 ? flipped : Math.max(8, vh - menuH - 8);
+  });
 
   function toggleCol(col: string) {
     const has = item.collections.includes(col);
@@ -73,6 +88,7 @@
   }}
 >
   <div
+    bind:this={menuEl}
     class="ctx-menu"
     role="menu"
     tabindex="-1"
@@ -172,11 +188,13 @@
 
   .ctx-menu {
     position: fixed;
-    width: 192px;
+    width: 196px;
+    max-height: calc(100vh - 16px);
+    overflow-y: auto;
     padding: 4px;
     border-radius: 7px;
     border: 1px solid var(--border-strong);
-    background: #1f2228;
+    background: var(--bg-panel);
     box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
     display: flex;
     flex-direction: column;

@@ -1,11 +1,13 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { mediaUrl, thumbUrl } from "../../lib/ipc";
+  import { isKineticLyricTx } from "../../lib/motionLyrics";
   import { observeResize } from "../../lib/resizePool";
   import { presetBgStyle, stripSectionTag, type ResolvedRenderStyle } from "../../lib/style";
   import { resolveSlideTransition } from "../../lib/transitions";
   import type { AudioTrackMeta, OverrideMode, PresentationItem, ScreenContentMode, Slide, TransitionConfig } from "../../lib/types";
   import type { Component } from "svelte";
+  import BrandLogo from "../../components/ui/BrandLogo.svelte";
   import BackgroundDeck from "./BackgroundDeck.svelte";
   import KineticTextLayer from "./KineticTextLayer.svelte";
   import SlideElementsLayer from "./SlideElementsLayer.svelte";
@@ -186,6 +188,7 @@
             {#if logoUrl}
               <img class="logo-img" src={logoUrl} alt="Church Logo" />
             {:else}
+              <BrandLogo size={108} variant="glyph" className="logo-emblem" />
               <div class="logo-mark">LUMINA</div>
               <div class="logo-caption">Worship Presentation</div>
             {/if}
@@ -203,7 +206,7 @@
                 videoEl={activeVideoEl}
                 onFallback={() => (webglFallback = true)}
               />
-            {:else if style.renderMode === "kinetic" || style.renderMode === "stage3d"}
+            {:else if style.renderMode === "kinetic" || style.renderMode === "stage3d" || isKineticLyricTx(style.transitionType)}
               <KineticTextLayer {style} text={cleanText} />
             {:else}
               <div
@@ -253,58 +256,17 @@
   .mini-static.hidden { opacity: 0; }
   .mini-img { width: 100%; height: 100%; object-fit: cover; }
 
-  .scrim {
-    background: radial-gradient(circle at center, rgba(0, 0, 0, 0.45) 0%, #000000 100%);
-    pointer-events: none;
-  }
-
-  .virtual-viewport {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    pointer-events: none;
-  }
-
-  .virtual-1280 {
-    width: 1280px;
-    height: 720px;
-    flex-shrink: 0;
-    transform-origin: center center;
-    position: relative;
-  }
-
-  .center-layer,
-  .text-layer {
-    position: absolute;
-    inset: 0;
-    display: flex;
-    flex-direction: column;
-  }
-
+  .scrim { background: radial-gradient(circle at center, rgba(0, 0, 0, 0.45) 0%, #000000 100%); pointer-events: none; }
+  .virtual-viewport { display: flex; align-items: center; justify-content: center; pointer-events: none; }
+  .virtual-1280 { width: 1280px; height: 720px; flex-shrink: 0; transform-origin: center center; position: relative; }
+  .center-layer, .text-layer { position: absolute; inset: 0; display: flex; flex-direction: column; }
   .center-layer { align-items: center; justify-content: center; padding: 6%; }
-  .v-center { justify-content: center; }
-  .v-top { justify-content: flex-start; }
-  .v-lower { justify-content: flex-end; }
-  .h-left { align-items: flex-start; }
-  .h-center { align-items: center; }
-  .h-right { align-items: flex-end; }
-
-  .lyric-box {
-    max-width: 100%;
-    white-space: pre-line;
-    letter-spacing: -0.01em;
-    paint-order: stroke fill;
-  }
-
-  .lyric-box.lower-bar {
-    width: 100%;
-    padding: 22px 38px;
-    border-radius: 10px;
-    background: rgba(10, 11, 15, 0.78);
-    border: 1px solid rgba(255, 255, 255, 0.16);
-  }
-
+  .v-center { justify-content: center; } .v-top { justify-content: flex-start; } .v-lower { justify-content: flex-end; }
+  .h-left { align-items: flex-start; } .h-center { align-items: center; } .h-right { align-items: flex-end; }
+  .lyric-box { max-width: 100%; white-space: pre-line; letter-spacing: -0.01em; paint-order: stroke fill; }
+  .lyric-box.lower-bar { width: 100%; padding: 22px 38px; border-radius: 10px; background: rgba(10, 11, 15, 0.78); border: 1px solid rgba(255, 255, 255, 0.16); }
   .logo-img { max-width: 68%; max-height: 68%; object-fit: contain; }
-  .logo-mark { font-family: var(--font-display); font-size: 92px; font-weight: 700; letter-spacing: 0.2em; color: #fff; }
-  .logo-caption { margin-top: 12px; font-size: 20px; letter-spacing: 0.14em; text-transform: uppercase; color: rgba(255, 255, 255, 0.72); }
+  :global(.logo-emblem) { margin-bottom: 10px; filter: drop-shadow(0 8px 24px rgba(245, 158, 11, 0.2)); }
+  .logo-mark { font-family: var(--font-display); font-size: 84px; font-weight: 700; letter-spacing: 0.2em; color: #fff; }
+  .logo-caption { margin-top: 10px; font-size: 19px; letter-spacing: 0.14em; text-transform: uppercase; color: rgba(255, 255, 255, 0.72); }
 </style>

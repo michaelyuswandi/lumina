@@ -1,13 +1,16 @@
 <script lang="ts">
   import Icon from "../../components/ui/Icon.svelte";
   import { resolveMacroIconName } from "../../lib/macroIcons";
-  import type { ActionMacro, PresentationTemplate, PropItem, ScheduleEntry } from "../../lib/types";
+  import { fmtShiftMod } from "../../lib/shortcuts";
+  import type { ActionMacro, MediaAsset, PresentationItem, PresentationTemplate, PropItem, ScheduleEntry } from "../../lib/types";
   import ActionPadModal from "./ActionPadModal.svelte";
 
   interface Props {
     macros: ActionMacro[];
     templates: PresentationTemplate[];
     schedule: ScheduleEntry[];
+    media?: MediaAsset[];
+    library?: PresentationItem[];
     propsList?: PropItem[];
     luxoraEnabled?: boolean;
     onExecute: (macroId: string) => void;
@@ -15,10 +18,54 @@
     onResetMacros: () => void;
   }
 
-  let { macros, templates, schedule, propsList = [], luxoraEnabled = false, onExecute, onSaveMacros, onResetMacros }: Props = $props();
+  let { macros, templates, schedule, media = [], library = [], propsList = [], luxoraEnabled = false, onExecute, onSaveMacros, onResetMacros }: Props = $props();
   let editing = $state<ActionMacro | null>(null);
   let isNew = $state(false);
+  let lastRanId = $state<string | null>(null);
+  let confirmId = $state<string | null>(null);
+  let ranTimer: ReturnType<typeof setTimeout> | null = null;
+  let confirmTimer: ReturnType<typeof setTimeout> | null = null;
+
   let sections = $derived(schedule.map((e) => e.sectionHeader).filter((x): x is string => Boolean(x)));
+  let audioTracks = $derived(media.filter((m) => m.kind === "audio"));
+  let itemOptions = $derived.by(() => {
+    const seen = new Set<string>();
+    const out: Array<{ id: string; title: string; kind: string }> = [];
+    for (const e of schedule) {
+      if (e.sectionHeader) continue;
+      const item = e.inlineItem ?? library.find((i) => i.id === e.itemId);
+      if (item && !seen.has(item.id)) {
+        seen.add(item.id);
+        out.push({ id: item.id, title: item.title, kind: item.kind });
+      }
+    }
+    for (const item of library) {
+      if (!seen.has(item.id)) {
+        seen.add(item.id);
+        out.push({ id: item.id, title: item.title, kind: item.kind });
+      }
+    }
+    return out;
+  });
+
+  function hasBlackoutStep(mac: ActionMacro): boolean {
+    return mac.steps.some((s) => s.kind === "setOverride" && s.mode === "blackout");
+  }
+
+  function triggerPad(mac: ActionMacro) {
+    if (hasBlackoutStep(mac) && confirmId !== mac.id) {
+      confirmId = mac.id;
+      if (confirmTimer) clearTimeout(confirmTimer);
+      confirmTimer = setTimeout(() => { confirmId = null; }, 2200);
+      return;
+    }
+    confirmId = null;
+    if (confirmTimer) { clearTimeout(confirmTimer); confirmTimer = null; }
+    lastRanId = mac.id;
+    if (ranTimer) clearTimeout(ranTimer);
+    ranTimer = setTimeout(() => { lastRanId = null; }, 1600);
+    onExecute(mac.id);
+  }
 
   function openNew() {
     isNew = true;
@@ -26,7 +73,7 @@
       id: `mac-${Date.now().toString(36)}`,
       name: "New Action",
       color: "#2563eb",
-      icon: "⚡",
+      icon: "zap",
       steps: [{ kind: "setOverride", mode: "live" }],
     };
   }
@@ -36,18 +83,34 @@
     onSaveMacros(updated);
     editing = null;
   }
+
+  function handleDuplicate(source: ActionMacro) {
+    if (macros.length >= 12) return;
+    const copy: ActionMacro = {
+      ...source,
+      id: `mac-${Date.now().toString(36)}`,
+      name: `${source.name} Copy`.slice(0, 32),
+      steps: source.steps.map((s) => ({ ...s })),
+    };
+    onSaveMacros([...macros, copy]);
+    editing = null;
+  }
 </script>
 
 <div class="pads-wrap">
   <div class="pads-grid">
-    {#each macros as mac (mac.id)}
+    {#each macros as mac, idx (mac.id)}
+      {@const isConfirm = confirmId === mac.id}
+      {@const isRan = lastRanId === mac.id}
       <div class="pad-shell" style:--pad-c={mac.color || "#3b82f6"}>
-        <button class="pad-btn" onclick={() => onExecute(mac.id)}>
+        <button class="pad-btn" class:ran={isRan} class:confirm={isConfirm} onclick={() => triggerPad(mac)}>
           <span class="pad-accent" aria-hidden="true"></span>
           <span class="pad-badge"><Icon name={resolveMacroIconName(mac.icon)} size={14} /></span>
           <span class="pad-meta">
-            <span class="pad-name">{mac.name}</span>
-            <span class="pad-steps">{mac.steps.length} {mac.steps.length === 1 ? "step" : "steps"}</span>
+            <span class="pad-name">{isConfirm ? "Tap again (Blackout)" : mac.name}</span>
+            <span class="pad-steps">
+              {mac.steps.length} {mac.steps.length === 1 ? "step" : "steps"}{#if idx < 9} · <span class="kbd-hint">{fmtShiftMod(String(idx + 1))}</span>{/if}
+            </span>
           </span>
         </button>
         <button class="pad-edit" title="Edit Action Pad" onclick={() => { isNew = false; editing = mac; }}><Icon name="pencil" size={10} /></button>
@@ -65,9 +128,13 @@
     macro={editing}
     {templates}
     {sections}
+    {audioTracks}
+    {itemOptions}
     {propsList}
     {luxoraEnabled}
+    canDuplicate={!isNew && macros.length < 12}
     onSave={handleSave}
+    onDuplicate={isNew ? undefined : () => editing && handleDuplicate(editing)}
     onDelete={isNew ? undefined : () => { onSaveMacros(macros.filter((m) => m.id !== editing?.id)); editing = null; }}
     onClose={() => (editing = null)}
   />
@@ -99,6 +166,15 @@
     box-shadow: 0 3px 10px color-mix(in srgb, var(--pad-c) 18%, transparent);
     transform: translateY(-1px);
   }
+  .pad-btn.ran {
+    border-color: var(--pad-c);
+    background: color-mix(in srgb, var(--pad-c) 18%, var(--bg-well));
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--pad-c) 45%, transparent);
+  }
+  .pad-btn.confirm {
+    border-color: #f59e0b;
+    background: rgba(245, 158, 11, 0.16);
+  }
   .pad-btn:active { transform: scale(0.985); }
   .pad-accent {
     position: absolute;
@@ -123,7 +199,8 @@
   }
   .pad-meta { display: flex; flex-direction: column; min-width: 0; gap: 1px; }
   .pad-name { font-size: 11.5px; font-weight: 700; color: var(--text-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .pad-steps { font-size: 10px; font-weight: 500; color: var(--text-secondary); }
+  .pad-steps { font-size: 10px; font-weight: 500; color: var(--text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .kbd-hint { font-family: var(--font-mono); font-size: 9px; opacity: 0.78; }
   .pad-edit {
     position: absolute;
     top: 6px;

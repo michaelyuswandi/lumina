@@ -22,12 +22,22 @@
     return `rgba(${r}, ${g}, ${b}, ${alpha})`;
   }
 
+  let bodyEl = $state<HTMLDivElement | null>(null);
+  let fittedPx = $state(48);
+
   let liveItem = $derived(snapshot.live.item);
   let liveIdx = $derived(snapshot.live.slideIndex);
   let currentSlide = $derived(liveItem?.slides[liveIdx] ?? null);
   let scale = $derived((screen.fontScalePct || 100) / 100);
   let fontPx = $derived(Math.max(10, Math.round(widget.fontSizePx * scale)));
   let stageCtrl = $derived(snapshot.stageControl);
+  let currentText = $derived(
+    currentSlide
+      ? stripSectionTag(currentSlide.lines)
+      : sampleMode
+        ? "Kau Tuhan yang setia\nMenopang hidupku s'lamanya"
+        : "Waiting for Go Live…",
+  );
 
   let nextInfo = $derived.by(() => {
     if (!liveItem) {
@@ -43,6 +53,41 @@
       if (ni?.slides[0]) return { tag: `NEXT • ${ni.title}`, text: stripSectionTag(ni.slides[0].lines) };
     }
     return { tag: "END", text: "Last slide of active item" };
+  });
+
+  function fitBodyFont() {
+    if (!bodyEl || !widget.autoFit) return;
+    if (widget.kind !== "currentSlide" && widget.kind !== "nextSlide") return;
+    if (bodyEl.clientHeight <= 0 || bodyEl.clientWidth <= 0) return;
+    let lo = 16;
+    let hi = Math.max(48, Math.round(136 * scale));
+    let best = lo;
+    while (lo <= hi) {
+      const mid = (lo + hi) >> 1;
+      bodyEl.style.fontSize = `${mid}px`;
+      if (bodyEl.scrollHeight <= bodyEl.clientHeight + 1 && bodyEl.scrollWidth <= bodyEl.clientWidth + 1) {
+        best = mid;
+        lo = mid + 1;
+      } else {
+        hi = mid - 1;
+      }
+    }
+    bodyEl.style.fontSize = `${best}px`;
+    fittedPx = best;
+  }
+
+  $effect(() => {
+    widget.autoFit; widget.kind; widget.wPct; widget.hPct; widget.paddingPx;
+    widget.fontWeight; widget.maxLines; widget.showSectionTag;
+    currentText; nextInfo.text; scale; snapshot.overrideMode;
+    queueMicrotask(fitBodyFont);
+  });
+
+  $effect(() => {
+    if (!bodyEl) return;
+    const ro = new ResizeObserver(fitBodyFont);
+    ro.observe(bodyEl);
+    return () => ro.disconnect();
   });
 
   let clockParts = $derived.by(() => {
@@ -100,6 +145,7 @@
       ? `display:-webkit-box;-webkit-line-clamp:${widget.maxLines};-webkit-box-orient:vertical;overflow:hidden;`
       : "",
   );
+  let activeFontPx = $derived(widget.autoFit ? fittedPx : fontPx);
 </script>
 
 <div
@@ -118,22 +164,20 @@
         {#if currentSlide}<span class="pill">{currentSlide.label}</span>{:else if sampleMode}<span class="pill">V1</span>{/if}
       </div>
     {/if}
-    <div class="wbody" style:justify-content={flexJustify} style:font-size="{fontPx}px" style:font-weight={widget.fontWeight}>
+    <div bind:this={bodyEl} class="wbody" style:justify-content={flexJustify} style:font-size="{activeFontPx}px" style:font-weight={widget.fontWeight}>
       {#if screen.followOverrides && snapshot.overrideMode === "blackout"}
         <span style:color={widget.warnColor}>[ AUDIENCE: BLACKOUT ]</span>
       {:else if screen.followOverrides && snapshot.overrideMode === "logo"}
         <span style:color={widget.warnColor}>[ AUDIENCE: LOGO ]</span>
       {:else}
-        <span class="lines" style={clampStyle}>
-          {currentSlide ? stripSectionTag(currentSlide.lines) : sampleMode ? "Kau Tuhan yang setia\nMenopang hidupku s'lamanya" : "Waiting for Go Live…"}
-        </span>
+        <span class="lines" style={clampStyle}>{currentText}</span>
       {/if}
     </div>
   {:else if widget.kind === "nextSlide"}
     {#if widget.showSectionTag}
       <div class="whead" style:color={widget.accentColor}><span>NEXT • {nextInfo.tag}</span></div>
     {/if}
-    <div class="wbody" style:justify-content={flexJustify} style:font-size="{fontPx}px" style:font-weight={widget.fontWeight}>
+    <div bind:this={bodyEl} class="wbody" style:justify-content={flexJustify} style:font-size="{activeFontPx}px" style:font-weight={widget.fontWeight}>
       <span class="lines" style={clampStyle}>{nextInfo.text}</span>
     </div>
   {:else if widget.kind === "clock"}

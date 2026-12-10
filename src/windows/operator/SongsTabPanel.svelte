@@ -21,6 +21,7 @@
     onCreateCollection: (name: string) => void;
     onDeleteCollection: (name: string) => void;
     onDropBgToItem: (mediaId: string, itemId: string) => void;
+    onDropBgPresetToItem: (preset: string, itemId: string) => void;
     onDropAudioToItem: (mediaId: string, itemId: string) => void;
     onDropTemplateToItem: (templateId: string, itemId: string) => void;
   }
@@ -29,7 +30,7 @@
     allSongs, collections, previewItemId,
     onPreviewItem, onGoLiveItem, onContextItem, onAddToSchedule, onNewSong, onEditSong,
     onToggleFavorite, onCreateCollection, onDeleteCollection,
-    onDropBgToItem, onDropAudioToItem, onDropTemplateToItem,
+    onDropBgToItem, onDropBgPresetToItem, onDropAudioToItem, onDropTemplateToItem,
   }: Props = $props();
 
   let songView = $state<SongViewMode>(localStorage.getItem("lumina.songsView") === "grid" ? "grid" : "list");
@@ -116,6 +117,7 @@
               onOver: (p) => {
                 if (p.kind === "media" && p.category === "audio") { dropSongId = item.id; dropSongLabel = "Drop to link Audio ♪"; return true; }
                 if (p.kind === "media" && p.category !== "audio") { dropSongId = item.id; dropSongLabel = "Drop to set BG"; return true; }
+                if (p.kind === "bgPreset") { dropSongId = item.id; dropSongLabel = "Drop to set Shader BG"; return true; }
                 if (p.kind === "template") { dropSongId = item.id; dropSongLabel = "Drop to apply Template"; return true; }
                 return false;
               },
@@ -124,6 +126,7 @@
                 dropSongId = null;
                 if (p.kind === "media" && p.category === "audio") onDropAudioToItem(p.mediaId, item.id);
                 else if (p.kind === "media" && p.category !== "audio") onDropBgToItem(p.mediaId, item.id);
+                else if (p.kind === "bgPreset") onDropBgPresetToItem(p.preset, item.id);
                 else if (p.kind === "template") onDropTemplateToItem(p.templateId, item.id);
               },
             }}
@@ -163,10 +166,10 @@
   .seg-btn.active { background: var(--bg-control-hover); color: var(--text-primary); }
   .list { padding: 4px 0; overflow-x: hidden; }
   .songs-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(215px, 1fr)); gap: 7px; padding: 8px 10px; }
-  .song-card { display: flex; align-items: center; gap: 6px; padding: 7px 9px; border: 1px solid var(--border-hairline); border-radius: 6px; background: var(--bg-well); cursor: grab; min-width: 0; user-select: none; -webkit-user-select: none; }
+  .song-card { display: flex; align-items: center; gap: 6px; padding: 7px 9px; border: 1px solid var(--border-hairline); border-radius: 6px; background: var(--bg-well); cursor: grab; min-width: 0; user-select: none; -webkit-user-select: none; touch-action: none; -webkit-user-drag: none; }
   .song-card:hover { border-color: var(--border-strong); background: var(--bg-row-hover); }
   .song-card.is-preview { border-color: var(--accent-preview); background: var(--bg-row-selected); }
-  .row { display: flex; align-items: center; gap: 7px; min-width: 0; padding: 5px 10px; border-left: 2px solid transparent; border-bottom: 1px solid var(--border-hairline); cursor: grab; user-select: none; -webkit-user-select: none; }
+  .row { display: flex; align-items: center; gap: 7px; min-width: 0; padding: 5px 10px; border-left: 2px solid transparent; border-bottom: 1px solid var(--border-hairline); cursor: grab; user-select: none; -webkit-user-select: none; touch-action: none; -webkit-user-drag: none; }
   .row:hover { background: var(--bg-row-hover); }
   .fav-btn { width: 16px; height: 16px; padding: 0; border: none; background: transparent; color: var(--text-muted); cursor: pointer; flex-shrink: 0; opacity: 0.55; display: inline-flex; align-items: center; justify-content: center; }
   .fav-btn.on { color: #f59e0b; opacity: 1; }

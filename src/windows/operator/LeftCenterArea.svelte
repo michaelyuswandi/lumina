@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { LuminaDragPayload } from "../../lib/drag";
   import { loadStoredNum, saveStoredNum, startSplitDrag, type LibTab } from "../../lib/split";
-  import type { MediaAsset, PresentationItem, PresentationTemplate, ProjectionSnapshot, ScheduleEntry, SlideTheme } from "../../lib/types";
+  import type { CustomBackground, MediaAsset, PresentationItem, PresentationTemplate, ProjectionSnapshot, ScheduleEntry, SlideTheme } from "../../lib/types";
   import LibraryTabs from "./LibraryTabs.svelte";
   import SchedulePanel from "./SchedulePanel.svelte";
   import SlideDeck from "./SlideDeck.svelte";
@@ -36,8 +36,14 @@
     onAddToSchedule: (itemId: string) => void;
     onDropToSchedule: (payload: LuminaDragPayload, targetIndex: number | null) => void;
     onDropBgToItem: (mediaId: string, itemId: string) => void;
+    onDropBgPresetToItem: (preset: string, itemId: string) => void;
     onDropAudioToItem: (mediaId: string, itemId: string) => void;
     onDropTemplateToItem: (templateId: string, itemId: string) => void;
+    onSetBgPresetForItem: (preset: string) => void;
+    onSetBgPresetGlobal: (preset: string | null) => void;
+    onUpsertCustomBg: (bg: CustomBackground) => void;
+    onDeleteCustomBg: (id: string) => void;
+    onSaveBgWithStyle: (bg: CustomBackground, tpl: PresentationTemplate) => void;
     onSaveSchedule: () => void;
     onExportBundle: () => void;
     onOpenSchedule: () => void;
@@ -45,6 +51,7 @@
     onAddTempSchedule: (kind: "pdf" | "video" | "image") => void;
     onAddSection: (title: string, color: string) => void;
     onUpdateSection: (entryId: string, title: string, color?: string) => void;
+    onOpenQuickSearch: () => void;
     onNewSong: () => void;
     onEditSong: (item: PresentationItem) => void;
     onNewDeck: () => void;
@@ -88,7 +95,7 @@
     schedule, library, media, templates, theme, activeTemplateId, collections, mediaCollections,
     previewItemId, liveItemId, globalBgMediaId, audioTrackId,
     onPreviewItem, onGoLiveItem, onContextItem, onMoveSchedule, onRemoveSchedule, onAddToSchedule,
-    onDropToSchedule, onDropBgToItem, onDropAudioToItem, onDropTemplateToItem, onSaveSchedule, onExportBundle, onOpenSchedule, onClearSchedule, onAddTempSchedule, onAddSection, onUpdateSection,
+    onDropToSchedule, onDropBgToItem, onDropBgPresetToItem, onDropAudioToItem, onDropTemplateToItem, onSetBgPresetForItem, onSetBgPresetGlobal, onUpsertCustomBg, onDeleteCustomBg, onSaveBgWithStyle, onSaveSchedule, onExportBundle, onOpenSchedule, onClearSchedule, onAddTempSchedule, onAddSection, onUpdateSection, onOpenQuickSearch,
     onNewSong, onEditSong, onNewDeck, onEditDeck, onToggleFavorite, onCreateCollection, onDeleteCollection, onImportMedia,
     onImportPaths, onRemoveMedia, onProjectMedia, onCreateImageDeck, onSetBgForItem, onSetBgGlobal,
     onLoadAudio, onQueueAudio, onToggleMediaFavorite, onSetMediaCollections, onCreateMediaCollection,
@@ -114,8 +121,8 @@
         luxoraEnabled={Boolean(snapshot.luxoraConfig?.enabled)}
         luxoraCues={snapshot.luxoraCues}
         {onPreviewItem} {onGoLiveItem} {onContextItem} {onMoveSchedule} {onRemoveSchedule}
-        {onDropToSchedule} {onDropBgToItem} {onDropAudioToItem} {onDropTemplateToItem}
-        {onSaveSchedule} {onExportBundle} {onOpenSchedule} {onClearSchedule} {onAddTempSchedule} {onAddSection} {onUpdateSection}
+        {onDropToSchedule} {onDropBgToItem} {onDropBgPresetToItem} {onDropAudioToItem} {onDropTemplateToItem}
+        {onSaveSchedule} {onExportBundle} {onOpenSchedule} {onClearSchedule} {onAddTempSchedule} {onAddSection} {onUpdateSection} {onOpenQuickSearch}
       />
     </section>
 
@@ -159,7 +166,8 @@
     {onSetBgForItem} {onSetBgGlobal} {onLoadAudio} {onQueueAudio}
     {onToggleMediaFavorite} {onSetMediaCollections} {onCreateMediaCollection} {onDeleteMediaCollection}
     {onSetActiveTemplate} {onApplyTemplateToPreview} {onOpenTemplateEditor} {onInspectMedia} {onSnapshot}
-    {onDropBgToItem} {onDropAudioToItem} {onDropTemplateToItem}
+    {onDropBgToItem} {onDropBgPresetToItem} {onDropAudioToItem} {onDropTemplateToItem}
+    {onSetBgPresetForItem} {onSetBgPresetGlobal} {onUpsertCustomBg} {onDeleteCustomBg} {onSaveBgWithStyle}
   />
 </div>
 

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import BrandLogo from "../../components/ui/BrandLogo.svelte";
   import Icon from "../../components/ui/Icon.svelte";
   import { mediaUrl, pickMediaFiles } from "../../lib/ipc";
   import type { DisplayInfo, OutputScreen, ProjectionSnapshot, ScreenRole } from "../../lib/types";
@@ -62,7 +63,6 @@
 <div class="stg-pane">
   <div class="stg-header">
     <h3>Screens &amp; Web/OBS Outputs</h3>
-    <p>Assign physical displays (HDMI/DisplayPort/VGA) or LAN browser streams for Backstage &amp; OBS.</p>
   </div>
 
   <div class="disp-strip">
@@ -157,11 +157,10 @@
       <div class="stg-row">
         <div class="logo-preview">
           {#if logoUrl}<img class="logo-thumb" src={logoUrl} alt="Church Logo" />
-          {:else}<span class="logo-def">LUMINA</span>{/if}
+          {:else}<div class="logo-def-wrap"><BrandLogo size={20} variant="glyph" /><span class="logo-def">LUMINA</span></div>{/if}
         </div>
         <div class="stg-info">
           <div class="stg-title">Church Logo Image</div>
-          <div class="stg-sub">Displayed across active screens when pressing F3 (Logo override)</div>
         </div>
         <div class="stg-ctrl">
           <button class="btn" onclick={() => void chooseLogo()}>{logoUrl ? "Change Image" : "Choose Image…"}</button>
@@ -213,5 +212,6 @@
     display: flex; align-items: center; justify-content: center; overflow: hidden; flex-shrink: 0;
   }
   .logo-thumb { max-width: 100%; max-height: 100%; object-fit: contain; }
-  .logo-def { font-family: var(--font-mono); font-size: 11px; font-weight: 700; letter-spacing: 0.12em; color: #94a3b8; }
+  .logo-def-wrap { display: flex; align-items: center; gap: 5px; }
+  .logo-def { font-family: var(--font-mono); font-size: 10.5px; font-weight: 700; letter-spacing: 0.1em; color: #e2e8f0; }
 </style>

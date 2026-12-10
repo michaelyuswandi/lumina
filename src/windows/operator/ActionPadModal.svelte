@@ -3,20 +3,27 @@
   import LuxoraCuePicker from "../../components/ui/LuxoraCuePicker.svelte";
   import { subscribeLuxoraStatus } from "../../lib/luxoraApi";
   import { MACRO_ICON_OPTIONS, resolveMacroIconName } from "../../lib/macroIcons";
-  import { clonePlain, type ActionMacro, type LuxoraStatus, type MacroStep, type PresentationTemplate, type PropItem } from "../../lib/types";
+  import { clonePlain, type ActionMacro, type LuxoraStatus, type MacroStep, type MediaAsset, type PresentationTemplate, type PropItem } from "../../lib/types";
 
   interface Props {
     macro: ActionMacro;
     templates: PresentationTemplate[];
     sections: string[];
+    audioTracks?: MediaAsset[];
+    itemOptions?: Array<{ id: string; title: string; kind: string }>;
     propsList?: PropItem[];
     luxoraEnabled?: boolean;
+    canDuplicate?: boolean;
     onSave: (next: ActionMacro) => void;
+    onDuplicate?: () => void;
     onDelete?: () => void;
     onClose: () => void;
   }
 
-  let { macro, templates, sections, propsList = [], luxoraEnabled = false, onSave, onDelete, onClose }: Props = $props();
+  let {
+    macro, templates, sections, audioTracks = [], itemOptions = [], propsList = [], luxoraEnabled = false, canDuplicate = false,
+    onSave, onDuplicate, onDelete, onClose,
+  }: Props = $props();
   let luxStatus = $state<LuxoraStatus | null>(null);
   $effect(() => {
     if (!luxoraEnabled) return;
@@ -39,24 +46,28 @@
   function stepLabel(s: MacroStep): string {
     if (s.kind === "setOverride") return `Mode: ${s.mode}`;
     if (s.kind === "audio") return `Audio: ${s.action}`;
+    if (s.kind === "video") return `Video: ${s.action}`;
     if (s.kind === "setTemplate") return "Set Template";
     if (s.kind === "stageTimer") return `Timer: ${s.action}`;
     if (s.kind === "stageAlert") return s.active ? "Show Alert" : "Clear Alert";
     if (s.kind === "setProp") return s.active ? "Prop: ON" : "Prop: OFF";
     if (s.kind === "clearAllProps") return "Clear Props";
     if (s.kind === "luxoraCue") return "Luxora Light";
+    if (s.kind === "goLiveItem") return "Go Live Item";
     return "Jump Section";
   }
 
   function addStep(kind: MacroStep["kind"]) {
     if (steps.length >= 6) return;
     if (kind === "setOverride") steps = [...steps, { kind: "setOverride", mode: "live" }];
-    else if (kind === "audio") steps = [...steps, { kind: "audio", action: "fadeOut" }];
+    else if (kind === "audio") steps = [...steps, { kind: "audio", action: "fadeOut", mediaId: null }];
+    else if (kind === "video") steps = [...steps, { kind: "video", action: "play" }];
     else if (kind === "setTemplate") steps = [...steps, { kind: "setTemplate", templateId: templates[0]?.id ?? "" }];
     else if (kind === "stageTimer") steps = [...steps, { kind: "stageTimer", action: "start", durationSec: 600 }];
     else if (kind === "stageAlert") steps = [...steps, { kind: "stageAlert", active: false, text: "" }];
     else if (kind === "setProp") steps = [...steps, { kind: "setProp", propId: propsList[0]?.id ?? "", active: true }];
     else if (kind === "clearAllProps") steps = [...steps, { kind: "clearAllProps", groupFilter: null }];
+    else if (kind === "goLiveItem") steps = [...steps, { kind: "goLiveItem", itemId: itemOptions[0]?.id ?? "" }];
     else if (kind === "luxoraCue") {
       const first = luxStatus?.scenes[0];
       steps = [...steps, { kind: "luxoraCue", cue: { action: "triggerScene", sceneId: first?.id ?? "", sceneLabel: first ? `${first.code} ${first.name}`.trim() : "" } }];
@@ -66,6 +77,15 @@
 
   function patchStep(idx: number, next: MacroStep) {
     steps = steps.map((s, i) => (i === idx ? next : s));
+  }
+
+  function moveStep(idx: number, delta: -1 | 1) {
+    const target = idx + delta;
+    if (target < 0 || target >= steps.length) return;
+    const next = [...steps];
+    const [item] = next.splice(idx, 1);
+    next.splice(target, 0, item);
+    steps = next;
   }
 </script>
 
@@ -97,21 +117,33 @@
           <option value="">+ Add Step…</option>
           <option value="setOverride">Set Output Mode</option>
           <option value="audio">Audio Deck (Play/Fade)</option>
+          <option value="video">Video Transport</option>
           <option value="stageTimer">Stage Timer</option>
           <option value="stageAlert">Stage Alert</option>
           <option value="setProp">Prop ON / OFF</option>
           <option value="clearAllProps">Clear All Props</option>
           <option value="setTemplate">Active Template</option>
           <option value="previewSection">Jump to Schedule Section</option>
+          <option value="goLiveItem">Go Live Specific Item</option>
           {#if luxoraEnabled}
             <option value="luxoraCue">Luxora Lighting Cue</option>
           {/if}
         </select>
       </div>
 
+      <datalist id="pad-sections-list">
+        {#each sections as sec (sec)}
+          <option value={sec}></option>
+        {/each}
+      </datalist>
+
       <div class="steps-list">
         {#each steps as s, i (i)}
           <div class="step-card">
+            <div class="step-order">
+              <button type="button" class="ord-btn" title="Move Up" disabled={i === 0} onclick={() => moveStep(i, -1)}><Icon name="arrow-up" size={10} /></button>
+              <button type="button" class="ord-btn" title="Move Down" disabled={i === steps.length - 1} onclick={() => moveStep(i, 1)}><Icon name="arrow-down" size={10} /></button>
+            </div>
             <span class="s-tag">{stepLabel(s)}</span>
             <div class="s-ctrl">
               {#if s.kind === "setOverride"}
@@ -122,10 +154,22 @@
                   <option value="blackout">Blackout</option>
                 </select>
               {:else if s.kind === "audio"}
-                <select value={s.action} onchange={(e) => patchStep(i, { kind: "audio", action: e.currentTarget.value })}>
-                  <option value="play">Play Queue / Track</option>
+                <select value={s.action} onchange={(e) => patchStep(i, { ...s, action: e.currentTarget.value })}>
+                  <option value="play">Play Track / Queue</option>
                   <option value="fadeOut">Fade Out BGM</option>
                   <option value="pause">Pause Audio</option>
+                </select>
+                {#if s.action === "play" && audioTracks.length > 0}
+                  <select class="track-sel" value={s.mediaId ?? ""} onchange={(e) => patchStep(i, { ...s, mediaId: e.currentTarget.value || null })}>
+                    <option value="">Current / Queue</option>
+                    {#each audioTracks as tr (tr.id)}<option value={tr.id}>{tr.name}</option>{/each}
+                  </select>
+                {/if}
+              {:else if s.kind === "video"}
+                <select value={s.action} onchange={(e) => patchStep(i, { kind: "video", action: e.currentTarget.value })}>
+                  <option value="play">Play Video</option>
+                  <option value="pause">Pause Video</option>
+                  <option value="toggleMute">Toggle Mute</option>
                 </select>
               {:else if s.kind === "setTemplate"}
                 <select value={s.templateId} onchange={(e) => patchStep(i, { kind: "setTemplate", templateId: e.currentTarget.value })}>
@@ -160,8 +204,12 @@
               {:else if s.kind === "clearAllProps"}
                 <input class="txt-in" placeholder="Group filter (empty = all)..." value={s.groupFilter ?? ""} oninput={(e) => patchStep(i, { ...s, groupFilter: e.currentTarget.value || null })} />
               {:else if s.kind === "previewSection"}
-                <input class="txt-in" placeholder="Section name..." value={s.sectionTitle} oninput={(e) => patchStep(i, { ...s, sectionTitle: e.currentTarget.value })} />
+                <input class="txt-in" list="pad-sections-list" placeholder="Section name..." value={s.sectionTitle} oninput={(e) => patchStep(i, { ...s, sectionTitle: e.currentTarget.value })} />
                 <label class="chk"><input type="checkbox" checked={s.autoLive} onchange={(e) => patchStep(i, { ...s, autoLive: e.currentTarget.checked })} /> Live</label>
+              {:else if s.kind === "goLiveItem"}
+                <select class="track-sel" value={s.itemId} onchange={(e) => patchStep(i, { kind: "goLiveItem", itemId: e.currentTarget.value })}>
+                  {#each itemOptions as it (it.id)}<option value={it.id}>{it.title} ({it.kind})</option>{/each}
+                </select>
               {:else if s.kind === "luxoraCue"}
                 <LuxoraCuePicker
                   cue={s.cue}
@@ -183,6 +231,7 @@
 
     <div class="m-ftr">
       {#if onDelete}<button class="btn del" onclick={onDelete}>Delete</button>{/if}
+      {#if canDuplicate && onDuplicate}<button class="btn" onclick={onDuplicate}>Duplicate</button>{/if}
       <div class="sp"></div>
       <button class="btn" onclick={onClose}>Cancel</button>
       <button class="btn primary" disabled={!name.trim() || steps.length === 0} onclick={() => onSave({ ...macro, name: name.trim(), color, icon, steps })}>Save Pad</button>
@@ -192,7 +241,7 @@
 
 <style>
   .modal-backdrop { position: fixed; inset: 0; z-index: 90; background: rgba(0, 0, 0, 0.65); display: flex; align-items: center; justify-content: center; }
-  .pad-modal { width: 460px; max-width: 94vw; border-radius: 10px; border: 1px solid var(--border-strong); background: var(--bg-panel); box-shadow: 0 20px 50px rgba(0,0,0,0.6); display: flex; flex-direction: column; overflow: hidden; }
+  .pad-modal { width: 510px; max-width: 94vw; border-radius: 10px; border: 1px solid var(--border-strong); background: var(--bg-panel); box-shadow: 0 20px 50px rgba(0,0,0,0.6); display: flex; flex-direction: column; overflow: hidden; }
   .m-hdr, .m-ftr { display: flex; align-items: center; gap: 8px; padding: 10px 14px; background: var(--bg-well); border-bottom: 1px solid var(--border-hairline); font-weight: 600; font-size: 13px; }
   .m-ftr { border-top: 1px solid var(--border-hairline); border-bottom: none; }
   .m-hdr { justify-content: space-between; }
@@ -207,11 +256,15 @@
   .steps-hdr { display: flex; align-items: center; justify-content: space-between; font-size: 11.5px; font-weight: 600; color: var(--text-secondary); }
   .add-sel { height: 26px; padding: 0 8px; border: 1px solid var(--border-strong); border-radius: 5px; background: var(--bg-well); color: var(--text-primary); font-size: 11.5px; }
   .steps-list { display: flex; flex-direction: column; gap: 6px; }
-  .step-card { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 6px; border: 1px solid var(--border-hairline); background: var(--bg-well); }
-  .s-tag { font-size: 10.5px; font-weight: 600; color: var(--text-secondary); min-width: 86px; }
+  .step-card { display: flex; align-items: center; gap: 6px; padding: 6px 8px; border-radius: 6px; border: 1px solid var(--border-hairline); background: var(--bg-well); }
+  .step-order { display: flex; flex-direction: column; gap: 1px; }
+  .ord-btn { width: 18px; height: 13px; padding: 0; border: none; border-radius: 3px; background: transparent; color: var(--text-muted); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
+  .ord-btn:hover:not(:disabled) { color: var(--text-primary); background: var(--bg-control); }
+  .ord-btn:disabled { opacity: 0.25; cursor: default; }
+  .s-tag { font-size: 10.5px; font-weight: 600; color: var(--text-secondary); min-width: 82px; }
   .s-ctrl { flex: 1; display: flex; align-items: center; gap: 6px; min-width: 0; }
   .s-ctrl select, .txt-in, .num-in { height: 24px; padding: 0 6px; border: 1px solid var(--border-strong); border-radius: 4px; background: var(--bg-panel); color: var(--text-primary); font-size: 11.5px; }
-  .txt-in { flex: 1; min-width: 0; }
+  .txt-in, .track-sel { flex: 1; min-width: 0; }
   .num-in { width: 52px; }
   .unit, .chk { font-size: 11px; color: var(--text-secondary); display: inline-flex; align-items: center; gap: 3px; }
   .empty { text-align: center; padding: 14px; font-size: 11.5px; color: var(--text-muted); }

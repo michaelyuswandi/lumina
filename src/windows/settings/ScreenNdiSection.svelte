@@ -41,7 +41,6 @@
 <div class="stg-row">
   <div class="stg-info">
     <div class="stg-title">NDI Frame Rate</div>
-    <div class="stg-sub">1920×1080 RGBA with True Alpha key+fill &amp; auto multimedia</div>
   </div>
   <div class="stg-seg">
     <button

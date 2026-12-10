@@ -25,6 +25,7 @@ export interface OperatorShortcutExtras {
   onOpenSettings?: () => void;
   onOpenSchedule?: () => void;
   onSaveSchedule?: () => void;
+  onQuickSearch?: () => void;
 }
 
 export function handleOperatorKeydown(
@@ -44,6 +45,7 @@ export function handleOperatorKeydown(
     if (e.key === "-" || e.key === "_") { e.preventDefault(); stepUiScale(-0.1); return; }
     if (e.key === "0") { e.preventDefault(); applyUiScale(1); return; }
     if (e.key === "," && !isEditableTarget(target) && extra?.onOpenSettings) { e.preventDefault(); extra.onOpenSettings(); return; }
+    if (e.key.toLowerCase() === "k" && extra?.onQuickSearch) { e.preventDefault(); extra.onQuickSearch(); return; }
     if (!modalOpen && e.key.toLowerCase() === "o" && extra?.onOpenSchedule) { e.preventDefault(); extra.onOpenSchedule(); return; }
     if (!modalOpen && e.key.toLowerCase() === "s" && extra?.onSaveSchedule) { e.preventDefault(); extra.onSaveSchedule(); return; }
     if (!modalOpen && e.key.toLowerCase() === "l" && onToggleLibrary) { e.preventDefault(); onToggleLibrary(); return; }
@@ -95,6 +97,13 @@ export function handleOperatorKeydown(
   } else if ((e.metaKey || e.ctrlKey) && e.shiftKey && e.key.toLowerCase() === "f") {
     e.preventDefault();
     runAction(api.controlAudio({ triggerFadeOut: true }));
+  } else if ((e.metaKey || e.ctrlKey) && e.shiftKey && /^Digit[1-9]$/.test(e.code)) {
+    const idx = Number(e.code.slice(5)) - 1;
+    const mac = snapshot?.actionMacros?.[idx];
+    if (mac) {
+      e.preventDefault();
+      runAction(api.executeActionMacro(mac.id));
+    }
   } else if (e.altKey && !e.metaKey && !e.ctrlKey && /^[1-9]$/.test(e.key)) {
     const hk = `Alt+${e.key}`;
     const matched = snapshot?.props?.find((p) => p.hotkey === hk);

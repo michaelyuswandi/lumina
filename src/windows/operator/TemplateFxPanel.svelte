@@ -19,14 +19,12 @@
 
 <div class="fx-box">
   <div class="fx-head">
-    <span>Visual Render Engine &amp; Motion FX</span>
-    {#if mode !== "flat"}
-      <button type="button" class="btn-test" onclick={onTestSlide}>▶ Test Transition</button>
-    {/if}
+    <span>Motion &amp; Render FX</span>
+    <button type="button" class="btn-test" onclick={onTestSlide}>▶ Test</button>
   </div>
 
   <div class="fx-grid">
-    <label class="f">
+    <label class="f full">
       <span>Engine Mode</span>
       <select value={mode} onchange={(e) => onChange({ renderMode: e.currentTarget.value as TextRenderMode })}>
         <option value="flat">Flat Classic (Default)</option>
@@ -35,13 +33,17 @@
       </select>
     </label>
 
-    <label class="f">
+    <label class="f full">
       <span>Slide Transition</span>
       <select
         value={draft.transitionType ?? "fade"}
         onchange={(e) => onChange({ transitionType: e.currentTarget.value as SlideTransitionType })}
       >
         <option value="fade">Smooth Fade</option>
+        <option value="letterCascade">Motion: Letter Cascade</option>
+        <option value="kineticSplit">Motion: Kinetic Split (Light/Bold)</option>
+        <option value="chorusEcho">Motion: Chorus Echo Stack</option>
+        <option value="accentFrame">Motion: Accent Line Frame</option>
         <option value="cinemaTracking">Cinema Letter Tracking</option>
         <option value="staggerLines">Stagger Per-Line</option>
         <option value="blurRise">Cinema Blur-Rise</option>
@@ -52,26 +54,27 @@
       </select>
     </label>
 
+    <label class="f">
+      <span>Duration ({draft.transitionMs ?? 380}ms)</span>
+      <input
+        type="range" min="120" max="900" step="20"
+        value={draft.transitionMs ?? 380}
+        oninput={(e) => onChange({ transitionMs: Number(e.currentTarget.value) })}
+      />
+    </label>
+
+    <label class="f">
+      <span>Stagger ({draft.lineStaggerMs ?? 45}ms)</span>
+      <input
+        type="range" min="0" max="100" step="5"
+        value={draft.lineStaggerMs ?? 45}
+        oninput={(e) => onChange({ lineStaggerMs: Number(e.currentTarget.value) })}
+      />
+    </label>
+
     {#if mode !== "flat"}
       <label class="f">
-        <span>Duration ({draft.transitionMs ?? 380}ms)</span>
-        <input
-          type="range" min="120" max="900" step="20"
-          value={draft.transitionMs ?? 380}
-          oninput={(e) => onChange({ transitionMs: Number(e.currentTarget.value) })}
-        />
-      </label>
-
-      <label class="f">
-        <span>Line Stagger ({draft.lineStaggerMs ?? 45}ms)</span>
-        <input
-          type="range" min="0" max="100" step="5"
-          value={draft.lineStaggerMs ?? 45}
-          oninput={(e) => onChange({ lineStaggerMs: Number(e.currentTarget.value) })}
-        />
-      </label>
-      <label class="f">
-        <span>Text Surface / Finish</span>
+        <span>Text Finish</span>
         <select
           value={draft.textFinish ?? "solid"}
           onchange={(e) => onChange({ textFinish: e.currentTarget.value as TextFinishStyle })}
@@ -90,9 +93,9 @@
           value={draft.blendMode ?? "normal"}
           onchange={(e) => onChange({ blendMode: e.currentTarget.value as BlendModeType })}
         >
-          <option value="normal">Normal (Best Legibility)</option>
-          <option value="screen">Screen (Light Glow)</option>
-          <option value="soft-light">Soft Light Blend</option>
+          <option value="normal">Normal</option>
+          <option value="screen">Screen (Glow)</option>
+          <option value="soft-light">Soft Light</option>
         </select>
       </label>
 
@@ -106,7 +109,7 @@
       </label>
 
       <label class="f">
-        <span>3D Extrude Depth ({draft.depth3dPx ?? 8}px)</span>
+        <span>3D Depth ({draft.depth3dPx ?? 8}px)</span>
         <input
           type="range" min="0" max="24" step="1"
           value={draft.depth3dPx ?? 8}
@@ -124,7 +127,7 @@
       </label>
 
       <label class="f">
-        <span>Depth Particles ({Math.round((draft.particleAmount ?? 0.45) * 100)}%)</span>
+        <span>Particles ({Math.round((draft.particleAmount ?? 0.45) * 100)}%)</span>
         <input
           type="range" min="0" max="1" step="0.05"
           value={draft.particleAmount ?? 0.45}
@@ -138,7 +141,7 @@
           checked={draft.videoReactive ?? true}
           onchange={(e) => onChange({ videoReactive: e.currentTarget.checked })}
         />
-        <span>Video-Reactive Reflection (Sample active MP4 light)</span>
+        <span>Video-Reactive Reflection</span>
       </label>
     {/if}
   </div>
@@ -146,17 +149,20 @@
 
 <style>
   .fx-box {
-    border: 1px solid var(--border-strong); border-radius: 6px; padding: 9px 11px;
+    border: 1px solid var(--border-strong); border-radius: 6px; padding: 9px 10px;
     background: rgba(15, 23, 42, 0.35); display: flex; flex-direction: column; gap: 8px;
   }
-  .fx-head { display: flex; align-items: center; justify-content: space-between; font-size: 11px; font-weight: 700; color: #93c5fd; text-transform: uppercase; letter-spacing: 0.05em; }
+  .fx-head { display: flex; align-items: center; justify-content: space-between; font-size: 10.5px; font-weight: 700; color: #93c5fd; text-transform: uppercase; letter-spacing: 0.05em; }
   .btn-test {
     height: 22px; padding: 0 8px; border: 1px solid #3b82f6; border-radius: 4px;
     background: rgba(59, 130, 246, 0.2); color: #dbeafe; font-size: 10.5px; cursor: pointer;
   }
-  .fx-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; }
-  .f { display: flex; flex-direction: column; gap: 3px; font-size: 11px; color: var(--text-secondary); }
-  .f select { height: 25px; padding: 0 7px; border: 1px solid var(--border-strong); border-radius: 4px; background: var(--bg-well); color: var(--text-primary); font-size: 11.5px; }
+  .btn-test:hover { background: rgba(59, 130, 246, 0.35); }
+  .fx-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 10px; }
+  .f { display: flex; flex-direction: column; gap: 3px; font-size: 10.5px; color: var(--text-secondary); min-width: 0; }
+  .f.full { grid-column: 1 / -1; }
+  .f select { height: 26px; padding: 0 7px; border: 1px solid var(--border-strong); border-radius: 4px; background: var(--bg-well); color: var(--text-primary); font-size: 11.5px; width: 100%; }
+  .f select option { background: var(--bg-panel); color: var(--text-primary); }
   .f input[type="range"] { width: 100%; accent-color: var(--accent-preview); }
-  .chk-row { grid-column: 1 / -1; display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: var(--text-primary); cursor: pointer; }
+  .chk-row { grid-column: 1 / -1; display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--text-primary); cursor: pointer; }
 </style>

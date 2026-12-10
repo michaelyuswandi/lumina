@@ -272,6 +272,8 @@ fn mime_for_asset(path: &str) -> &'static str {
     else if path.ends_with(".wasm") { "application/wasm" }
     else if path.ends_with(".svg") { "image/svg+xml" }
     else if path.ends_with(".png") { "image/png" }
+    else if path.ends_with(".jpg") || path.ends_with(".jpeg") { "image/jpeg" }
+    else if path.ends_with(".webp") { "image/webp" }
     else if path.ends_with(".json") { "application/json" }
     else { "application/octet-stream" }
 }

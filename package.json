@@ -6,6 +6,8 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
+    "web:dev": "vite --config website/vite.config.ts",
+    "web:build": "vite build --config website/vite.config.ts",
     "check": "svelte-check --tsconfig ./tsconfig.json",
     "tauri": "tauri",
     "lint:lines": "node -e 'const fs=require(\"fs\"),p=require(\"path\");let bad=[];(function walk(d){for(const e of fs.readdirSync(d,{withFileTypes:true})){if([\"node_modules\",\"dist\",\"target\",\".git\"].includes(e.name))continue;const f=p.join(d,e.name);if(e.isDirectory())walk(f);else if(/\\.(rs|ts|svelte|css)$/.test(e.name)){const n=fs.readFileSync(f,\"utf8\").split(\"\\n\").length;if(n>300)bad.push(f+\": \"+n);}}})(\".\");if(bad.length){console.error(\"Over 300 lines:\\n\"+bad.join(\"\\n\"));process.exit(1);}console.log(\"All source files <= 300 lines.\");'"

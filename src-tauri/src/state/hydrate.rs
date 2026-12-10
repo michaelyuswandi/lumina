@@ -4,9 +4,9 @@ use crate::db::Database;
 
 use super::macro_models::{default_action_macros, ActionMacro};
 use super::models::{
-    default_screens, AudioDeckState, AudioPlaylist, AudioTrackMeta, LuxoraConfig, LuxoraCue,
-    MediaAsset, OutputPlacement, OutputScreen, PresentationItem, PresentationTemplate, PropItem,
-    RemoteConfig, ScheduleEntry, SlideTheme, TransitionConfig,
+    default_screens, AudioDeckState, AudioPlaylist, AudioTrackMeta, CustomBackground,
+    LuxoraConfig, LuxoraCue, MediaAsset, OutputPlacement, OutputScreen, PresentationItem,
+    PresentationTemplate, PropItem, RemoteConfig, ScheduleEntry, SlideTheme, TransitionConfig,
 };
 use super::prop_models::default_props;
 use super::seed::{default_library, default_schedule, default_templates};
@@ -21,6 +21,7 @@ pub(super) struct HydratedData {
     pub schedule: Vec<ScheduleEntry>,
     pub theme: SlideTheme,
     pub global_bg: Option<String>,
+    pub global_bg_preset: Option<String>,
     pub logo_bg: Option<String>,
     pub placement: OutputPlacement,
     pub stage_placement: OutputPlacement,
@@ -39,6 +40,7 @@ pub(super) struct HydratedData {
     pub props: Vec<PropItem>,
     pub luxora_config: LuxoraConfig,
     pub luxora_cues: HashMap<String, LuxoraCue>,
+    pub custom_backgrounds: Vec<CustomBackground>,
 }
 
 pub(super) fn default_media_collections() -> Vec<String> {
@@ -65,6 +67,7 @@ pub(super) fn hydrate_from_db(db: Option<&Database>) -> HydratedData {
             schedule: default_schedule(),
             theme: SlideTheme::default(),
             global_bg: None,
+            global_bg_preset: None,
             logo_bg: None,
             placement: OutputPlacement::Auto,
             stage_placement: OutputPlacement::Auto,
@@ -83,6 +86,7 @@ pub(super) fn hydrate_from_db(db: Option<&Database>) -> HydratedData {
             props: default_props(),
             luxora_config: LuxoraConfig::default(),
             luxora_cues: HashMap::new(),
+            custom_backgrounds: vec![],
         };
     };
 
@@ -143,6 +147,7 @@ pub(super) fn hydrate_from_db(db: Option<&Database>) -> HydratedData {
         .and_then(|s| serde_json::from_str::<SlideTheme>(&s).ok())
         .unwrap_or_default();
     let global_bg = db.load_kv("global_bg_media_id").ok().flatten().filter(|s| !s.is_empty());
+    let global_bg_preset = db.load_kv("global_bg_preset").ok().flatten().filter(|s| !s.is_empty());
     let logo_bg = db.load_kv("logo_media_id").ok().flatten().filter(|s| !s.is_empty());
     let placement = db
         .load_kv("output_placement")
@@ -258,14 +263,20 @@ pub(super) fn hydrate_from_db(db: Option<&Database>) -> HydratedData {
         .flatten()
         .and_then(|s| serde_json::from_str::<HashMap<String, LuxoraCue>>(&s).ok())
         .unwrap_or_default();
+    let custom_backgrounds = db
+        .load_kv("custom_backgrounds")
+        .ok()
+        .flatten()
+        .and_then(|s| serde_json::from_str::<Vec<CustomBackground>>(&s).ok())
+        .unwrap_or_default();
 
     HydratedData {
         items, media, templates, collections, media_collections, active_template_id,
-        schedule, theme, global_bg, logo_bg, placement, stage_placement, screens, web_port,
+        schedule, theme, global_bg, global_bg_preset, logo_bg, placement, stage_placement, screens, web_port,
         copy_media_on_import: load_bool_kv(db, "copy_media_on_import", true),
         auto_open_output_on_live: load_bool_kv(db, "auto_open_output_on_live", true),
         blackout_mutes_audio: load_bool_kv(db, "blackout_mutes_audio", false),
         audio_fade_ms, remote_config, action_macros, transitions, audio_deck, audio_playlists, audio_meta, props,
-        luxora_config, luxora_cues,
+        luxora_config, luxora_cues, custom_backgrounds,
     }
 }

@@ -5,6 +5,7 @@
   import { DEFAULT_TRANSITION_CONFIG, workspaceScopeForItem } from "../../lib/transitions";
   import type { DisplayInfo, MediaAsset, PresentationItem, ProjectionSnapshot, StatePayload } from "../../lib/types";
   import MediaInspectorModal from "./MediaInspectorModal.svelte";
+  import ScheduleQuickSearchModal from "./ScheduleQuickSearchModal.svelte";
   import SongContextMenu from "./SongContextMenu.svelte";
   import TemplateModal from "./TemplateModal.svelte";
   import TransitionPicker from "./TransitionPicker.svelte";
@@ -19,12 +20,14 @@
     initialTemplateId?: string | null;
     showSettings: boolean;
     settingsTab: SettingsTab;
+    showQuickSearch?: boolean;
     transitionTarget?: { item: PresentationItem | null; open: boolean };
     onCloseContext: () => void;
     onCloseInspecting?: () => void;
     onOpenEdit: (item: PresentationItem) => void;
     onCloseTemplates: () => void;
     onCloseSettings: () => void;
+    onCloseQuickSearch?: () => void;
     onCloseTransitions: () => void;
     onRefreshDisplays: () => void;
     onRunAction: (promise: Promise<StatePayload>, notice?: string) => void;
@@ -33,8 +36,8 @@
 
   let {
     snapshot, displays, contextMenu, inspectingMedia = null, showTemplates, initialTemplateId = null,
-    showSettings, settingsTab, transitionTarget = { item: null, open: false },
-    onCloseContext, onCloseInspecting, onOpenEdit, onCloseTemplates, onCloseSettings, onCloseTransitions,
+    showSettings, settingsTab, showQuickSearch = false, transitionTarget = { item: null, open: false },
+    onCloseContext, onCloseInspecting, onOpenEdit, onCloseTemplates, onCloseSettings, onCloseQuickSearch, onCloseTransitions,
     onRefreshDisplays, onRunAction, onSnapshot,
   }: Props = $props();
 </script>
@@ -120,5 +123,14 @@
     onSeekAudioPreview={(sec) => void onRunAction(api.controlAudio({ seekSeconds: sec }))}
     onSave={(m) => inspectingMedia && void onRunAction(audioApi.setAudioTrackMeta(inspectingMedia.id, m), "Media settings saved")}
     onClose={() => onCloseInspecting?.()}
+  />
+{/if}
+
+{#if showQuickSearch}
+  <ScheduleQuickSearchModal
+    library={snapshot.library}
+    onClose={() => onCloseQuickSearch?.()}
+    {onRunAction}
+    {onSnapshot}
   />
 {/if}

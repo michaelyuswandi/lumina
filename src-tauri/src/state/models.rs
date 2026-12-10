@@ -77,6 +77,21 @@ fn default_audio_fade_ms() -> u32 {
     1400
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CustomBackground {
+    pub id: String,
+    pub name: String,
+    pub category: String,
+    pub preset: String,
+    #[serde(default)]
+    pub favorite: bool,
+    #[serde(default)]
+    pub text_color: Option<String>,
+    #[serde(default)]
+    pub scrim_opacity: Option<f32>,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SchedulePropCue {
@@ -236,6 +251,8 @@ pub struct ProjectionSnapshot {
     pub preview_slide_index: usize,
     pub live: LiveTarget,
     pub global_bg_media_id: Option<String>,
+    #[serde(default)]
+    pub global_bg_preset: Option<String>,
     pub logo_media_id: Option<String>,
     pub theme: SlideTheme,
     pub video_transport: VideoTransport,
@@ -280,6 +297,8 @@ pub struct ProjectionSnapshot {
     pub luxora_config: LuxoraConfig,
     #[serde(default)]
     pub luxora_cues: HashMap<String, LuxoraCue>,
+    #[serde(default)]
+    pub custom_backgrounds: Vec<CustomBackground>,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]

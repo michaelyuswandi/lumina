@@ -1,7 +1,7 @@
 use tauri::ipc::{InvokeBody, Request};
 use tauri::{AppHandle, Emitter, State};
 
-use crate::state::models::Slide;
+use crate::state::models::{CustomBackground, Slide};
 use crate::state::{AppState, LiveProjectionUpdate, MediaKind, ProjectionSnapshot, SongStyleOverride};
 
 use super::{emit_live_update, emit_snapshot};
@@ -137,6 +137,27 @@ pub fn set_background_media(
     slide_index: Option<usize>,
 ) -> Result<ProjectionSnapshot, String> {
     let snap = state.set_background_media(media_id, item_id, slide_index)?;
+    emit_snapshot(&app, &snap)?;
+    Ok(snap)
+}
+
+#[tauri::command]
+pub fn set_background_preset(app: AppHandle, state: State<'_, AppState>, preset: Option<String>, item_id: Option<String>, slide_index: Option<usize>) -> Result<ProjectionSnapshot, String> {
+    let snap = state.set_background_preset(preset, item_id, slide_index)?;
+    emit_snapshot(&app, &snap)?;
+    Ok(snap)
+}
+
+#[tauri::command]
+pub fn upsert_custom_background(app: AppHandle, state: State<'_, AppState>, background: CustomBackground) -> Result<ProjectionSnapshot, String> {
+    let snap = state.upsert_custom_background(background)?;
+    emit_snapshot(&app, &snap)?;
+    Ok(snap)
+}
+
+#[tauri::command]
+pub fn delete_custom_background(app: AppHandle, state: State<'_, AppState>, id: String) -> Result<ProjectionSnapshot, String> {
+    let snap = state.delete_custom_background(id)?;
     emit_snapshot(&app, &snap)?;
     Ok(snap)
 }

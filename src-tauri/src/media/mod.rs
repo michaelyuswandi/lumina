@@ -143,6 +143,10 @@ fn build_media_response_inner(
     serve_local_file(file_path, effective_mime(file_path, asset.mime.as_str()), range_header, head_only)
 }
 
+fn should_auto_chunk(mime: &str, total_len: u64) -> bool {
+    (mime.starts_with("video/") || mime.starts_with("audio/")) && total_len > MAX_RANGE_CHUNK
+}
+
 fn serve_local_file(file_path: &Path, mime: &str, range_header: Option<&str>, head_only: bool) -> Response<Vec<u8>> {
     let Ok(mut file) = File::open(file_path) else {
         return empty_status(StatusCode::NOT_FOUND);
@@ -165,7 +169,7 @@ fn serve_local_file(file_path: &Path, mime: &str, range_header: Option<&str>, he
             .unwrap_or_else(|_| empty_status(StatusCode::INTERNAL_SERVER_ERROR));
     }
 
-    if total_len > MAX_RANGE_CHUNK && !head_only {
+    if should_auto_chunk(mime, total_len) && !head_only {
         return build_partial_response(&mut file, mime, 0, MAX_RANGE_CHUNK - 1, total_len, false);
     }
 
@@ -275,6 +279,8 @@ mod tests {
         assert_eq!(mime_for_path(Path::new("logo.SVG")), "image/svg+xml");
         assert_eq!(mime_for_path(Path::new("bgm.flac")), "audio/flac");
         assert_eq!(mime_for_path(Path::new("clip.mkv")), "video/x-matroska");
+        assert!(!should_auto_chunk("image/png", MAX_RANGE_CHUNK + 1));
+        assert!(should_auto_chunk("video/mp4", MAX_RANGE_CHUNK + 1));
         let tmp = std::env::temp_dir().join(format!("sli-media-416-{}.mp4", std::process::id()));
         std::fs::write(&tmp, b"12345").unwrap();
         let resp = serve_local_file(&tmp, "video/mp4", Some("bytes=999-"), false);

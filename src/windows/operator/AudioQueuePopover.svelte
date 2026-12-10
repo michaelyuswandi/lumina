@@ -30,7 +30,45 @@
 
   let search = $state("");
   let dragFromIdx = $state<number | null>(null);
+  let dragOverIdx = $state<number | null>(null);
   let dropOver = $state(false);
+
+  function startQueueDrag(e: PointerEvent, fromIdx: number) {
+    if (e.button !== 0 || search.trim() || allTracks.length < 2) return;
+    const t = e.target as HTMLElement | null;
+    if (t?.closest(".q-mv, .q-trim, .q-rm")) return;
+    const startX = e.clientX;
+    const startY = e.clientY;
+    let dragging = false;
+    const onMove = (ev: PointerEvent) => {
+      if (!dragging && Math.hypot(ev.clientX - startX, ev.clientY - startY) < 5) return;
+      if (!dragging) { dragging = true; dragFromIdx = fromIdx; dragOverIdx = fromIdx; document.body.style.cursor = "grabbing"; }
+      const hit = (document.elementFromPoint(ev.clientX, ev.clientY) as HTMLElement | null)?.closest<HTMLElement>("[data-q-idx]");
+      dragOverIdx = hit ? Number(hit.dataset.qIdx) : dragOverIdx;
+    };
+    const cleanup = () => {
+      window.removeEventListener("pointermove", onMove, true);
+      window.removeEventListener("pointerup", onUp, true);
+      window.removeEventListener("pointercancel", cleanup, true);
+      document.body.style.cursor = "";
+      dragFromIdx = null;
+      dragOverIdx = null;
+    };
+    const onUp = () => {
+      const to = dragOverIdx;
+      const was = dragging;
+      cleanup();
+      if (was) {
+        const block = (ev: MouseEvent) => { ev.preventDefault(); ev.stopPropagation(); };
+        window.addEventListener("click", block, true);
+        setTimeout(() => window.removeEventListener("click", block, true), 80);
+        if (to !== null && to !== fromIdx) onReorder(fromIdx, to);
+      }
+    };
+    window.addEventListener("pointermove", onMove, true);
+    window.addEventListener("pointerup", onUp, true);
+    window.addEventListener("pointercancel", cleanup, true);
+  }
 
   let activePlaylistName = $derived(
     deck.activePlaylistId ? (playlists.find((p) => p.id === deck.activePlaylistId)?.name ?? "Audio Queue") : "Audio Queue",
@@ -143,14 +181,10 @@
           <div
             class="q-row"
             role="listitem"
+            data-q-idx={t.idx}
             class:active={t.active}
-            draggable={!search.trim()}
-            ondragstart={() => (dragFromIdx = t.idx)}
-            ondragover={(e) => { if (!search.trim()) e.preventDefault(); }}
-            ondrop={() => {
-              if (dragFromIdx !== null && dragFromIdx !== t.idx) onReorder(dragFromIdx, t.idx);
-              dragFromIdx = null;
-            }}
+            class:q-drag-over={dragFromIdx !== null && dragOverIdx === t.idx && dragFromIdx !== t.idx}
+            onpointerdown={(e) => startQueueDrag(e, t.idx)}
           >
             <button class="q-play" onclick={() => onQueueAction("playIndex", { index: t.idx })} title="Play track">
               <span class="q-num tabular">{t.active ? "▶" : t.idx + 1}</span>
@@ -193,7 +227,8 @@
   .q-empty { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; font-size: 12px; color: var(--text-secondary); padding: 20px; text-align: center; }
   .q-pick { border: 1px solid var(--badge-blue-border); background: var(--badge-blue-bg); color: var(--badge-blue-fg); border-radius: 5px; padding: 6px 12px; font-size: 12px; font-weight: 500; cursor: pointer; }
   .q-list { flex: 1; overflow-y: auto; padding: 6px 8px; display: flex; flex-direction: column; gap: 2px; }
-  .q-row { display: flex; align-items: center; gap: 6px; min-height: 34px; border-radius: 5px; padding: 2px 6px; }
+  .q-row { display: flex; align-items: center; gap: 6px; min-height: 34px; border-radius: 5px; padding: 2px 6px; user-select: none; -webkit-user-select: none; touch-action: none; }
+  .q-row.q-drag-over { border-top: 2px solid var(--accent-preview); background: var(--bg-row-hover); }
   .q-row:hover { background: var(--bg-row-hover); }
   .q-row.active { background: var(--bg-row-selected); }
   .q-play { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; border: none; background: transparent; color: var(--text-primary); font-size: 12.5px; padding: 4px 2px; cursor: pointer; text-align: left; }

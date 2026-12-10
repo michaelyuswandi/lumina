@@ -1,5 +1,6 @@
 <script lang="ts">
   import "../../styles/settings.css";
+  import BrandLogo from "../../components/ui/BrandLogo.svelte";
   import Icon from "../../components/ui/Icon.svelte";
   import type { IconName } from "../../components/ui/IconPaths";
   import { fmtMod } from "../../lib/shortcuts";
@@ -8,11 +9,12 @@
   import GeneralTab from "./GeneralTab.svelte";
   import ImportTab from "./ImportTab.svelte";
   import LuxoraTab from "./LuxoraTab.svelte";
+  import McpTab from "./McpTab.svelte";
   import ShortcutsTab from "./ShortcutsTab.svelte";
   import StorageTab from "./StorageTab.svelte";
   import TypographyTab from "./TypographyTab.svelte";
 
-  export type SettingsTab = "display" | "typography" | "general" | "luxora" | "shortcuts" | "storage" | "import";
+  export type SettingsTab = "display" | "typography" | "general" | "luxora" | "mcp" | "shortcuts" | "storage" | "import";
 
   interface Props {
     snapshot: ProjectionSnapshot;
@@ -60,6 +62,7 @@
       items: [
         { id: "general", label: "Live Safety & Audio", icon: "shield", color: "#f59e0b" },
         { id: "luxora", label: "Lighting (Luxora)", icon: "zap", color: "#eab308" },
+        { id: "mcp", label: "AI Agents (MCP)", icon: "sparkles", color: "#8b5cf6" },
         { id: "shortcuts", label: "Keyboard Shortcuts", icon: "keyboard", color: "#06b6d4" },
       ],
     },
@@ -88,7 +91,10 @@
   >
     <aside class="nav">
       <div class="nav-head">
-        <span class="nav-title">Lumina</span>
+        <div class="nav-brand">
+          <BrandLogo size={18} />
+          <span class="nav-title">Lumina</span>
+        </div>
         <span class="nav-badge">PREFERENCES</span>
       </div>
       {#each sections as sec (sec.group)}
@@ -133,6 +139,8 @@
           />
         {:else if activeTab === "luxora"}
           <LuxoraTab {snapshot} {onSnapshot} />
+        {:else if activeTab === "mcp"}
+          <McpTab />
         {:else if activeTab === "shortcuts"}
           <ShortcutsTab />
         {:else if activeTab === "storage"}
@@ -170,6 +178,7 @@
     border-right: 1px solid var(--border-hairline);
   }
   .nav-head { display: flex; align-items: center; justify-content: space-between; padding: 0 8px 12px; border-bottom: 1px solid var(--border-hairline); margin-bottom: 4px; }
+  .nav-brand { display: flex; align-items: center; gap: 7px; }
   .nav-title { font-size: 13.5px; font-weight: 700; color: var(--text-primary); letter-spacing: 0.01em; }
   .nav-badge { font-family: var(--font-mono); font-size: 9px; font-weight: 700; color: var(--badge-blue-fg); background: var(--badge-blue-bg); padding: 2px 5px; border-radius: 4px; letter-spacing: 0.06em; }
   .nav-group { padding: 12px 8px 4px; font-size: 10px; font-weight: 700; letter-spacing: 0.07em; text-transform: uppercase; color: var(--text-muted); }

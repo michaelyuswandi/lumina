@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onDestroy, untrack } from "svelte";
+  import { buildMotionLines, isKineticLyricTx } from "../../lib/motionLyrics";
   import type { ResolvedRenderStyle } from "../../lib/style";
   import type { SlideTransitionType } from "../../lib/types";
 
@@ -143,16 +144,46 @@
         style:text-align={style.horizontalAlign}
         style:transform={tiltTransform}
       >
-        {#each active.lines as line, idx (`${active.id}-${idx}`)}
-          <div class="line-wrap tx-{active.transition}" style:animation-delay="{lineDelayMs(idx, active.transition)}ms">
-            <span class="line-back" style:color={style.textColor} style:text-shadow={depthShadows} style:-webkit-text-stroke={strokeCss}>
-              {line || "\u00a0"}
-            </span>
-            {#if isGradientSurface}
-              <span class="line-front" aria-hidden="true">{line || "\u00a0"}</span>
-            {/if}
+        {#if active.transition === "chorusEcho"}
+          {@const fullText = active.lines.join("\n")}
+          <div class="echo-stack">
+            <div class="echo-ghost echo-top" style:color={style.textColor} aria-hidden="true">{fullText}</div>
+            <div class="echo-main" style:color={style.textColor} style:text-shadow={depthShadows} style:-webkit-text-stroke={strokeCss}>{fullText}</div>
+            <div class="echo-ghost echo-bot" style:color={style.textColor} aria-hidden="true">{fullText}</div>
           </div>
-        {/each}
+        {:else if isKineticLyricTx(active.transition)}
+          {@const mLines = buildMotionLines(active.lines, active.transition, txDur)}
+          {#each mLines as ml, idx (`${active.id}-${idx}`)}
+            <div
+              class="line-wrap ml-line"
+              class:ml-light={(active.transition === "kineticSplit" || active.transition === "accentFrame") && mLines.length >= 2 && !ml.isEmphasis}
+              class:ml-bold={ml.isEmphasis}
+              class:ml-frame={active.transition === "accentFrame" && idx === 0}
+              style:color={style.textColor}
+              style:text-shadow={depthShadows}
+              style:-webkit-text-stroke={strokeCss}
+            >
+              {#each ml.words as w, wi (wi)}
+                <span class="ml-word-grp">
+                  {#each w.chars as c, ci (ci)}
+                    <span class="ml-char" style:animation-delay="{c.delayMs}ms">{c.ch}</span>
+                  {/each}
+                </span>
+              {/each}
+            </div>
+          {/each}
+        {:else}
+          {#each active.lines as line, idx (`${active.id}-${idx}`)}
+            <div class="line-wrap tx-{active.transition}" style:animation-delay="{lineDelayMs(idx, active.transition)}ms">
+              <span class="line-back" style:color={style.textColor} style:text-shadow={depthShadows} style:-webkit-text-stroke={strokeCss}>
+                {line || "\u00a0"}
+              </span>
+              {#if isGradientSurface}
+                <span class="line-front" aria-hidden="true">{line || "\u00a0"}</span>
+              {/if}
+            </div>
+          {/each}
+        {/if}
       </div>
     </div>
   {/key}
@@ -236,5 +267,42 @@
   @keyframes auraCue {
     0% { transform: scale(0.82); opacity: 0.9; }
     100% { transform: scale(1); }
+  }
+  .ml-line { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; }
+  .ml-light { font-weight: 400; letter-spacing: 0.04em; opacity: 0.94; }
+  .ml-bold { font-weight: 800; letter-spacing: 0.015em; }
+  .ml-frame::before, .ml-frame::after {
+    content: ""; display: inline-block; width: 0.9em; height: 2px; margin: 0 0.35em;
+    background: currentColor; opacity: 0.85; animation: kfRule var(--tx-ms) ease-out both;
+  }
+  .ml-word-grp { display: inline-flex; white-space: pre; }
+  .ml-char {
+    display: inline-block; opacity: 0; will-change: transform, opacity, filter;
+    animation: kfCharIn var(--tx-ms) cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+  .echo-stack { position: relative; display: flex; flex-direction: column; align-items: center; }
+  .echo-main { position: relative; z-index: 2; white-space: pre-line; animation: kfEchoCenter 820ms ease-out both; }
+  .echo-ghost { position: absolute; left: 50%; transform: translateX(-50%); white-space: pre-line; pointer-events: none; z-index: 1; }
+  .echo-top { top: -0.98em; animation: kfEchoUp 3.2s ease-in-out infinite alternate; }
+  .echo-bot { bottom: -0.98em; animation: kfEchoDn 3.2s ease-in-out infinite alternate; }
+  @keyframes kfCharIn {
+    from { opacity: 0; transform: translateY(0.22em) scale(1.12); filter: blur(6px); }
+    to { opacity: 1; transform: translateY(0) scale(1); filter: blur(0); }
+  }
+  @keyframes kfRule {
+    from { transform: scaleX(0); opacity: 0; }
+    to { transform: scaleX(1); opacity: 0.85; }
+  }
+  @keyframes kfEchoCenter {
+    from { opacity: 0; letter-spacing: 0.14em; transform: scale(0.95); }
+    to { opacity: 1; letter-spacing: 0.03em; transform: scale(1); }
+  }
+  @keyframes kfEchoUp {
+    from { opacity: 0.08; transform: translate(-50%, 0.22em); }
+    to { opacity: 0.28; transform: translate(-50%, -0.05em); }
+  }
+  @keyframes kfEchoDn {
+    from { opacity: 0.08; transform: translate(-50%, -0.22em); }
+    to { opacity: 0.28; transform: translate(-50%, 0.05em); }
   }
 </style>

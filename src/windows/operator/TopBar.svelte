@@ -1,4 +1,5 @@
 <script lang="ts">
+  import BrandLogo from "../../components/ui/BrandLogo.svelte";
   import Icon from "../../components/ui/Icon.svelte";
   import { luxoraApi, subscribeLuxoraStatus } from "../../lib/luxoraApi";
   import { fmtMod, fmtShiftMod } from "../../lib/shortcuts";
@@ -91,6 +92,7 @@
   <div class="group">
     <div class="brand">
       <span class="tally-dot" class:on={outputOpen && overrideMode === "live"}></span>
+      <BrandLogo size={20} />
       <span class="brand-name">Lumina</span>
     </div>
 

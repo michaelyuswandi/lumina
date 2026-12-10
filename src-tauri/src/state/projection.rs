@@ -8,10 +8,11 @@ use super::ephemeral_ops::{find_any_item, prune_orphaned_ephemeral};
 use super::hydrate::hydrate_from_db;
 use super::macro_models::ActionMacro;
 use super::models::{
-    ActivePropState, AudioDeckState, AudioPlaylist, AudioTrackMeta, LiveTarget, LuxoraConfig,
-    LuxoraCue, MediaAsset, OutputPlacement, OutputScreen, OverrideMode, PresentationItem,
-    PresentationTemplate, ProjectionSnapshot, PropItem, RemoteConfig, ScheduleEntry, SlideTheme,
-    StageControlState, TransitionConfig, VideoTransport, WebServerStatus,
+    ActivePropState, AudioDeckState, AudioPlaylist, AudioTrackMeta, CustomBackground, LiveTarget,
+    LuxoraConfig, LuxoraCue, MediaAsset, OutputPlacement, OutputScreen, OverrideMode,
+    PresentationItem, PresentationTemplate, ProjectionSnapshot, PropItem, RemoteConfig,
+    ScheduleEntry, SlideTheme, StageControlState, TransitionConfig, VideoTransport,
+    WebServerStatus,
 };
 use super::remote_models::RemoteSession;
 
@@ -31,6 +32,7 @@ pub(super) struct EngineData {
     pub live_slide_index: usize,
     pub live_reveal_step: usize,
     pub global_bg_media_id: Option<String>,
+    pub global_bg_preset: Option<String>,
     pub logo_media_id: Option<String>,
     pub theme: SlideTheme,
     pub video_transport: VideoTransport,
@@ -61,6 +63,7 @@ pub(super) struct EngineData {
     pub audio_meta: HashMap<String, AudioTrackMeta>,
     pub props: Vec<PropItem>, pub active_props: Vec<ActivePropState>,
     pub luxora_config: LuxoraConfig, pub luxora_cues: HashMap<String, LuxoraCue>,
+    pub custom_backgrounds: Vec<CustomBackground>,
     pub next_seq: u64,
 }
 
@@ -144,6 +147,7 @@ impl AppState {
                 live_slide_index: 0,
                 live_reveal_step: 0,
                 global_bg_media_id: h.global_bg,
+                global_bg_preset: h.global_bg_preset,
                 logo_media_id: h.logo_bg,
                 theme: h.theme,
                 video_transport: VideoTransport::default(), audio_deck: h.audio_deck,
@@ -157,7 +161,8 @@ impl AppState {
                 remote_config: h.remote_config, remote_sessions: Vec::new(), remote_failed_attempts: 0,
                 remote_lockout_until_ms: 0, action_macros: h.action_macros, transitions: h.transitions,
                 audio_playlists: h.audio_playlists, audio_meta: h.audio_meta, props: h.props,
-                active_props: Vec::new(), luxora_config: h.luxora_config, luxora_cues: h.luxora_cues, next_seq,
+                active_props: Vec::new(), luxora_config: h.luxora_config, luxora_cues: h.luxora_cues,
+                custom_backgrounds: h.custom_backgrounds, next_seq,
             }),
             db,
             media_dir, thumbs_dir, ephemeral_dir, deck_media_dir,
@@ -166,6 +171,16 @@ impl AppState {
 
     pub fn set_db_error(&self, err: Option<String>) {
         if let Ok(mut data) = self.inner.write() { data.db_error = err; }
+    }
+
+    pub fn load_kv(&self, key: &str) -> Option<String> {
+        self.db.as_ref().and_then(|d| d.load_kv(key).ok().flatten())
+    }
+
+    pub fn save_kv(&self, key: &str, val: &str) {
+        if let Some(d) = &self.db {
+            let _ = d.save_kv(key, val);
+        }
     }
 
     pub fn deck_media_file(&self, sub: &str) -> Option<PathBuf> {
@@ -255,6 +270,7 @@ pub(super) fn build_snapshot(data: &EngineData) -> ProjectionSnapshot {
         preview_slide_index: data.preview_slide_index,
         live: LiveTarget { item: data.live_frozen_item.clone(), slide_index: data.live_slide_index, reveal_step: data.live_reveal_step },
         global_bg_media_id: data.global_bg_media_id.clone(),
+        global_bg_preset: data.global_bg_preset.clone(),
         logo_media_id: data.logo_media_id.clone(),
         theme: data.theme.clone(),
         video_transport: data.video_transport.clone(),
@@ -282,5 +298,6 @@ pub(super) fn build_snapshot(data: &EngineData) -> ProjectionSnapshot {
         audio_meta: data.audio_meta.clone(),
         props: data.props.clone(), active_props: data.active_props.clone(),
         luxora_config: data.luxora_config.clone(), luxora_cues: data.luxora_cues.clone(),
+        custom_backgrounds: data.custom_backgrounds.clone(),
     }
 }

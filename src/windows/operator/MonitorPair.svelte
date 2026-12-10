@@ -26,6 +26,7 @@
     onOpenLuxoraSettings?: () => void;
     onSnapshot?: (snap: ProjectionSnapshot) => void;
     onSetPreviewBg: (mediaId: string) => void;
+    onSetPreviewBgPreset?: (preset: string) => void;
     onSetPreviewTemplate: (templateId: string) => void;
     onControlVideo: (opts: { playing?: boolean; looping?: boolean; muted?: boolean; volume?: number; seekSeconds?: number; playbackRate?: number }) => void;
     onExecuteMacro: (macroId: string) => void;
@@ -35,7 +36,7 @@
 
   let {
     snapshot, previewItem, previewVideoSeconds = null, onGoLive, onStepLive, onUpdateTheme, onOpenTemplates, onOpenSettings, onOpenLuxoraSettings, onSnapshot,
-    onSetPreviewBg, onSetPreviewTemplate, onControlVideo, onExecuteMacro, onSaveMacros, onResetMacros,
+    onSetPreviewBg, onSetPreviewBgPreset, onSetPreviewTemplate, onControlVideo, onExecuteMacro, onSaveMacros, onResetMacros,
   }: Props = $props();
 
   let previewDrop = $state(false);
@@ -114,7 +115,7 @@
           aria-label="Preview Stage Drop Target"
           use:dropZone={{
             onOver: (p) => {
-              if (previewItem && previewItem.kind !== "video" && previewItem.kind !== "presentation" && ((p.kind === "media" && p.category !== "audio") || p.kind === "template")) { previewDrop = true; return true; }
+              if (previewItem && previewItem.kind !== "video" && previewItem.kind !== "presentation" && ((p.kind === "media" && p.category !== "audio") || p.kind === "template" || p.kind === "bgPreset")) { previewDrop = true; return true; }
               return false;
             },
             onLeave: () => { previewDrop = false; },
@@ -122,6 +123,7 @@
               previewDrop = false;
               if (!previewItem || previewItem.kind === "video" || previewItem.kind === "presentation") return;
               if (p.kind === "media" && p.category !== "audio") onSetPreviewBg(p.mediaId);
+              else if (p.kind === "bgPreset") onSetPreviewBgPreset?.(p.preset);
               else if (p.kind === "template") onSetPreviewTemplate(p.templateId);
             },
           }}
