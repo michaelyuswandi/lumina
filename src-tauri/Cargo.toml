@@ -1,6 +1,6 @@
 [package]
 name = "sli"
-version = "0.1.1"
+version = "0.1.2"
 description = "Lumina — Modern Church Presentation Engine"
 authors = ["SLI Contributors"]
 edition = "2021"
