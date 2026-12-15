@@ -1,0 +1,37 @@
+[package]
+name = "sli"
+version = "0.1.5"
+description = "Lumina — Modern Church Presentation Engine"
+authors = ["SLI Contributors"]
+license = "GPL-3.0-only"
+repository = "https://github.com/michaelyuswandi/lumina"
+edition = "2021"
+
+[[bin]]
+name = "Lumina"
+path = "src/main.rs"
+
+[lib]
+name = "sli_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "=2.7.6", features = [] }
+
+[dependencies]
+tauri = { version = "=2.12.7", features = [] }
+tauri-plugin-dialog = "2.8.4"
+tauri-plugin-opener = "2.7.3"
+rusqlite = { version = "0.43.0", features = ["bundled"] }
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.154"
+flate2 = "1.0"
+rcgen = { version = "0.13", default-features = false, features = ["crypto", "ring", "pem"] }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+rustls-pemfile = "2"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+screencapturekit = "12.0.1"
+
+[target.'cfg(target_os = "windows")'.dependencies]
+windows-capture = "2.0.1"
