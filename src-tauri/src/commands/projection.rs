@@ -72,10 +72,11 @@ pub fn update_theme(
     app: AppHandle,
     state: State<'_, AppState>,
     theme: SlideTheme,
-) -> Result<ProjectionSnapshot, String> {
-    let snap = state.update_theme(theme)?;
-    emit_snapshot(&app, &snap)?;
-    Ok(snap)
+    persist: Option<bool>,
+) -> Result<LiveProjectionUpdate, String> {
+    let live = state.update_theme_live(theme, persist.unwrap_or(true))?;
+    emit_live_update(&app, &live)?;
+    Ok(live)
 }
 
 #[tauri::command]

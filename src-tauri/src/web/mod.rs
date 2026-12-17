@@ -207,9 +207,6 @@ fn stop_server(srv: &mut RunningServer) {
 fn start_listener(app: AppHandle, port: u16) -> Result<RunningServer, String> {
     let listener = TcpListener::bind(("0.0.0.0", port))
         .map_err(|e| format!("Cannot bind LAN port {port}: {e}"))?;
-    listener
-        .set_nonblocking(true)
-        .map_err(|e| format!("Failed configuring listener: {e}"))?;
 
     const MAX_ACTIVE_CONNECTIONS: usize = 64;
     let shutdown = Arc::new(AtomicBool::new(false));
@@ -222,6 +219,9 @@ fn start_listener(app: AppHandle, port: u16) -> Result<RunningServer, String> {
         while !sd.load(Ordering::SeqCst) {
             match listener.accept() {
                 Ok((mut stream, _)) => {
+                    if sd.load(Ordering::SeqCst) {
+                        break;
+                    }
                     if active_conns.load(Ordering::Relaxed) >= MAX_ACTIVE_CONNECTIONS {
                         let _ = stream.write_all(b"HTTP/1.1 503 Service Unavailable\r\nConnection: close\r\nContent-Length: 0\r\n\r\n");
                         continue;
@@ -240,9 +240,6 @@ fn start_listener(app: AppHandle, port: u16) -> Result<RunningServer, String> {
                         let _ = stream.set_nonblocking(false);
                         http::handle_connection(stream, &app_c, &cl_c, &sd_c);
                     });
-                }
-                Err(ref e) if e.kind() == std::io::ErrorKind::WouldBlock => {
-                    thread::sleep(Duration::from_millis(40));
                 }
                 Err(_) => break,
             }

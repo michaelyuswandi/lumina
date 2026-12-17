@@ -27,10 +27,13 @@
     deckItem?: PresentationItem | null;
     onSelectEls: (ids: string[]) => void;
     onUpdateSlide: (patch: Partial<Slide>) => void;
+    onApplyBgToAll?: () => void;
     onUpdateElement: (patch: Partial<SlideElement>) => void;
     onUpdateElements: (updater: (els: SlideElement[]) => SlideElement[], recordHistory?: boolean) => void;
     onDeleteElements: () => void;
     onDuplicateElements: () => void;
+    onGroup?: () => void;
+    onUngroup?: () => void;
     onAlign: (mode: AlignMode) => void;
     onDistribute: (mode: DistributeMode) => void;
     onCopyStyle: () => void;
@@ -41,8 +44,8 @@
 
   let {
     slide, selectedElements, selectedElIds, bgAsset, media, copiedTextStyle, snapshot = null, deckItem = null,
-    onSelectEls, onUpdateSlide, onUpdateElement, onUpdateElements, onDeleteElements,
-    onDuplicateElements, onAlign, onDistribute, onCopyStyle, onPasteStyle, onOpenSlideTransition, onStepPreview,
+    onSelectEls, onUpdateSlide, onApplyBgToAll, onUpdateElement, onUpdateElements, onDeleteElements,
+    onDuplicateElements, onGroup, onUngroup, onAlign, onDistribute, onCopyStyle, onPasteStyle, onOpenSlideTransition, onStepPreview,
   }: Props = $props();
 
   let activeTab = $state<"style" | "layers" | "motion">("style");
@@ -88,7 +91,7 @@
       </div>
     </div>
     <div class="scroll-area ins-body">
-      <MultiSelectInspector count={selectedElements.length} {onAlign} {onDistribute} onDuplicate={onDuplicateElements} onDelete={onDeleteElements} />
+      <MultiSelectInspector count={selectedElements.length} hasGrouped={selectedElements.some((e) => Boolean(e.groupId))} {onAlign} {onDistribute} {onGroup} {onUngroup} onDuplicate={onDuplicateElements} onDelete={onDeleteElements} />
     </div>
   {:else if element}
     <div class="ins-head">
@@ -119,7 +122,7 @@
   {:else}
     <div class="ins-head"><span class="ins-title">SLIDE PROPERTIES</span></div>
     <div class="scroll-area ins-body">
-      <SlideInspector {slide} {bgAsset} {media} {snapshot} {deckItem} {onUpdateSlide} {onOpenSlideTransition} />
+      <SlideInspector {slide} {bgAsset} {media} {snapshot} {deckItem} {onUpdateSlide} {onApplyBgToAll} {onOpenSlideTransition} />
     </div>
   {/if}
 </aside>

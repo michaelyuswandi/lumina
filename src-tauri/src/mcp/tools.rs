@@ -7,7 +7,7 @@ use crate::state::fx_ops::merge_style_override;
 use crate::state::models::{PresentationItem, Slide, SongStyleOverride, TransitionSpec};
 use crate::state::AppState;
 
-use super::{notify_activity, tools_extra, tools_fx, tools_pkg2, tools_schedule};
+use super::{notify_activity, tools_bg, tools_extra, tools_fx, tools_pkg2, tools_schedule, tools_show};
 
 pub(super) fn str_arg<'a>(args: &'a Value, key: &str) -> Option<&'a str> {
     args.get(key)
@@ -72,6 +72,9 @@ pub fn dispatch_tool(
             let title = req_str(args, "title")?.to_string();
             let raw_slides = args.get("slides").and_then(Value::as_array)
                 .ok_or_else(|| "Missing required array: slides".to_string())?;
+            let deck_bg_preset = str_arg(args, "backgroundPreset").map(String::from);
+            let deck_bg_media = str_arg(args, "backgroundMediaId").map(String::from);
+            let apply_bg_all = args.get("applyBackgroundToAllSlides").and_then(Value::as_bool).unwrap_or(false);
             let mut slides: Vec<Slide> = Vec::with_capacity(raw_slides.len());
             for (i, s) in raw_slides.iter().enumerate() {
                 let style_ov = match s.get("styleOverride").filter(|v| !v.is_null()) {
@@ -85,8 +88,10 @@ pub fn dispatch_tool(
                     elements: tools_pkg2::parse_slide_elements(s.get("elements"))?,
                     duration_sec: s.get("durationSec").and_then(Value::as_u64).map(|n| n as u32),
                     send_to_stream: s.get("sendToStream").and_then(Value::as_bool),
+                    background_media_id: s.get("backgroundMediaId").and_then(Value::as_str).map(String::from),
                     background_preset: s.get("backgroundPreset").and_then(Value::as_str).map(String::from),
                     background_color: s.get("backgroundColor").and_then(Value::as_str).map(String::from),
+                    scrim_opacity: s.get("scrimOpacity").and_then(Value::as_f64).map(|v| v.clamp(0.0, 0.85) as f32),
                     style_override: style_ov,
                     transition_in: tools_fx::parse_opt_transition(s.get("transitionIn"))?.flatten(),
                     transition_out: tools_fx::parse_opt_transition(s.get("transitionOut"))?.flatten(),
@@ -95,6 +100,18 @@ pub fn dispatch_tool(
                     foreground_loop: s.get("foregroundLoop").and_then(Value::as_bool),
                     ..Default::default()
                 });
+            }
+            if apply_bg_all && !slides.is_empty() {
+                let first_media = slides[0].background_media_id.clone().or_else(|| deck_bg_media.clone());
+                let first_preset = slides[0].background_preset.clone().or_else(|| deck_bg_preset.clone());
+                let first_color = slides[0].background_color.clone();
+                let first_scrim = slides[0].scrim_opacity;
+                for sl in &mut slides {
+                    sl.background_media_id = first_media.clone();
+                    sl.background_preset = first_preset.clone();
+                    sl.background_color = first_color.clone();
+                    sl.scrim_opacity = first_scrim;
+                }
             }
             let style_ov = match args.get("styleOverride").filter(|v| !v.is_null()) {
                 Some(v) => Some(merge_style_override(None, v)?),
@@ -108,7 +125,8 @@ pub fn dispatch_tool(
                 author: "AI Assistant".into(),
                 template_id: str_arg(args, "templateId").map(String::from),
                 style_override: style_ov,
-                background_preset: str_arg(args, "backgroundPreset").unwrap_or("obsidian-gold").into(),
+                background_media_id: deck_bg_media,
+                background_preset: deck_bg_preset.unwrap_or_else(|| "obsidian-gold".into()),
                 send_to_stream: args.get("sendToStream").and_then(Value::as_bool).unwrap_or(true),
                 loop_enabled: args.get("loopEnabled").and_then(Value::as_bool).unwrap_or(false),
                 loop_interval_sec: args.get("loopIntervalSec").and_then(Value::as_u64).unwrap_or(8) as u32,
@@ -201,11 +219,25 @@ pub fn dispatch_tool(
         "get_fx_catalog" => Ok(tools_fx::handle_get_fx_catalog()),
         "upsert_template" => tools_fx::handle_upsert_template(app, &state, args),
         "set_motion_fx" => tools_fx::handle_set_motion_fx(app, &state, args),
+        "list_custom_backgrounds" => tools_bg::handle_list_custom_backgrounds(&state),
+        "save_custom_background" => tools_bg::handle_save_custom_background(app, &state, args),
+        "delete_custom_background" => tools_bg::handle_delete_custom_background(app, &state, args),
         "upsert_prop" => tools_pkg2::handle_upsert_prop(app, &state, args),
         "control_prop" => tools_pkg2::handle_control_prop(app, &state, args, allow_live_control),
         "manage_library" => tools_pkg2::handle_manage_library(app, &state, args),
         "build_schedule_from_list" => tools_schedule::handle_build_schedule_from_list(app, &state, args),
         "auto_match_backgrounds" => tools_schedule::handle_auto_match_backgrounds(app, &state, args),
+        "select_preview" => tools_show::handle_select_preview(app, &state, args),
+        "update_theme" => tools_show::handle_update_theme(app, &state, args),
+        "set_item_audio" => tools_show::handle_set_item_audio(app, &state, args),
+        "list_macros" => tools_show::handle_list_macros(&state),
+        "get_luxora_status" => tools_show::handle_get_luxora_status(app, &state),
+        "set_luxora_cue" => tools_show::handle_set_luxora_cue(app, &state, args),
+        "control_stage" => tools_show::handle_control_stage(app, &state, args, allow_live_control),
+        "control_audio" => tools_show::handle_control_audio(app, &state, args, allow_live_control),
+        "control_video" => tools_show::handle_control_video(app, &state, args, allow_live_control),
+        "trigger_luxora_cue" => tools_show::handle_trigger_luxora_cue(app, &state, args, allow_live_control),
+        "execute_macro" => tools_show::handle_execute_macro(app, &state, args, allow_live_control),
         "control_live" => tools_extra::handle_control_live(app, &state, args, allow_live_control),
         _ => Err(format!("Unknown MCP tool: {name}")),
     }

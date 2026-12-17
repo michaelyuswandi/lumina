@@ -12,10 +12,11 @@
     snapshot?: ProjectionSnapshot | null;
     deckItem?: PresentationItem | null;
     onUpdateSlide: (patch: Partial<Slide>) => void;
+    onApplyBgToAll?: () => void;
     onOpenSlideTransition: (kind: "slideIn" | "slideOut") => void;
   }
 
-  let { slide, bgAsset, media, snapshot = null, deckItem = null, onUpdateSlide, onOpenSlideTransition }: Props = $props();
+  let { slide, bgAsset, media, snapshot = null, deckItem = null, onUpdateSlide, onApplyBgToAll, onOpenSlideTransition }: Props = $props();
   let showBgPicker = $state(false);
 
   let isVideoBg = $derived(
@@ -63,7 +64,7 @@
   />
   {#if showBgPicker}
     <div class="bg-pop-anchor">
-      <BgPickerPopover {slide} {media} {onUpdateSlide} onClose={() => (showBgPicker = false)} />
+      <BgPickerPopover {slide} {media} customBackgrounds={snapshot?.customBackgrounds ?? []} {onUpdateSlide} {onApplyBgToAll} onClose={() => (showBgPicker = false)} />
     </div>
   {/if}
 </div>

@@ -87,11 +87,12 @@ export const EXTRA_ENGINE_BODY: Record<string, string> = {
     float bulb = smoothstep(0.24, 0.04, d) + exp(-d * 5.5) * 0.45;
     vec3 col = mix(uColor1, uColor2, vUv.y) + uAccent * bulb * (pulse + uBeat * 0.75) * 0.85 * uIntensity;`,
   goldSparkle: `
+    float asp = uRes.x / max(uRes.y, 1.0);
     vec2 p = rot(vUv - 0.5, uAngle) + 0.5;
     float flow = fbm(p * vec2(2.6, 3.2) * uScale + vec2(t * 0.16, -t * 0.1));
     float ribbon = exp(-abs(sin(p.y * 6.0 + flow * 6.5 + t * 0.75)) * 5.5);
-    float dust = pow(noise(p * 55.0 * uScale + vec2(t * 0.85, -t * 0.65)), 10.0) * 3.5;
-    vec3 col = mix(uColor1, uColor2, flow) + uAccent * (ribbon * 0.55 + dust * (0.4 + ribbon)) * uIntensity;`,
+    float dust = crispDust(vUv, asp, t, 12.0 * uScale, 0.22);
+    vec3 col = mix(uColor1, uColor2, flow) + uAccent * (ribbon * 0.55 + dust * (0.45 + ribbon * 0.85)) * uIntensity;`,
   filmGrain: `
     vec3 col = mix(uColor1, uColor2, smoothstep(0.95, 0.1, length(vUv - 0.5)));
     float gr = (hash(vUv * uRes + fract(t * 17.0)) - 0.5) * 0.14;

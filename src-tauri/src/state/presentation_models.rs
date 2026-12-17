@@ -218,10 +218,12 @@ pub struct SlideElement {
     pub live_input_media_id: Option<String>,
     #[serde(default)]
     pub live_input_mirror: Option<bool>,
-    #[serde(default)]
-    pub crop_inset_pct: Option<[f32; 4]>,
-    #[serde(default)]
-    pub program_source_mode: Option<String>,
+    #[serde(default)] pub crop_inset_pct: Option<[f32; 4]>,
+    #[serde(default)] pub program_source_mode: Option<String>,
+    #[serde(default)] pub stroke_dash: Option<String>,
+    #[serde(default)] pub flip_x: bool,
+    #[serde(default)] pub flip_y: bool,
+    #[serde(default)] pub group_id: Option<String>,
 }
 
 impl Default for SlideElement {
@@ -289,8 +291,8 @@ impl Default for SlideElement {
             video_playback_rate: None,
             live_input_media_id: None,
             live_input_mirror: None,
-            crop_inset_pct: None,
-            program_source_mode: None,
+            crop_inset_pct: None, program_source_mode: None,
+            stroke_dash: None, flip_x: false, flip_y: false, group_id: None,
         }
     }
 }

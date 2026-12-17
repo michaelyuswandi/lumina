@@ -9,6 +9,8 @@
   import type { CustomBackground, MediaAsset, PresentationTemplate, ProjectionSnapshot, TextAlignMode } from "../../lib/types";
   import BgAudioBeatBox from "./BgAudioBeatBox.svelte";
   import BgStudioPreviewCol from "./BgStudioPreviewCol.svelte";
+  import ShaderEnginePicker from "./ShaderEnginePicker.svelte";
+  import ShaderSymbolPicker from "./ShaderSymbolPicker.svelte";
 
   interface Props {
     initial?: StudioBgItem | null;
@@ -117,7 +119,7 @@
 <div class="bs-backdrop" role="presentation" onclick={onClose}>
   <div class="bs-modal" role="dialog" aria-label="Background Studio" tabindex="-1" onclick={(e) => e.stopPropagation()} onkeydown={(e) => { if (e.key === "Escape") onClose(); }}>
     <header class="bs-head">
-      <div class="bs-title">Background Studio <span class="bs-badge">46 GPU ENGINES</span></div>
+      <div class="bs-title">Background Studio <span class="bs-badge">{SHADER_ENGINES.length} GPU ENGINES</span></div>
       <div class="bs-hacts">
         <button type="button" class="btn btn-compact" class:sync-on={liveSync} title="Otomatis kirim perubahan ke layar saat edit" onclick={() => (liveSync = !liveSync)}>
           {liveSync ? "Live Sync: On" : "Live Sync"}
@@ -146,12 +148,14 @@
               {#each BG_CATEGORIES as c (c.id)}<option value={c.id}>{c.label}</option>{/each}
             </select>
           </div>
-          <label class="f-row">
+          <div class="f-row">
             <span>Style Engine</span>
-            <select class="sel grow" value={cfg.engine} onchange={(e) => setEngine(e.currentTarget.value as ShaderEngineId)}>
-              {#each SHADER_ENGINES as e (e.id)}<option value={e.id}>{e.label}</option>{/each}
-            </select>
-          </label>
+            <ShaderEnginePicker
+              value={cfg.engine}
+              colors={{ c1: cfg.c1, c2: cfg.c2, ac: cfg.ac }}
+              onSelect={setEngine}
+            />
+          </div>
           {#if cfg.engine === "livingImage"}
             <div class="f-row">
               <span>Image</span>
@@ -169,18 +173,14 @@
             </label>
           {/if}
           {#if engineMeta?.hasSymbol}
-            <label class="f-row">
+            <div class="f-row">
               <span>Symbol</span>
-              <select class="sel grow" value={cfg.symbol} onchange={(e) => (cfg = { ...cfg, symbol: e.currentTarget.value as ShaderSymbolId })}>
-                <option value="none">None</option>
-                <option value="cross">Single Cross</option>
-                <option value="three">Three Crosses</option>
-                <option value="arch">Open Arch</option>
-                <option value="star">Bethlehem Star</option>
-                <option value="dove">Dove (Spirit)</option>
-                <option value="crown">Crown of Thorns</option>
-              </select>
-            </label>
+              <ShaderSymbolPicker
+                value={cfg.symbol}
+                {cfg}
+                onSelect={(sym: ShaderSymbolId) => (cfg = { ...cfg, symbol: sym })}
+              />
+            </div>
           {/if}
           <div class="f-row">
             <span>Variant</span>

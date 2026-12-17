@@ -3,6 +3,7 @@ pub mod audio_models;
 pub mod audio_ops;
 pub mod bg_index_ops;
 pub mod bg_ops;
+mod bg_shader_pool;
 pub mod bible_ops;
 pub mod bundle_ops;
 pub mod bundle_zip;

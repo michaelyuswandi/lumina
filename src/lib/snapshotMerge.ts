@@ -31,8 +31,13 @@ export function mergeLiveUpdate(
   prev: ProjectionSnapshot,
   patch: LiveProjectionUpdate,
 ): ProjectionSnapshot {
+  const templates =
+    patch.activeTemplate && prev.templates.some((t) => t.id === patch.activeTemplate?.id)
+      ? prev.templates.map((t) => (t.id === patch.activeTemplate?.id ? patch.activeTemplate : t))
+      : prev.templates;
   return {
     ...prev,
+    templates,
     activeTemplateId: patch.activeTemplateId,
     previewItemId: patch.previewItemId,
     previewSlideIndex: patch.previewSlideIndex,

@@ -1,3 +1,4 @@
+import type { ExtendedShapeKind } from "./shapeSvg";
 import type { BgFitMode, HorizontalAlign, PresentationItem, Slide } from "./types";
 
 export type MotionTransitionKind =
@@ -101,7 +102,7 @@ export interface SlideElement {
   paddingPx: number;
   listStyle?: "none" | "bullet" | "numbered" | null;
   scrollDir?: "none" | "up" | "left" | null;
-  shapeKind: "rect" | "rounded" | "circle" | "pill" | "line" | "triangle" | "diamond" | "star" | "arrowRight" | "arrowLeft" | "badge";
+  shapeKind: ExtendedShapeKind;
   fillColor: string;
   strokeColor: string | null;
   strokeWidthPx: number;
@@ -145,6 +146,10 @@ export interface SlideElement {
   liveInputMirror?: boolean | null;
   cropInsetPct?: [number, number, number, number] | null;
   programSourceMode?: "main" | "cleanText" | null;
+  strokeDash?: "solid" | "dashed" | "dotted" | null;
+  flipX?: boolean;
+  flipY?: boolean;
+  groupId?: string | null;
 }
 
 export interface SlideVideoSettings {

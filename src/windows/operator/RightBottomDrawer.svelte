@@ -1,7 +1,9 @@
 <script lang="ts">
   import Icon from "../../components/ui/Icon.svelte";
+  import { api } from "../../lib/ipc";
   import { subscribeLuxoraStatus } from "../../lib/luxoraApi";
   import { loadStoredNum, saveStoredNum, startSplitDrag } from "../../lib/split";
+  import { findSnapshotItem } from "../../lib/style";
   import type { ActionMacro, LuxoraStatus, ProjectionSnapshot, SlideTheme } from "../../lib/types";
   import ActionPadsPanel from "./ActionPadsPanel.svelte";
   import LightingPanel from "./LightingPanel.svelte";
@@ -12,7 +14,7 @@
 
   interface Props {
     snapshot: ProjectionSnapshot;
-    onUpdateTheme: (theme: SlideTheme) => void;
+    onUpdateTheme: (theme: SlideTheme, persist?: boolean) => void;
     onOpenTemplates: () => void;
     onOpenSettings: () => void;
     onOpenLuxoraSettings?: () => void;
@@ -48,6 +50,36 @@
   let bottomTab = $state<DrawerTab>(readStoredTab());
   let luxStatus = $state<LuxoraStatus | null>(null);
   let luxoraEnabled = $derived(Boolean(snapshot.luxoraConfig?.enabled));
+
+  let styleOverrideInfo = $derived.by(() => {
+    const target = snapshot.live.item ?? findSnapshotItem(snapshot, snapshot.previewItemId);
+    if (!target || target.kind === "video") return null;
+    const slideIdx = snapshot.live.item ? snapshot.live.slideIndex : snapshot.previewSlideIndex;
+    const slide = target.slides[slideIdx] ?? null;
+    const customTpl = target.templateId && target.templateId !== snapshot.activeTemplateId
+      ? (snapshot.templates.find((t) => t.id === target.templateId)?.name ?? "Template khusus")
+      : null;
+    const songOv = target.styleOverride;
+    const slideOv = slide?.styleOverride;
+    const hasQuickOv = Boolean(
+      songOv?.fontSizePx != null || songOv?.scrimOpacity != null || songOv?.textAlign != null ||
+      songOv?.bgBlurPx != null || songOv?.bgPlaybackRate != null ||
+      slideOv?.fontSizePx != null || slideOv?.scrimOpacity != null || slideOv?.textAlign != null ||
+      slideOv?.bgBlurPx != null || slideOv?.bgPlaybackRate != null || slide?.scrimOpacity != null,
+    );
+    if (!customTpl && !hasQuickOv) return null;
+    return {
+      itemId: target.id,
+      label: customTpl
+        ? `Mengikuti template: ${customTpl}`
+        : "Lagu/slide aktif memakai override style",
+      canResetTemplate: Boolean(customTpl),
+    };
+  });
+
+  function resetItemToGlobalTemplate(itemId: string) {
+    void api.applyTemplateToItem(null, itemId).then((snap) => onSnapshot?.(snap)).catch(() => {});
+  }
 
   $effect(() => {
     if (!luxoraEnabled) {
@@ -116,7 +148,14 @@
       {:else if bottomTab === "lighting" && snapshot.luxoraConfig}
         <LightingPanel config={snapshot.luxoraConfig} status={luxStatus} {onSnapshot} onOpenSettings={onOpenLuxoraSettings} />
       {:else}
-        <ThemeStrip theme={snapshot.theme} {onUpdateTheme} {onOpenTemplates} {onOpenSettings} />
+        <ThemeStrip
+          theme={snapshot.theme}
+          overrideInfo={styleOverrideInfo}
+          onResetItemTemplate={resetItemToGlobalTemplate}
+          {onUpdateTheme}
+          {onOpenTemplates}
+          {onOpenSettings}
+        />
       {/if}
     </div>
   {/if}

@@ -193,6 +193,7 @@
       {canvasWidth}
       {canvasHeight}
       {contentMode}
+      pauseWhenHidden={false}
     />
   {/if}
 {/snippet}

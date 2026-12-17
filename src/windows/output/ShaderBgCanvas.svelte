@@ -13,9 +13,10 @@
     transitionMs?: number;
     maxWidth?: number;
     targetFps?: number;
+    pauseWhenHidden?: boolean;
   }
 
-  let { preset, hidden = false, transitionMs = 0, maxWidth = 1280, targetFps = 60 }: Props = $props();
+  let { preset, hidden = false, transitionMs = 0, maxWidth = 1280, targetFps = 60, pauseWhenHidden = true }: Props = $props();
   let hostEl = $state<HTMLDivElement | null>(null);
 
   let cfg = $derived(parseShaderPreset(preset));
@@ -30,6 +31,8 @@
   let currentImageId = "";
   let lastPresetKey = "";
   let rafId = 0;
+  let paceTimer: ReturnType<typeof setTimeout> | null = null;
+  let docHidden = typeof document !== "undefined" ? document.hidden : false;
   let accTime = 0;
   let prevAccTime = 0;
   let lastFrameMs = 0;
@@ -61,18 +64,35 @@
     fadeDurMs = 0;
   }
 
+  const isPaused = () => hidden || (pauseWhenHidden && docHidden);
+
+  function scheduleNext() {
+    if (isPaused() || webglFailed || !renderer || !scene || !camera) return;
+    if (targetFps >= 60) {
+      rafId = requestAnimationFrame(tick);
+      return;
+    }
+    const gap = Math.max(4, Math.floor(1000 / Math.max(10, targetFps)) - 6);
+    paceTimer = setTimeout(() => {
+      paceTimer = null;
+      if (!isPaused() && !webglFailed && renderer && scene && camera) {
+        rafId = requestAnimationFrame(tick);
+      }
+    }, gap);
+  }
+
+  let tick: (now: number) => void = () => {};
+
   function startLoop() {
-    if (rafId || hidden || webglFailed || !renderer || !scene || !camera) return;
+    if (rafId || paceTimer || isPaused() || webglFailed || !renderer || !scene || !camera) return;
     lastFrameMs = performance.now();
     lastDrawMs = 0;
-    const tick = (now: number) => {
-      if (hidden || !renderer || !mat || !scene || !camera) {
-        rafId = 0;
-        return;
-      }
+    tick = (now: number) => {
+      rafId = 0;
+      if (isPaused() || !renderer || !mat || !scene || !camera) return;
       const minInterval = targetFps < 60 ? 1000 / Math.max(10, targetFps) - 2 : 0;
       if (minInterval > 0 && lastDrawMs > 0 && now - lastDrawMs < minInterval) {
-        rafId = requestAnimationFrame(tick);
+        scheduleNext();
         return;
       }
       lastDrawMs = now;
@@ -101,16 +121,14 @@
         mat.uniforms.uAudio.value = 0.0;
       }
       renderer.render(scene, camera);
-      rafId = requestAnimationFrame(tick);
+      scheduleNext();
     };
     rafId = requestAnimationFrame(tick);
   }
 
   function stopLoop() {
-    if (rafId) {
-      cancelAnimationFrame(rafId);
-      rafId = 0;
-    }
+    if (paceTimer) { clearTimeout(paceTimer); paceTimer = null; }
+    if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
   }
 
   $effect(() => {
@@ -217,7 +235,8 @@
       if (!hostEl || !renderer || !mat) return;
       const w = Math.max(64, hostEl.clientWidth);
       const h = Math.max(64, hostEl.clientHeight);
-      renderW = Math.min(w, maxWidth);
+      const dpr = Math.min(typeof window !== "undefined" ? (window.devicePixelRatio || 1) : 1, 2);
+      renderW = Math.min(Math.round(w * dpr), maxWidth);
       renderH = Math.max(48, Math.round(renderW * (h / w)));
       renderer.setSize(renderW, renderH, false);
       (mat.uniforms.uRes.value as THREE.Vector2).set(renderW, renderH);
@@ -226,10 +245,17 @@
     syncSize();
     const ro = new ResizeObserver(syncSize);
     ro.observe(hostEl);
-    if (!hidden) startLoop();
+    const onVis = () => {
+      docHidden = document.hidden;
+      if (isPaused()) stopLoop();
+      else startLoop();
+    };
+    document.addEventListener("visibilitychange", onVis);
+    if (!isPaused()) startLoop();
 
     return () => {
       stopLoop();
+      document.removeEventListener("visibilitychange", onVis);
       ro.disconnect();
       renderer?.domElement.removeEventListener("webglcontextlost", onContextLost);
       geo.dispose();

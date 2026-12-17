@@ -142,7 +142,7 @@
   {@const showWinMenu = isTauriRuntime && !isMacPlatform}
   <div class="operator-shell" class:has-menubar={showWinMenu}>
     {#if showWinMenu}
-      <WinMenuBar outputOpen={snapshot.outputOpen} stageOpen={snapshot.stageOpen} overrideMode={snapshot.overrideMode} {libOpen} onNewSong={() => { editingSong = null; showSongModal = true; }} onNewDeck={() => { editingDeck = null; showDeckEditor = true; }} onOpenSchedule={handleOpenSchedule} onSaveSchedule={handleSaveSchedule} onExportBundle={handleExportBundle} onToggleOutput={() => void runAction(api.toggleOutputWindow(!snapshot?.outputOpen, null))} onToggleStage={() => void runAction(api.toggleStageWindow(!snapshot?.stageOpen, null))} onSetOverride={(mode: OverrideMode) => dispatchOverrideOrToggleLive(mode, snapshot, runAction)} onToggleLibrary={() => setLibOpen(!libOpen)} onOpenSettings={openSettings} onShowAbout={() => (statusNotice = "Lumina v0.1.5 — Church Presentation Engine")} />
+      <WinMenuBar outputOpen={snapshot.outputOpen} stageOpen={snapshot.stageOpen} overrideMode={snapshot.overrideMode} {libOpen} onNewSong={() => { editingSong = null; showSongModal = true; }} onNewDeck={() => { editingDeck = null; showDeckEditor = true; }} onOpenSchedule={handleOpenSchedule} onSaveSchedule={handleSaveSchedule} onExportBundle={handleExportBundle} onToggleOutput={() => void runAction(api.toggleOutputWindow(!snapshot?.outputOpen, null))} onToggleStage={() => void runAction(api.toggleStageWindow(!snapshot?.stageOpen, null))} onSetOverride={(mode: OverrideMode) => dispatchOverrideOrToggleLive(mode, snapshot, runAction)} onToggleLibrary={() => setLibOpen(!libOpen)} onOpenSettings={openSettings} onShowAbout={() => (statusNotice = "Lumina v0.1.6 — Church Presentation Engine")} />
     {/if}
     <TopBar
       {activeDisplay} outputOpen={snapshot.outputOpen} stageOpen={snapshot.stageOpen} screens={snapshot.screens} webServer={snapshot.webServer} inEditor={showSongModal || showDeckEditor} aiOpen={showAiPanel}
@@ -260,7 +260,7 @@
         {snapshot} {previewItem}
         onGoLive={() => void runAction(api.goLive(null, null, activePreviewSeek))}
         onStepLive={(delta, wrap) => void runAction(api.stepLiveSlide(delta, wrap))}
-        onUpdateTheme={(theme) => void runAction(api.updateTheme(theme))}
+        onUpdateTheme={(theme, persist = true) => void runAction(api.updateTheme(theme, persist))}
         onOpenTemplates={() => (showTemplates = true)} onOpenSettings={() => openSettings("typography")} onOpenLuxoraSettings={() => openSettings("luxora")}
         onSnapshot={(next) => (snapshot = next)}
         onSetPreviewBg={(mediaId) => { if (previewItem) void runAction(api.setBackgroundMedia(mediaId, previewItem.id), "Updated song background"); }}

@@ -1,5 +1,5 @@
 use std::collections::{HashMap, VecDeque};
-use std::net::TcpListener;
+use std::net::{SocketAddr, TcpListener, TcpStream};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread::{self, JoinHandle};
@@ -61,6 +61,19 @@ struct HttpsRunner {
     handle: Option<JoinHandle<()>>,
 }
 
+impl Drop for HttpsRunner {
+    fn drop(&mut self) {
+        self.shutdown.store(true, Ordering::SeqCst);
+        let _ = TcpStream::connect_timeout(
+            &SocketAddr::from(([127, 0, 0, 1], self.port)),
+            Duration::from_millis(80),
+        );
+        if let Some(h) = self.handle.take() {
+            let _ = h.join();
+        }
+    }
+}
+
 struct HubInner {
     http_port: u16,
     https_port: u16,
@@ -109,9 +122,8 @@ impl PhoneCamHub {
         if let Some(r) = &g.runner {
             if r.port == https_port && r.lan_key == lan_key { drop(g); return self.status(); }
         }
-        if let Some(mut old) = g.runner.take() {
-            old.shutdown.store(true, Ordering::SeqCst);
-            if let Some(h) = old.handle.take() { let _ = h.join(); }
+        if let Some(old) = g.runner.take() {
+            drop(old);
         }
 
         let cert_dir = app.path().app_data_dir().ok().map(|d| d.join("certs"));
@@ -120,16 +132,17 @@ impl PhoneCamHub {
                 g.ca_cert_pem = Some(bundle.ca_cert_pem);
                 match TcpListener::bind(("0.0.0.0", https_port)) {
                     Ok(listener) => {
-                        let _ = listener.set_nonblocking(true);
                         let shutdown = Arc::new(AtomicBool::new(false));
                         let (sd, tls_cfg, app_c) = (Arc::clone(&shutdown), bundle.server_config, app.clone());
                         let handle = thread::spawn(move || {
                             while !sd.load(Ordering::SeqCst) {
                                 match listener.accept() {
                                     Ok((stream, _)) => {
+                                        if sd.load(Ordering::SeqCst) {
+                                            break;
+                                        }
                                         let (cfg, app_h) = (Arc::clone(&tls_cfg), app_c.clone());
                                         thread::spawn(move || {
-                                            let _ = stream.set_nonblocking(false);
                                             let _ = stream.set_read_timeout(Some(Duration::from_secs(6)));
                                             let _ = stream.set_write_timeout(Some(Duration::from_secs(6)));
                                             if let Ok(conn) = ServerConnection::new(cfg) {
@@ -138,7 +151,6 @@ impl PhoneCamHub {
                                             }
                                         });
                                     }
-                                    Err(ref e) if e.kind() == std::io::ErrorKind::WouldBlock => thread::sleep(Duration::from_millis(40)),
                                     Err(_) => break,
                                 }
                             }

@@ -188,7 +188,7 @@
       {:else if fullBgUrl && !isLiveBgAsset}
         <img class="obs-full-img" src={fullBgUrl} alt="" style:object-fit={resolved.bgFit} />
       {:else if explicitSlideBg?.startsWith("shader:")}
-        <ShaderBgCanvas preset={explicitSlideBg} />
+        <ShaderBgCanvas preset={explicitSlideBg} pauseWhenHidden={false} />
       {/if}
       {#if (fullBgUrl || explicitSlideBg) && resolved.scrimOpacity > 0}
         <div class="obs-scrim" style:opacity={resolved.scrimOpacity}></div>

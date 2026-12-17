@@ -5,8 +5,9 @@
     SHADER_ENGINES,
     type PaletteSwatch,
     type ShaderConfig,
-    type ShaderEngineId,
   } from "../../lib/shaderCatalog";
+  import ShaderEnginePicker from "./ShaderEnginePicker.svelte";
+  import ShaderSymbolPicker from "./ShaderSymbolPicker.svelte";
 
   interface Props {
     preset: string;
@@ -15,6 +16,7 @@
 
   let { preset, onChange }: Props = $props();
   let cfg = $derived(parseShaderPreset(preset));
+  let engineMeta = $derived(SHADER_ENGINES.find((e) => e.id === cfg.engine));
 
   const QUICK_PALETTES: readonly PaletteSwatch[] = [
     { name: "Emerald Gold", c1: "#05190d", c2: "#0d3b1e", ac: "#eab308" },
@@ -32,12 +34,19 @@
 <div class="shader-ed">
   <div class="sh-row">
     <span class="lbl">Engine</span>
-    <select class="sel" value={cfg.engine} onchange={(e) => patch({ engine: e.currentTarget.value as ShaderEngineId })}>
-      {#each SHADER_ENGINES as eng (eng.id)}
-        <option value={eng.id}>{eng.label}</option>
-      {/each}
-    </select>
+    <ShaderEnginePicker
+      compact
+      value={cfg.engine}
+      colors={{ c1: cfg.c1, c2: cfg.c2, ac: cfg.ac }}
+      onSelect={(engine) => patch({ engine })}
+    />
   </div>
+  {#if engineMeta?.hasSymbol}
+    <div class="sh-row">
+      <span class="lbl">Symbol</span>
+      <ShaderSymbolPicker compact value={cfg.symbol} {cfg} onSelect={(symbol) => patch({ symbol })} />
+    </div>
+  {/if}
 
   <div class="sh-row">
     <span class="lbl">Colors</span>
@@ -85,7 +94,6 @@
   .shader-ed { display: flex; flex-direction: column; gap: 6px; padding-top: 6px; border-top: 1px solid var(--border-hairline); }
   .sh-row { display: grid; grid-template-columns: 74px minmax(0, 1fr); align-items: center; gap: 8px; }
   .lbl { font-size: 11px; color: var(--text-secondary); }
-  .sel { height: 24px; padding: 0 6px; border: 1px solid var(--border-strong); border-radius: 4px; background: var(--bg-panel); color: var(--text-primary); font-size: 11px; min-width: 0; width: 100%; }
   .pal-bar { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-width: 0; }
   .cols, .moods { display: flex; align-items: center; gap: 4px; }
   .cp { width: 22px; height: 20px; padding: 0; border: 1px solid var(--border-strong); border-radius: 4px; background: transparent; cursor: pointer; }

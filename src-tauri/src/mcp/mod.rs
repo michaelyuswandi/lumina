@@ -1,14 +1,19 @@
 mod auth;
 mod http;
 mod http_parse;
+mod resources_prompts;
 mod schema;
 mod schema_fx;
 mod schema_pkg2;
+mod schema_show;
+mod shader_catalog;
 mod tools;
+mod tools_bg;
 mod tools_extra;
 mod tools_fx;
 mod tools_pkg2;
 mod tools_schedule;
+mod tools_show;
 
 use serde::{Deserialize, Serialize};
 use std::net::{Ipv4Addr, SocketAddr, TcpListener, TcpStream};
@@ -227,13 +232,15 @@ fn start_listener(app: AppHandle, port: u16, allow_lan: bool) -> Result<RunningM
     let bind_ip = if allow_lan { Ipv4Addr::UNSPECIFIED } else { Ipv4Addr::LOCALHOST };
     let label = if allow_lan { "0.0.0.0" } else { "localhost" };
     let listener = TcpListener::bind(SocketAddr::from((bind_ip, port))).map_err(|e| format!("Cannot bind {label}:{port}: {e}"))?;
-    listener.set_nonblocking(true).map_err(|e| format!("Failed configuring MCP listener: {e}"))?;
     let shutdown = Arc::new(AtomicBool::new(false));
     let sd = Arc::clone(&shutdown);
     let handle = thread::spawn(move || {
         while !sd.load(Ordering::SeqCst) {
             match listener.accept() {
                 Ok((stream, _)) => {
+                    if sd.load(Ordering::SeqCst) {
+                        break;
+                    }
                     if ACTIVE_CONNS.load(Ordering::Relaxed) >= MAX_CONCURRENT_CONNS {
                         drop(stream);
                         continue;
@@ -250,7 +257,6 @@ fn start_listener(app: AppHandle, port: u16, allow_lan: bool) -> Result<RunningM
                         http::handle_connection(stream, &app_c);
                     });
                 }
-                Err(ref e) if e.kind() == std::io::ErrorKind::WouldBlock => thread::sleep(Duration::from_millis(35)),
                 Err(_) => break,
             }
         }

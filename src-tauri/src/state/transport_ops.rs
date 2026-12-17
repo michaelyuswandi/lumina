@@ -20,28 +20,53 @@ pub(super) fn trigger_linked_audio(data: &mut EngineData, aid: &str) {
     data.audio_deck.seek_nonce += 1;
 }
 
-impl AppState {
-    pub fn update_theme(&self, mut theme: SlideTheme) -> Result<ProjectionSnapshot, String> {
-        theme.bg_blur_px = theme.bg_blur_px.min(16);
-        theme.bg_playback_rate = theme.bg_playback_rate.clamp(0.25, 2.0);
-        let mut data = self.inner.write().map_err(|_| "State lock poisoned".to_string())?;
-        data.theme = theme.clone();
-        let active_id = data.active_template_id.clone();
-        if let Some(tpl) = data.templates.iter_mut().find(|t| t.id == active_id) {
-            tpl.font_family = theme.font_family.clone();
-            tpl.font_size_px = theme.font_size_px;
-            tpl.scrim_opacity = theme.scrim_opacity;
-            tpl.shadow_strength = theme.shadow_strength;
-            tpl.text_align = theme.text_align;
-            tpl.safe_margin_pct = theme.safe_margin_pct;
-            if let Some(db) = &self.db {
+fn apply_theme_update(
+    data: &mut EngineData,
+    db: Option<&crate::db::Database>,
+    mut theme: SlideTheme,
+    persist: bool,
+) {
+    theme.bg_blur_px = theme.bg_blur_px.min(16);
+    theme.bg_playback_rate = theme.bg_playback_rate.clamp(0.25, 2.0);
+    data.theme = theme.clone();
+    let active_id = data.active_template_id.clone();
+    if let Some(tpl) = data.templates.iter_mut().find(|t| t.id == active_id) {
+        tpl.font_family = theme.font_family.clone();
+        tpl.font_size_px = theme.font_size_px;
+        tpl.scrim_opacity = theme.scrim_opacity;
+        tpl.shadow_strength = theme.shadow_strength;
+        tpl.text_align = theme.text_align;
+        tpl.safe_margin_pct = theme.safe_margin_pct;
+        tpl.bg_blur_px = Some(theme.bg_blur_px);
+        tpl.bg_playback_rate = Some(theme.bg_playback_rate);
+        if persist {
+            if let Some(db) = db {
                 let _ = db.save_template(tpl);
             }
         }
-        if let Some(db) = &self.db {
+    }
+    if persist {
+        if let Some(db) = db {
             let _ = db.save_theme(&theme);
         }
+    }
+}
+
+impl AppState {
+    pub fn update_theme(&self, theme: SlideTheme) -> Result<ProjectionSnapshot, String> {
+        let mut data = self.inner.write().map_err(|_| "State lock poisoned".to_string())?;
+        apply_theme_update(&mut data, self.db.as_ref(), theme, true);
         Ok(build_snapshot(&data))
+    }
+
+    pub fn update_theme_live(
+        &self,
+        theme: SlideTheme,
+        persist: bool,
+    ) -> Result<LiveProjectionUpdate, String> {
+        let mut data = self.inner.write().map_err(|_| "State lock poisoned".to_string())?;
+        apply_theme_update(&mut data, self.db.as_ref(), theme, persist);
+        Ok(build_live_update(&data))
     }
 
     pub fn update_audio_deck_live(

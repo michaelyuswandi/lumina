@@ -60,8 +60,8 @@ export const CHRISTMAS_ENGINE_BODY: Record<string, string> = {
       col += uAccent * star * uIntensity;
     }
     float sn = snowLayer(vUv, asp, t, 7.5, 0.22, 1.0) * 0.5 + snowLayer(vUv, asp, t, 14.0, 0.34, 3.0) * 0.3;
-    float dust = pow(noise(vUv * 55.0 + vec2(t * 0.12, -t * 0.16)), 12.0) * 2.2 * smoothstep(0.65, 0.05, vUv.y);
-    col += mix(uAccent, vec3(1.0), 0.6) * (sn + dust * 0.45) * uIntensity;`,
+    float dust = crispDust(vUv, asp, t, 10.0 * uScale, 0.20) * smoothstep(0.75, 0.05, vUv.y);
+    col += mix(uAccent, vec3(1.0), 0.6) * (sn + dust * 0.55) * uIntensity;`,
 
   christmasTree: `
     float asp = uRes.x / max(uRes.y, 1.0);
@@ -153,8 +153,8 @@ export const CHRISTMAS_ENGINE_BODY: Record<string, string> = {
         col = mix(col, bauble, smoothstep(rad, rad - 0.004, d));
       }
     }
-    float dust = pow(noise(vUv * 60.0 + vec2(t * 0.2, -t * 0.15)), 12.0) * 2.2;
-    col += uAccent * dust * uIntensity;`,
+    float dust = crispDust(vUv, asp, t, 11.0 * uScale, 0.18);
+    col += uAccent * dust * 0.72 * uIntensity;`,
 
   christmasGarland: `
     float asp = uRes.x / max(uRes.y, 1.0);
@@ -222,7 +222,7 @@ export const CHRISTMAS_ENGINE_BODY: Record<string, string> = {
     vec3 col = mix(uColor1, uColor2, smoothstep(0.0, 0.95, 1.0 - vUv.y));
     float cld = fbm(vec2(vUv.x * 2.4 + t * 0.055, vUv.y * 4.2));
     col += uColor2 * smoothstep(0.45, 0.85, cld) * smoothstep(0.32, 0.85, vUv.y) * 0.35;
-    col += uAccent * pow(noise(vUv * 105.0), 15.0) * (0.65 + 0.35 * sin(t * 1.3 + vUv.x * 30.0)) * smoothstep(0.32, 0.72, vUv.y);
+    col += mix(uAccent, vec3(1.0), 0.45) * crispStars(vUv, asp, t, 15.0 * uScale, 0.06) * smoothstep(0.32, 0.72, vUv.y) * 0.85;
     vec2 starPos = vec2(0.5 + sin(uAngle) * 0.18, 0.79);
     vec2 sp = (vUv - starPos) * vec2(asp, 1.0);
     float sd = length(sp);

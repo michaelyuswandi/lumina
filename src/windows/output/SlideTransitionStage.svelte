@@ -20,6 +20,7 @@
     videoSettings?: SlideVideoSettings | null; mediaMeta?: Record<string, AudioTrackMeta>;
     stageScale?: number; canvasWidth?: number; canvasHeight?: number; hidden?: boolean; animate?: boolean;
     webPort?: number; htmlNav?: HtmlNavState | null; htmlInteractive?: boolean; htmlMirrorClicks?: boolean;
+    pauseWhenHidden?: boolean;
     onHtmlMirrorClick?: (xPct: number, yPct: number) => void;
   }
 
@@ -33,7 +34,7 @@
     slideKey, style, cleanText, elements, revealStep, enterSpec, exitSpec,
     foregroundMediaId = null, foregroundBlendMode = null, foregroundLoop = null,
     videoSettings = null, mediaMeta = {}, stageScale = 1, canvasWidth = 1280, canvasHeight = 720, hidden = false, animate = true,
-    webPort = 4242, htmlNav = null, htmlInteractive = false, htmlMirrorClicks = false, onHtmlMirrorClick = undefined,
+    webPort = 4242, htmlNav = null, htmlInteractive = false, htmlMirrorClicks = false, pauseWhenHidden = true, onHtmlMirrorClick = undefined,
   }: Props = $props();
 
   let seq = 1;
@@ -161,7 +162,7 @@
     {:else if frame.bgAsset?.kind === "liveInput" && isStreamBackedLiveInput(frame.bgAsset.path)}
       <LiveStreamPlayer mediaId={frame.bgAsset.id} path={frame.bgAsset.path} {webPort} muted={hidden || !isCurrent} objectFit={frame.style.bgFit} />
     {:else if !frame.bgAsset && frame.style.bgPreset.startsWith("shader:")}
-      <ShaderBgCanvas preset={frame.style.bgPreset} hidden={hidden || !isCurrent} />
+      <ShaderBgCanvas preset={frame.style.bgPreset} hidden={hidden || !isCurrent} {pauseWhenHidden} />
     {/if}
     {#if frm.overlayBackground}
       <div class="bg-overlay" style:background={frm.overlayBackground} style:opacity={frm.overlayOpacity}></div>

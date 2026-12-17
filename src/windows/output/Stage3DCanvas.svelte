@@ -14,10 +14,11 @@
     style: ResolvedRenderStyle;
     text: string;
     videoEl: HTMLVideoElement | null;
+    pauseWhenHidden?: boolean;
     onFallback?: () => void;
   }
 
-  let { style, text, videoEl, onFallback }: Props = $props();
+  let { style, text, videoEl, pauseWhenHidden = true, onFallback }: Props = $props();
   let canvasEl = $state<HTMLCanvasElement | null>(null);
 
   let controller: {
@@ -130,12 +131,27 @@
     setVideoEl(untrack(() => videoEl));
 
     let rafId = 0;
+    let paceTimer: ReturnType<typeof setTimeout> | null = null;
+    let disposed = false;
+    let docHidden = typeof document !== "undefined" ? document.hidden : false;
+    const isPaused = () => pauseWhenHidden && docHidden;
     let frameCount = 0;
     let lastRenderMs = 0;
     const t0 = performance.now();
+    const scheduleNext = () => {
+      if (disposed || isPaused() || rafId || paceTimer) return;
+      paceTimer = setTimeout(() => {
+        paceTimer = null;
+        if (!disposed && !isPaused()) rafId = requestAnimationFrame(renderFrame);
+      }, 24);
+    };
     const renderFrame = (now: number) => {
-      rafId = requestAnimationFrame(renderFrame);
-      if (now - lastRenderMs < 32) return;
+      rafId = 0;
+      if (disposed || isPaused()) return;
+      if (now - lastRenderMs < 32) {
+        scheduleNext();
+        return;
+      }
       lastRenderMs = now;
       frameCount += 1;
       const t = (now - t0) / 1000;
@@ -221,12 +237,26 @@
       halo.update(t, haloY, latestStyle.glowStrength, 1 - p, liveTint);
       particles.update(t, latestStyle.particleAmount, liveTint);
       renderer.render(scene, camera);
+      scheduleNext();
     };
-    rafId = requestAnimationFrame(renderFrame);
+    const onVis = () => {
+      docHidden = document.hidden;
+      if (isPaused()) {
+        if (paceTimer) { clearTimeout(paceTimer); paceTimer = null; }
+        if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
+      } else if (!disposed && !rafId && !paceTimer) {
+        rafId = requestAnimationFrame(renderFrame);
+      }
+    };
+    document.addEventListener("visibilitychange", onVis);
+    if (!isPaused()) rafId = requestAnimationFrame(renderFrame);
 
     return () => {
+      disposed = true;
       controller = null;
-      cancelAnimationFrame(rafId);
+      document.removeEventListener("visibilitychange", onVis);
+      if (paceTimer) { clearTimeout(paceTimer); paceTimer = null; }
+      if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
       ro.disconnect();
       canvas.removeEventListener("webglcontextlost", onContextLost);
       disposeTextGroup(scene, activeGroup);

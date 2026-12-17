@@ -1,17 +1,20 @@
 <script lang="ts">
   import IconButton from "../../../components/ui/IconButton.svelte";
   import type { AlignMode, DistributeMode } from "../../../lib/canvasGeometry";
-  import { fmtMod } from "../../../lib/shortcuts";
+  import { fmtMod, fmtShiftMod } from "../../../lib/shortcuts";
 
   interface Props {
     count: number;
+    hasGrouped?: boolean;
     onAlign: (mode: AlignMode) => void;
     onDistribute: (mode: DistributeMode) => void;
+    onGroup?: () => void;
+    onUngroup?: () => void;
     onDuplicate: () => void;
     onDelete: () => void;
   }
 
-  let { count, onAlign, onDistribute, onDuplicate, onDelete }: Props = $props();
+  let { count, hasGrouped = false, onAlign, onDistribute, onGroup, onUngroup, onDuplicate, onDelete }: Props = $props();
 </script>
 
 <div class="multi-box">
@@ -30,6 +33,17 @@
     <div class="row-2">
       <IconButton icon="distribute-h" label="Horizontal" tooltip="Distribute Horizontally" onclick={() => onDistribute("horizontal")} />
       <IconButton icon="distribute-v" label="Vertical" tooltip="Distribute Vertically" onclick={() => onDistribute("vertical")} />
+    </div>
+  {/if}
+  {#if onGroup || (hasGrouped && onUngroup)}
+    <div class="sec-sep">Grouping</div>
+    <div class="row-2">
+      {#if onGroup}
+        <IconButton icon="layers" label="Group" tooltip="Group Selected ({fmtMod('G')})" onclick={onGroup} />
+      {/if}
+      {#if hasGrouped && onUngroup}
+        <IconButton icon="x" label="Ungroup" tooltip="Ungroup Selected ({fmtShiftMod('G')})" onclick={onUngroup} />
+      {/if}
     </div>
   {/if}
   <div class="sec-sep">Batch Actions</div>

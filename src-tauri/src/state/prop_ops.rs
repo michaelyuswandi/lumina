@@ -188,6 +188,7 @@ impl AppState {
     ) -> Result<ProjectionSnapshot, String> {
         let mut data = self.inner.write().map_err(|_| "State lock poisoned".to_string())?;
         apply_toggle_prop(&mut data, prop_id, force_active, now_epoch_ms())?;
+        self.prop_wake.1.notify_all();
         Ok(build_snapshot(&data))
     }
 
@@ -247,6 +248,21 @@ impl AppState {
             let _ = db.save_schedule(&data.schedule);
         }
         Ok(build_snapshot(&data))
+    }
+
+    pub fn wait_prop_reaper(&self, now_ms: u64) {
+        let min_exp = self
+            .inner
+            .read()
+            .ok()
+            .and_then(|d| d.active_props.iter().filter_map(|a| a.expires_at_epoch_ms).min());
+        let wait = match min_exp {
+            Some(exp) => std::time::Duration::from_millis(exp.saturating_sub(now_ms).clamp(50, 250)),
+            None => std::time::Duration::from_secs(2),
+        };
+        if let Ok(guard) = self.prop_wake.0.lock() {
+            let _ = self.prop_wake.1.wait_timeout(guard, wait);
+        }
     }
 
     pub fn reap_expired_props(&self, now_ms: u64) -> Option<ProjectionSnapshot> {

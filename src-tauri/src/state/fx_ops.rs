@@ -105,9 +105,16 @@ impl AppState {
 
         let mut item = data.library[pos].clone();
 
-        if let Some(ref preset) = opts.background_preset {
-            if !preset.trim().is_empty() {
-                item.background_preset = preset.trim().to_string();
+        let bg_preset = opts
+            .background_preset
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(str::to_string);
+        if opts.slide_index.is_none() {
+            if let Some(ref preset) = bg_preset {
+                item.background_preset = preset.clone();
+                item.background_media_id = None;
             }
         }
         if let Some(ref tx) = opts.item_transition {
@@ -119,6 +126,11 @@ impl AppState {
                 .slides
                 .get_mut(idx)
                 .ok_or_else(|| format!("Slide index out of range: {idx}"))?;
+            if let Some(ref preset) = bg_preset {
+                slide.background_preset = Some(preset.clone());
+                slide.background_media_id = None;
+                slide.background_color = None;
+            }
             if opts.clear_style {
                 slide.style_override = None;
             } else if let Some(ref patch) = opts.style_patch {
@@ -220,5 +232,51 @@ mod tests {
             assert_eq!(slide.foreground_loop, Some(true));
             assert_eq!(slide.transition_in.as_ref().unwrap().kind, MotionTransitionKind::BlurFade);
         }
+    }
+
+    #[test]
+    fn apply_motion_fx_clears_media_bg_and_supports_slide_bg() {
+        let state = AppState::default();
+        let snap0 = state.snapshot().unwrap();
+        let target_id = snap0.library[0].id.clone();
+        state.set_background_media(Some("bg-old".into()), Some(target_id.clone()), None).unwrap();
+
+        let snap1 = state
+            .apply_motion_fx(MotionFxUpdate {
+                item_id: target_id.clone(),
+                slide_index: None,
+                clear_style: false,
+                style_patch: None,
+                background_preset: Some("shader:sacredNightSky".into()),
+                item_transition: None,
+                slide_transition_in: None,
+                slide_transition_out: None,
+                foreground_media_id: None,
+                foreground_blend_mode: None,
+                foreground_loop: None,
+            })
+            .unwrap();
+        let item1 = snap1.library.iter().find(|i| i.id == target_id).unwrap();
+        assert_eq!(item1.background_media_id, None);
+        assert_eq!(item1.background_preset, "shader:sacredNightSky");
+
+        let snap2 = state
+            .apply_motion_fx(MotionFxUpdate {
+                item_id: target_id.clone(),
+                slide_index: Some(0),
+                clear_style: false,
+                style_patch: None,
+                background_preset: Some("shader:angelicVeil".into()),
+                item_transition: None,
+                slide_transition_in: None,
+                slide_transition_out: None,
+                foreground_media_id: None,
+                foreground_blend_mode: None,
+                foreground_loop: None,
+            })
+            .unwrap();
+        let item2 = snap2.library.iter().find(|i| i.id == target_id).unwrap();
+        assert_eq!(item2.background_preset, "shader:sacredNightSky");
+        assert_eq!(item2.slides[0].background_preset.as_deref(), Some("shader:angelicVeil"));
     }
 }

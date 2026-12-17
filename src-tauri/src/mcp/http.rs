@@ -5,7 +5,7 @@ use std::time::Duration;
 use tauri::{AppHandle, Manager};
 
 use super::http_parse::read_http_request;
-use super::{schema, tools, AuthCheck, McpHub};
+use super::{resources_prompts, schema, tools, AuthCheck, McpHub};
 
 const PROTOCOL_VERSION: &str = "2025-03-26";
 const MAX_KEEPALIVE_REQUESTS: usize = 64;
@@ -92,7 +92,7 @@ pub fn handle_connection(mut stream: TcpStream, app: &AppHandle) {
                 "id": req_id,
                 "result": {
                     "protocolVersion": PROTOCOL_VERSION,
-                    "capabilities": { "tools": {} },
+                    "capabilities": { "tools": {}, "resources": {}, "prompts": {} },
                     "serverInfo": { "name": "lumina-mcp", "version": env!("CARGO_PKG_VERSION") },
                     "instructions": MCP_INSTRUCTIONS
                 }
@@ -120,6 +120,31 @@ pub fn handle_connection(mut stream: TcpStream, app: &AppHandle) {
                         "id": req_id,
                         "result": { "content": [{ "type": "text", "text": err }], "isError": true }
                     }),
+                }
+            }
+            "resources/list" => json!({
+                "jsonrpc": "2.0",
+                "id": req_id,
+                "result": { "resources": resources_prompts::resource_definitions() }
+            }),
+            "resources/read" => {
+                let uri = params.get("uri").and_then(Value::as_str).unwrap_or("");
+                match resources_prompts::read_resource(app, uri) {
+                    Ok(result) => json!({ "jsonrpc": "2.0", "id": req_id, "result": result }),
+                    Err((code, msg)) => rpc_error(req_id, code, msg),
+                }
+            }
+            "prompts/list" => json!({
+                "jsonrpc": "2.0",
+                "id": req_id,
+                "result": { "prompts": resources_prompts::prompt_definitions() }
+            }),
+            "prompts/get" => {
+                let name = params.get("name").and_then(Value::as_str).unwrap_or("");
+                let args = params.get("arguments").cloned().unwrap_or_else(|| json!({}));
+                match resources_prompts::get_prompt(name, &args) {
+                    Ok(result) => json!({ "jsonrpc": "2.0", "id": req_id, "result": result }),
+                    Err((code, msg)) => rpc_error(req_id, code, msg),
                 }
             }
             _ => rpc_error(req_id, -32601, format!("Method not found: {method}")),

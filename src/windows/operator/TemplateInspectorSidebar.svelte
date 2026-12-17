@@ -1,7 +1,8 @@
 <script lang="ts">
-  import { SHADER_ENGINES } from "../../lib/shaderCatalog";
+  import { parseShaderPreset, SHADER_ENGINES } from "../../lib/shaderCatalog";
   import { ALIGN_COLS, ALIGN_ROWS, CLASSIC_BG_PRESETS, hLabel, vLabel } from "../../lib/templateEditorHelpers";
   import type { PresentationTemplate, ProjectionSnapshot } from "../../lib/types";
+  import ShaderEnginePicker from "./ShaderEnginePicker.svelte";
   import TemplateFxPanel from "./TemplateFxPanel.svelte";
 
   interface Props {
@@ -29,6 +30,8 @@
   let customBgs = $derived(snapshot.customBackgrounds ?? []);
   let isGrad = $derived(draft.backgroundPreset.startsWith("grad:#"));
   let isSolid = $derived(draft.backgroundPreset.startsWith("#"));
+  let isShader = $derived(draft.backgroundPreset.startsWith("shader:"));
+  let activeShaderEngine = $derived(isShader ? parseShaderPreset(draft.backgroundPreset).engine : "paintedHill");
   let isUnlistedPreset = $derived(
     !isGrad && !isSolid && !CLASSIC_BG_PRESETS.has(draft.backgroundPreset) &&
     !shaderPresetIds.has(draft.backgroundPreset) && !customBgs.some((cb) => cb.preset === draft.backgroundPreset),
@@ -141,7 +144,7 @@
                 {#each customBgs as cb (cb.id)}<option value={cb.preset}>{cb.name}</option>{/each}
               </optgroup>
             {/if}
-            <optgroup label="GPU Shaders (46 Engines)">
+            <optgroup label={`GPU Shaders (${SHADER_ENGINES.length} Engines)`}>
               {#each SHADER_ENGINES as eng (eng.id)}<option value={`shader:${eng.id}`}>Shader: {eng.label}</option>{/each}
             </optgroup>
             <optgroup label="Custom Color">
@@ -154,6 +157,15 @@
           {/if}
         </div>
       </label>
+      <div class="f">
+        <span>Visual Shader Picker</span>
+        <ShaderEnginePicker
+          compact
+          value={activeShaderEngine}
+          labelOverride={isShader ? undefined : "Browse GPU Shaders…"}
+          onSelect={(eng) => { draft.backgroundPreset = `shader:${eng}`; }}
+        />
+      </div>
     </div>
   </div>
 

@@ -48,8 +48,8 @@ export const WORSHIP_ENGINE_BODY: Record<string, string> = {
     float rays = pow(0.5 + 0.5 * sin(atan(rp.y, rp.x) * 18.0 + t * 0.4), 2.8) * smoothstep(1.5, 0.15, length(rp));
     float ring = exp(-abs(length(p) - 0.42 * uScale) * 11.0) * (0.28 + 0.14 * sin(t * 0.9 + atan(p.y, p.x) * 3.0));
     float calm = mix(0.40, 1.0, smoothstep(0.08, 0.40, abs(vUv.y - 0.5)));
-    float dust = pow(noise(vUv * 58.0 + vec2(t * 0.12, -t * 0.16)), 11.0) * 2.4;
-    col += uAccent * ((veil * 0.68 + rays * 0.46) * calm + ring * 0.55 + dust * 0.65) * uIntensity;`,
+    float dust = crispDust(vUv, asp, t, 10.0 * uScale, 0.16);
+    col += uAccent * ((veil * 0.68 + rays * 0.46) * calm + ring * 0.55 + dust * 0.68) * uIntensity;`,
 
   royalJubilee: `
     float asp = uRes.x / max(uRes.y, 1.0);

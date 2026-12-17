@@ -288,7 +288,7 @@ export interface CustomBackground {
 
 export type { ActionMacro, MacroStep } from "./macroTypes";
 
-export type LiveProjectionUpdate = Omit<ProjectionSnapshot, "library" | "media" | "templates" | "collections" | "mediaCollections" | "schedule" | "dbError" | "remoteConfig" | "remoteSessions"> & { remoteLocked?: boolean; referencedMedia: MediaAsset[]; };
+export type LiveProjectionUpdate = Omit<ProjectionSnapshot, "library" | "media" | "templates" | "collections" | "mediaCollections" | "schedule" | "dbError" | "remoteConfig" | "remoteSessions"> & { remoteLocked?: boolean; referencedMedia: MediaAsset[]; activeTemplate?: PresentationTemplate | null; };
 
 export type StatePayload = ProjectionSnapshot | LiveProjectionUpdate;
 export * from "./bgIndexTypes";

@@ -94,6 +94,16 @@ export const SHADER_ENGINES: ReadonlyArray<{ id: ShaderEngineId; label: string; 
   { id: "candlelightGlow", label: "Candlelight Bokeh Sanctuary", cat: "christmas" },
 ];
 
+export const SHADER_SYMBOLS: ReadonlyArray<{ id: ShaderSymbolId; label: string }> = [
+  { id: "none", label: "None" },
+  { id: "cross", label: "Single Cross" },
+  { id: "three", label: "Three Crosses" },
+  { id: "arch", label: "Open Arch" },
+  { id: "star", label: "Bethlehem Star" },
+  { id: "dove", label: "Dove (Spirit)" },
+  { id: "crown", label: "Crown of Thorns" },
+];
+
 export const BG_CATEGORIES: ReadonlyArray<{ id: BgCategoryId; label: string }> = [
   { id: "scenic", label: "Scenic & Cross" },
   { id: "christmas", label: "Christmas & Sacred" },

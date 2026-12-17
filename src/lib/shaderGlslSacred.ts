@@ -1,25 +1,28 @@
 export const SACRED_ENGINE_BODY: Record<string, string> = {
   bethlehemStar: `
     float asp = uRes.x / max(uRes.y, 1.0);
-    vec2 starPos = vec2(0.5 + sin(uAngle) * 0.16, 0.68);
+    vec2 starPos = vec2(0.5 + sin(uAngle) * 0.14, 0.74);
     vec2 p = (vUv - starPos) * vec2(asp, 1.0);
-    vec3 col = mix(uColor1, uColor2, smoothstep(0.0, 0.95, vUv.y));
+    vec3 col = mix(uColor1, uColor2, smoothstep(0.0, 0.95, 1.0 - vUv.y));
+    float cld = fbm(vec2(vUv.x * 2.3 + t * 0.05, vUv.y * 3.8));
+    col += uColor2 * smoothstep(0.35, 0.86, cld) * 0.36;
     float d = length(p);
-    float crossRay = exp(-abs(p.x) * (24.0 / uScale)) * exp(-abs(p.y) * 2.6)
-                   + exp(-abs(p.y) * (28.0 / uScale)) * exp(-abs(p.x) * 3.2);
-    float diagRay = (exp(-abs(p.x + p.y) * 26.0) + exp(-abs(p.x - p.y) * 26.0)) * exp(-d * 4.5) * 0.45;
-    float core = exp(-d * (14.0 / uScale)) * (0.9 + 0.1 * sin(t * 1.4));
-    float halo = exp(-d * 3.6) * (0.4 + 0.15 * sin(t * 0.8 - d * 10.0));
-    float stars = pow(noise(vUv * 85.0 + vec2(0.0, t * 0.05)), 15.0) * 1.5;
-    float snow = 0.0;
-    for (int i = 0; i < 16; i++) {
-      float fi = float(i);
-      vec2 sd = vec2(fi * 2.3, fi * 5.7);
-      float sy = fract(hash(sd) - t * (0.04 + 0.03 * mod(fi, 3.0)));
-      float sx = fract(hash(sd + 3.0) + sin(t * 0.6 + fi) * 0.03);
-      snow += smoothstep(0.012, 0.002, length((vUv - vec2(sx, sy)) * vec2(asp, 1.0))) * 0.45;
-    }
-    col += uAccent * (core + crossRay * 0.85 + diagRay + halo * 0.65 + stars + snow) * uIntensity;
+    float ang = atan(p.y, p.x);
+    float volRays = pow(sin(ang * 12.0 + t * 0.35) * 0.5 + 0.5, 2.8) * exp(-d * 2.4) * (0.7 + 0.3 * sin(t * 0.9));
+    float crossRay = exp(-abs(p.x) * (36.0 / uScale)) * exp(-abs(p.y) * 3.0)
+                   + exp(-abs(p.y) * (42.0 / uScale)) * exp(-abs(p.x) * 2.2);
+    float diagRay = (exp(-abs(p.x + p.y) * 40.0) + exp(-abs(p.x - p.y) * 40.0)) * exp(-d * 5.2) * 0.42;
+    float core = exp(-d * (24.0 / uScale)) * (0.88 + 0.12 * sin(t * 1.6));
+    float halo = exp(-d * 4.4) * (0.36 + 0.12 * sin(t * 0.9 - d * 8.0));
+    float starGlow = (core * 1.05 + crossRay * 0.72 + diagRay + volRays * 0.42 + halo * 0.55) * uIntensity;
+    starGlow = starGlow / (1.0 + starGlow * 0.48);
+    float stars = crispStars(vUv, asp, t, 14.0 * uScale, 0.07) * smoothstep(0.08, 0.55, vUv.y);
+    float dust = crispDust(vUv, asp, t, 9.0 * uScale, 0.16) * 0.55;
+    float snow = snowLayer(vUv, asp, t, 8.0 * uScale, 0.22, 1.7) * 0.42;
+    vec3 starCol = mix(uAccent, vec3(1.0, 0.97, 0.88), 0.42);
+    col += starCol * starGlow + mix(uAccent, vec3(1.0), 0.55) * (stars * 0.78 + dust + snow) * uIntensity;
+    float midCalm = mix(0.82, 1.04, smoothstep(0.14, 0.62, length((vUv - vec2(0.5, 0.45)) * vec2(1.1, 1.35))));
+    col *= midCalm;
     if (uSymbol > 0.5) {
       float sym = evalSymbol((vUv - vec2(0.5, 0.24)) * vec2(asp, 1.0), uSymbol, uScale);
       col = mix(col, uColor1 * 0.25, sym * 0.85);

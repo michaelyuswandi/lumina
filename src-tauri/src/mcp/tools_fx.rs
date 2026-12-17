@@ -63,7 +63,7 @@ pub fn parse_opt_transition(val: Option<&Value>) -> Result<Option<Option<Transit
 }
 
 pub(super) fn handle_get_fx_catalog() -> Value {
-    json!({
+    let mut base = json!({
         "renderModes": ["flat", "kinetic", "stage3d"],
         "textFinishes": ["solid", "glow", "depth3d", "reflectiveGlass", "gradient"],
         "blendModes": ["normal", "screen", "soft-light"],
@@ -81,22 +81,34 @@ pub(super) fn handle_get_fx_catalog() -> Value {
         "elementKinds": ["text", "shape", "image", "video", "qrCode", "timer", "liveInput", "programPreview"],
         "elementEntrances": ["none", "fadeIn", "riseUp", "slideLeft", "slideRight", "zoomIn", "blurReveal", "typeReveal"],
         "elementEmphasis": ["none", "pulse", "float", "subtleZoom", "shimmer"],
+        "boxShadows": ["none", "soft", "medium", "dramatic"],
+        "strokeDashStyles": ["solid", "dashed", "dotted"],
+        "shapeKindsByCategory": {
+            "basic": ["rounded", "rect", "pill", "circle", "triangle", "diamond", "pentagon", "hexagon", "octagon"],
+            "arrows": ["line", "lineArrow", "arrowRight", "arrowLeft", "arrowUp", "arrowDown", "doubleArrow"],
+            "badges": ["badge", "star", "burst", "parallelogram", "speechBubble", "ring"],
+            "church": ["cross", "heart", "sparkle", "shield", "banner", "cornerFrame"]
+        },
+        "shapeKinds": [
+            "rounded", "rect", "pill", "circle", "triangle", "diamond", "pentagon", "hexagon", "octagon",
+            "line", "lineArrow", "arrowRight", "arrowLeft", "arrowUp", "arrowDown", "doubleArrow",
+            "badge", "star", "burst", "parallelogram", "speechBubble", "ring",
+            "cross", "heart", "sparkle", "shield", "banner", "cornerFrame"
+        ],
+        "slideElementFields": {
+            "geometry": "xPct, yPct, wPct, hPct (0..100), rotationDeg, flipX, flipY, zIndex, opacity, groupId",
+            "shape": "shapeKind (28 shapes above), fillColor, fillGradient (CSS linear-gradient), strokeColor, strokeWidthPx, strokeDash (solid|dashed|dotted), borderRadiusPx, backdropBlurPx, boxShadow, plus optional text/fontSizePx/fontWeight/color inside non-line shapes",
+            "image": "mediaId, fit (contain|cover|fill), borderRadiusPx, cropInsetPct ([top, right, bottom, left] 0..45%), imgBrightness, imgContrast, imgSaturate, imgBlurPx"
+        },
         "tempos": ["slow", "medium", "fast"],
-        "propPresetKinds": ["lowerThird", "timer", "qr", "logo"],
-        "shaderPresetPrefix": "shader:<engineId>",
-        "shaderEngines": [
-            "paintedHill", "livingImage", "doorway", "shatteredSun", "rays", "columns", "prism",
-            "floodlights", "lightWall", "eclipse", "bokeh", "goldSparkle", "embers", "starfield",
-            "clouds", "aurora", "ripples", "fluted", "iridescence", "gold", "marble", "ribbon",
-            "lightRings", "neonFrames", "topo", "hex", "bars", "dots", "grid", "nebula",
-            "filmGrain", "ambient", "bethlehemStar", "snowfall", "candlelight", "stainedGlass",
-            "livingWater", "nativityManger", "christmasTree", "christmasOrnaments",
-            "christmasGarland", "candleSanctuary", "bethlehemCity", "artDecoFrame",
-            "goldVerticalBars", "christmasTreeTiles", "gloriaStarburst", "celestialCathedral",
-            "sacredNightSky", "angelicVeil", "royalJubilee", "triumphBurst",
-            "festiveConfetti", "winterWonderland", "bethlehemGlory", "candlelightGlow"
-        ]
-    })
+        "propPresetKinds": ["lowerThird", "timer", "qr", "logo"]
+    });
+    if let (Some(dst), Some(src)) = (base.as_object_mut(), super::shader_catalog::shader_catalog_fields().as_object()) {
+        for (k, v) in src {
+            dst.insert(k.clone(), v.clone());
+        }
+    }
+    base
 }
 
 pub(super) fn handle_upsert_template(

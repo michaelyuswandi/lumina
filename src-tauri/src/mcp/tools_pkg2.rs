@@ -26,8 +26,16 @@ pub fn parse_slide_elements(val: Option<&Value>) -> Result<Vec<SlideElement>, St
         obj.entry("yPct").or_insert_with(|| json!(15.0));
         obj.entry("wPct").or_insert_with(|| json!(80.0));
         obj.entry("hPct").or_insert_with(|| json!(20.0));
-        let el: SlideElement = serde_json::from_value(Value::Object(obj))
+        let mut el: SlideElement = serde_json::from_value(Value::Object(obj))
             .map_err(|e| format!("Invalid SlideElement #{idx}: {e}"))?;
+        if el.kind == ElementKind::Shape && matches!(el.shape_kind.as_str(), "line" | "lineArrow" | "cornerFrame") {
+            if el.stroke_color.is_none() {
+                el.stroke_color = Some("#f8fafc".into());
+            }
+            if el.stroke_width_px <= 0.0 {
+                el.stroke_width_px = 4.0;
+            }
+        }
         out.push(el);
     }
     Ok(out)
@@ -245,6 +253,31 @@ mod tests {
         assert_eq!(els[0].timer_duration_sec, Some(300));
         assert_eq!(els[1].x_pct, 70.0);
         assert_eq!(els[1].qr_value.as_deref(), Some("https://church.org"));
+    }
+
+    #[test]
+    fn parse_slide_elements_supports_fase1_to_3_fields() {
+        let els = parse_slide_elements(Some(&json!([
+            {
+                "kind": "shape", "shapeKind": "cross", "text": "Kasih", "strokeDash": "dashed",
+                "flipX": true, "groupId": "grp-1"
+            },
+            {
+                "kind": "shape", "shapeKind": "cornerFrame"
+            },
+            {
+                "kind": "image", "mediaId": "m-1", "cropInsetPct": [10.0, 5.0, 10.0, 5.0], "flipY": true
+            }
+        ])))
+        .unwrap();
+        assert_eq!(els[0].shape_kind, "cross");
+        assert_eq!(els[0].text, "Kasih");
+        assert_eq!(els[0].stroke_dash.as_deref(), Some("dashed"));
+        assert!(els[0].flip_x);
+        assert_eq!(els[0].group_id.as_deref(), Some("grp-1"));
+        assert_eq!(els[1].stroke_color.as_deref(), Some("#f8fafc"));
+        assert_eq!(els[2].crop_inset_pct, Some([10.0, 5.0, 10.0, 5.0]));
+        assert!(els[2].flip_y);
     }
 
     #[test]

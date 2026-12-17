@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 use std::path::PathBuf;
-use std::sync::RwLock;
+use std::sync::{Condvar, Mutex, RwLock};
 
 use crate::db::Database;
 
@@ -77,6 +77,7 @@ pub struct AppState {
     pub(super) thumbs_dir: Option<PathBuf>,
     pub(super) ephemeral_dir: Option<PathBuf>,
     pub(super) deck_media_dir: Option<PathBuf>,
+    pub(super) prop_wake: (Mutex<()>, Condvar),
 }
 
 impl Default for AppState {
@@ -170,6 +171,7 @@ impl AppState {
             }),
             db,
             media_dir, thumbs_dir, ephemeral_dir, deck_media_dir,
+            prop_wake: (Mutex::new(()), Condvar::new()),
         }
     }
 

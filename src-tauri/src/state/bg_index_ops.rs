@@ -154,24 +154,7 @@ fn apply_song_groups(item: &mut PresentationItem, tag: &SongIndexTag, registry: 
     }
 }
 
-fn fallback_shader_for(tag: &SongIndexTag) -> &'static str {
-    if tag.seasonal.as_deref() == Some("christmas") || tag.themes.iter().any(|t| t == "christmas") {
-        return "shader:bethlehemStar?c1=0c1b2a&c2=1b4353&ac=fce3b4&spd=0.55&int=0.70&scl=1.00";
-    }
-    if tag.themes.iter().any(|t| t == "easter") {
-        return "shader:doorway?c1=1a0e1a&c2=6b2d3b&ac=f4a261&spd=0.45&int=0.75&scl=1.00&sym=arch";
-    }
-    if tag.themes.iter().any(|t| t == "cross") {
-        return "shader:paintedHill?c1=1a0e1a&c2=6b2d3b&ac=f4a261&spd=0.50&int=0.72&scl=1.00&sym=cross";
-    }
-    if tag.themes.iter().any(|t| t == "fire" || t == "light") {
-        return "shader:shatteredSun?c1=0f0806&c2=36180d&ac=f59e0b&spd=0.55&int=0.78&scl=1.00&ang=28";
-    }
-    if tag.tempo == WorshipTempo::Fast || tag.mood == WorshipMood::Praise {
-        return "shader:bokeh?c1=040814&c2=0e2a47&ac=22d3ee&spd=0.75&int=0.78&scl=1.10";
-    }
-    "shader:nebula?c1=0c1b2a&c2=1b4353&ac=fce3b4&spd=0.45&int=0.65&scl=1.00"
-}
+
 
 fn score_video_match(song: &SongIndexTag, vid: &MediaIndexTag, recent_penalty: i32) -> i32 {
     if vid.category != MediaCategoryTag::MotionBg { return -1000; }
@@ -266,6 +249,7 @@ impl AppState {
         let schedule_ids: Vec<String> = data.schedule.iter().filter(|e| e.section_header.as_deref().unwrap_or("").is_empty()).map(|e| e.item_id.clone()).collect();
         let (mut matched_videos, mut matched_shaders, mut skipped) = (0usize, 0usize, 0usize);
         let mut recent: Vec<String> = Vec::new();
+        let mut used_shaders: Vec<&'static str> = Vec::new();
         for item_id in schedule_ids {
             let Some(pos) = data.library.iter().position(|i| i.id == item_id) else { continue };
             let item = &data.library[pos];
@@ -288,7 +272,7 @@ impl AppState {
             } else if allow_shader_fallback {
                 let item_mut = &mut data.library[pos];
                 item_mut.background_media_id = None;
-                item_mut.background_preset = fallback_shader_for(&stag).to_string();
+                item_mut.background_preset = super::bg_shader_pool::pick_fallback_shader(&stag, &mut used_shaders).to_string();
                 if let Some(db) = &self.db { let _ = db.save_item(item_mut); }
                 matched_shaders += 1;
             } else { skipped += 1; }

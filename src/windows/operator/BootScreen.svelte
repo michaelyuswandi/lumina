@@ -50,7 +50,7 @@
 
       <div class="brand-row">
         <span class="brand-title">Lumina</span>
-        <span class="brand-ver tabular">v0.1.5</span>
+        <span class="brand-ver tabular">v0.1.6</span>
       </div>
       <div class="brand-sub">Worship Presentation Engine</div>
 

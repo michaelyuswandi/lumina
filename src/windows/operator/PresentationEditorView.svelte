@@ -78,6 +78,14 @@
   function handleBackClick() { if (isDirty) showUnsavedModal = true; else onBack(); }
   function updateSlide(patch: Partial<Slide>) { commitChange((d) => { d.slides = d.slides.map((s, i) => (i === activeIdx ? { ...s, ...patch } : s)); }); }
 
+  function applyBgToAllSlides() {
+    if (!activeSlide) return;
+    const { backgroundMediaId, backgroundColor, backgroundPreset, scrimOpacity } = activeSlide;
+    commitChange((d) => {
+      d.slides = d.slides.map((s) => ({ ...s, backgroundMediaId, backgroundColor, backgroundPreset, scrimOpacity }));
+    });
+  }
+
   function updateElements(updater: (els: SlideElement[]) => SlideElement[], recordHistory = true) {
     if (!recordHistory) { draft.slides = draft.slides.map((s, i) => (i === activeIdx ? { ...s, elements: updater(s.elements ?? []) } : s)); return; }
     commitChange((d) => { const sl = d.slides[activeIdx]; if (sl) sl.elements = updater(sl.elements ?? []); });
@@ -95,6 +103,16 @@
     updateElements((els) => els.filter((e) => !del.has(e.id)), true);
     selectedElIds = [];
   }
+  function groupSelected() {
+    if (selectedElIds.length < 2) return;
+    const gid = `grp-${Date.now().toString(36)}`, sel = new Set(selectedElIds);
+    updateElements((els) => els.map((e) => (sel.has(e.id) ? { ...e, groupId: gid } : e)), true);
+  }
+  function ungroupSelected() {
+    if (selectedElIds.length === 0) return;
+    const sel = new Set(selectedElIds);
+    updateElements((els) => els.map((e) => (sel.has(e.id) ? { ...e, groupId: null } : e)), true);
+  }
 
   function onKeydown(e: KeyboardEvent) {
     const tag = (e.target as HTMLElement | null)?.tagName;
@@ -104,6 +122,7 @@
     else if (mod && e.key === "Enter" && e.shiftKey) { e.preventDefault(); saveDeck(true, true); }
     else if (mod && k === "s") { e.preventDefault(); saveDeck(false, autoPushOnSave && isCurrentlyLive); }
     else if (mod && k === "d") { e.preventDefault(); duplicateSelected(); }
+    else if (mod && k === "g") { e.preventDefault(); if (e.shiftKey) ungroupSelected(); else groupSelected(); }
     else if (mod && k === "c" && selectedElements.length > 0) { e.preventDefault(); copiedElements = clonePlain(selectedElements); }
     else if (mod && k === "v" && copiedElements.length > 0) {
       e.preventDefault();
@@ -230,7 +249,8 @@
       <PresentationCanvas
         {snapshot} deck={draft} slide={activeSlide} {selectedElIds} {zoomPct} {showSafeGuides} {stepPreviewOverride}
         onSelectEls={(ids) => (selectedElIds = ids)} onAddElement={(el) => updateElements((els) => [...els, el], true)}
-        onUpdateElements={updateElements} onCommitSnapshot={pushHistory} onUpdateSlide={updateSlide}
+        onUpdateElements={updateElements} onCommitSnapshot={pushHistory} onUpdateSlide={updateSlide} onApplyBgToAll={applyBgToAllSlides}
+        onDuplicateElements={duplicateSelected} onDeleteElements={deleteSelected} onGroup={groupSelected} onUngroup={ungroupSelected}
         onAlign={(m: AlignMode) => updateElements((els) => alignElements(els, selectedElIds, m), true)}
         onDistribute={(m: DistributeMode) => updateElements((els) => distributeElements(els, selectedElIds, m), true)}
         onZoomChange={(p) => (zoomPct = p)} onToggleSafeGuides={() => (showSafeGuides = !showSafeGuides)}
@@ -238,9 +258,10 @@
       />
       <ElementInspector
         slide={activeSlide} {selectedElements} {selectedElIds} bgAsset={activeBgAsset} media={snapshot.media} {copiedTextStyle} {snapshot} deckItem={draft}
-        onSelectEls={(ids) => (selectedElIds = ids)} onUpdateSlide={updateSlide}
+        onSelectEls={(ids) => (selectedElIds = ids)} onUpdateSlide={updateSlide} onApplyBgToAll={applyBgToAllSlides}
         onUpdateElement={(patch) => { const id = selectedElIds[0]; if (id) updateElements((els) => els.map((e) => (e.id === id ? { ...e, ...patch } : e)), true); }}
         onUpdateElements={updateElements} onDeleteElements={deleteSelected} onDuplicateElements={duplicateSelected}
+        onGroup={groupSelected} onUngroup={ungroupSelected}
         onAlign={(m: AlignMode) => updateElements((els) => alignElements(els, selectedElIds, m), true)}
         onDistribute={(m: DistributeMode) => updateElements((els) => distributeElements(els, selectedElIds, m), true)}
         onCopyStyle={copySelectedStyle}

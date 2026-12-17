@@ -5,9 +5,9 @@ use serde::{Deserialize, Serialize};
 use super::ephemeral_ops::find_any_item;
 use super::models::{
     ActivePropState, AudioDeckState, AudioPlaylist, AudioTrackMeta, HtmlNavState, LiveTarget,
-    MediaAsset, OutputPlacement, OutputScreen, OverrideMode, PresentationItem, ProjectionSnapshot,
-    PropItem, RemoteConfig, RemoteSessionInfo, SlideTheme, StageControlState, TransitionConfig,
-    VideoTransport, WebServerStatus,
+    MediaAsset, OutputPlacement, OutputScreen, OverrideMode, PresentationItem,
+    PresentationTemplate, ProjectionSnapshot, PropItem, RemoteConfig, RemoteSessionInfo,
+    SlideTheme, StageControlState, TransitionConfig, VideoTransport, WebServerStatus,
 };
 use super::projection::{AppState, EngineData};
 
@@ -18,6 +18,8 @@ use super::projection::{AppState, EngineData};
 #[serde(rename_all = "camelCase")]
 pub struct LiveProjectionUpdate {
     pub active_template_id: String,
+    #[serde(default)]
+    pub active_template: Option<PresentationTemplate>,
     pub preview_item_id: Option<String>,
     pub preview_slide_index: usize,
     pub live: LiveTarget,
@@ -60,24 +62,14 @@ pub struct LiveProjectionUpdate {
 
 pub(super) fn collect_referenced_media(data: &EngineData) -> Vec<MediaAsset> {
     let mut ids: HashSet<&str> = HashSet::new();
-    if let Some(id) = data.global_bg_media_id.as_deref() {
-        ids.insert(id);
-    }
-    if let Some(id) = data.logo_media_id.as_deref() {
-        ids.insert(id);
-    }
+    if let Some(id) = data.global_bg_media_id.as_deref() { ids.insert(id); }
+    if let Some(id) = data.logo_media_id.as_deref() { ids.insert(id); }
     if let Some(id) = data.audio_deck.track_id.as_deref() { ids.insert(id); }
     for id in &data.audio_deck.queue { ids.insert(id.as_str()); }
     if let Some(item) = &data.live_frozen_item {
-        if let Some(id) = item.background_media_id.as_deref() {
-            ids.insert(id);
-        }
-        if let Some(id) = item.clip_media_id.as_deref() {
-            ids.insert(id);
-        }
-        if let Some(id) = item.audio_media_id.as_deref() {
-            ids.insert(id);
-        }
+        if let Some(id) = item.background_media_id.as_deref() { ids.insert(id); }
+        if let Some(id) = item.clip_media_id.as_deref() { ids.insert(id); }
+        if let Some(id) = item.audio_media_id.as_deref() { ids.insert(id); }
         for slide in &item.slides {
             if let Some(id) = slide.background_media_id.as_deref() { ids.insert(id); }
             for el in &slide.elements {
@@ -87,16 +79,12 @@ pub(super) fn collect_referenced_media(data: &EngineData) -> Vec<MediaAsset> {
         }
         if let Some(tpl_id) = item.template_id.as_deref() {
             if let Some(tpl) = data.templates.iter().find(|t| t.id == tpl_id) {
-                if let Some(id) = tpl.background_media_id.as_deref() {
-                    ids.insert(id);
-                }
+                if let Some(id) = tpl.background_media_id.as_deref() { ids.insert(id); }
             }
         }
     }
     if let Some(tpl) = data.templates.iter().find(|t| t.id == data.active_template_id) {
-        if let Some(id) = tpl.background_media_id.as_deref() {
-            ids.insert(id);
-        }
+        if let Some(id) = tpl.background_media_id.as_deref() { ids.insert(id); }
     }
     for act in &data.active_props {
         if let Some(prop) = data.props.iter().find(|p| p.id == act.prop_id) {
@@ -117,8 +105,14 @@ pub(super) fn collect_referenced_media(data: &EngineData) -> Vec<MediaAsset> {
 }
 
 pub(super) fn build_live_update(data: &EngineData) -> LiveProjectionUpdate {
+    let active_template = data
+        .templates
+        .iter()
+        .find(|t| t.id == data.active_template_id)
+        .cloned();
     LiveProjectionUpdate {
         active_template_id: data.active_template_id.clone(),
+        active_template,
         preview_item_id: data.preview_item_id.clone(),
         preview_slide_index: data.preview_slide_index,
         live: LiveTarget {

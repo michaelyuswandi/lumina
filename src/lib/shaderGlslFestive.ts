@@ -64,9 +64,9 @@ export const FESTIVE_ENGINE_BODY: Record<string, string> = {
     float ang = atan(sp.y, sp.x);
     float rays = pow(sin(ang * 14.0 + t * 0.45) * 0.5 + 0.5, 2.6) * smoothstep(1.35, 0.15, length(sp));
     col += mix(uAccent, vec3(1.0, 0.96, 0.86), 0.45) * rays * 0.28 * uIntensity;
-    // Crisp twinkling stars in upper sky
-    float stars = pow(noise(vUv * 110.0), 16.0) * (0.6 + 0.4 * sin(t * 1.8 + vUv.x * 35.0)) * smoothstep(0.30, 0.85, vUv.y);
-    col += mix(uAccent, vec3(1.0), 0.65) * stars * 1.8 * uIntensity;
+    // Crisp twinkling drifting stars in upper sky
+    float stars = crispStars(vUv, asp, t, 16.0 * uScale, 0.06) * smoothstep(0.30, 0.85, vUv.y);
+    col += mix(uAccent, vec3(1.0), 0.65) * stars * 0.9 * uIntensity;
     // 3-depth parallax snowfall (distant fine + mid crisp + soft foreground bokeh)
     float snFar = snowLayer(vUv, asp, t, 18.0 * uScale, 0.22, 1.3) * 0.35;
     float snMid = snowLayer(vUv, asp, t, 10.5 * uScale, 0.34, 4.7) * 0.62;
@@ -84,9 +84,9 @@ export const FESTIVE_ENGINE_BODY: Record<string, string> = {
     float cld1 = fbm(vec2(vUv.x * 2.2 + t * 0.055, vUv.y * 3.6));
     float cld2 = fbm(vec2(vUv.x * 3.8 - t * 0.04, vUv.y * 5.0 + cld1 * 0.7));
     col += uColor2 * smoothstep(0.34, 0.88, cld1 * 0.55 + cld2 * 0.45) * 0.48;
-    // Twinkling night sky stars
-    float st = pow(noise(vUv * 120.0), 15.0) * (0.55 + 0.45 * sin(t * 1.5 + vUv.y * 40.0)) * smoothstep(0.18, 0.85, vUv.y);
-    col += mix(uAccent, vec3(1.0), 0.55) * st * 1.65 * uIntensity;
+    // Crisp twinkling drifting night sky stars
+    float st = crispStars(vUv, asp, t, 16.0 * uScale, 0.07) * smoothstep(0.18, 0.85, vUv.y);
+    col += mix(uAccent, vec3(1.0), 0.55) * st * 0.88 * uIntensity;
     // Radiant Star of Bethlehem with volumetric rays & anamorphic lens flare
     vec2 starPos = vec2(0.5 + sin(uAngle) * 0.14, 0.82);
     vec2 sp = (vUv - starPos) * vec2(asp, 1.0);

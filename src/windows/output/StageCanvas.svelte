@@ -22,7 +22,7 @@
     revealStep?: number; animateMotion?: boolean; canvasWidth?: number; canvasHeight?: number;
     contentMode?: ScreenContentMode; webPort?: number; htmlNav?: HtmlNavState | null;
     htmlInteractive?: boolean; htmlMirrorClicks?: boolean;
-    shaderMaxWidth?: number; shaderFps?: number;
+    shaderMaxWidth?: number; shaderFps?: number; pauseWhenHidden?: boolean;
     onHtmlMirrorClick?: (xPct: number, yPct: number) => void;
   }
 
@@ -31,7 +31,7 @@
     item = null, slide = null, transitions = null, mediaMeta = {}, revealStep = 999,
     animateMotion = false, canvasWidth = 1280, canvasHeight = 720, contentMode = "full",
     webPort = 4242, htmlNav = null, htmlInteractive = false, htmlMirrorClicks = false,
-    shaderMaxWidth = 1280, shaderFps = 60, onHtmlMirrorClick = undefined,
+    shaderMaxWidth = 1280, shaderFps = 60, pauseWhenHidden = true, onHtmlMirrorClick = undefined,
   }: Props = $props();
 
   let stageEl = $state<HTMLDivElement | null>(null);
@@ -124,7 +124,7 @@
       foregroundLoop={slide?.foregroundLoop ?? null}
       enterSpec={resolvedTx.enter} exitSpec={resolvedTx.exit} videoSettings={slide?.videoSettings ?? null}
       {mediaMeta} {stageScale} {canvasWidth} {canvasHeight} hidden={mode === "blackout"}
-      animate={animateMotion} {webPort} {htmlNav} {htmlInteractive} {htmlMirrorClicks} {onHtmlMirrorClick}
+      animate={animateMotion} {webPort} {htmlNav} {htmlInteractive} {htmlMirrorClicks} {pauseWhenHidden} {onHtmlMirrorClick}
     />
   {:else}
     {#if !playVideoBg}
@@ -163,6 +163,7 @@
         {canvasHeight}
         {shaderMaxWidth}
         {shaderFps}
+        {pauseWhenHidden}
         onMediaReady={(el) => (activeVideoEl = el)}
       />
     {/if}
@@ -205,6 +206,7 @@
               {style}
               text={effectiveText}
               videoEl={activeVideoEl}
+              {pauseWhenHidden}
               onFallback={() => (webglFallback = true)}
             />
           {:else if animateMotion || style.renderMode === "kinetic" || style.renderMode === "stage3d" || isKineticLyricTx(style.transitionType)}

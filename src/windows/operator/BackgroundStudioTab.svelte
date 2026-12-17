@@ -96,7 +96,9 @@
       const patch: Record<string, string> = {};
       for (let k = 0; k < 4 && i < needed.length; k++, i++) {
         const p = needed[i];
-        const url = renderShaderThumbSync(p);
+        const url = renderShaderThumbSync(p, (key, refreshed) => {
+          if (!cancelled) thumbs = { ...thumbs, [key]: refreshed };
+        });
         if (url) patch[p] = url;
       }
       if (Object.keys(patch).length > 0) thumbs = { ...thumbs, ...patch };

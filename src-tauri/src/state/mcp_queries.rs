@@ -58,6 +58,27 @@ impl AppState {
             .ok_or_else(|| format!("Item not found: {item_id}"))
     }
 
+    /// Resolves any internal ID (song, inline schedule item, prop, template, media, bg, macro) to a human title.
+    pub fn resolve_entity_label(&self, id: &str) -> Option<String> {
+        let key = id.trim();
+        if key.is_empty() { return None; }
+        let data = self.inner.read().ok()?;
+        if let Some(it) = data.library.iter().find(|i| i.id == key) {
+            return Some(it.title.clone());
+        }
+        for entry in &data.schedule {
+            if let Some(it) = entry.inline_item.as_ref().filter(|i| i.id == key) {
+                return Some(it.title.clone());
+            }
+        }
+        if let Some(p) = data.props.iter().find(|p| p.id == key) { return Some(p.name.clone()); }
+        if let Some(t) = data.templates.iter().find(|t| t.id == key) { return Some(t.name.clone()); }
+        if let Some(m) = data.media.iter().find(|m| m.id == key) { return Some(m.name.clone()); }
+        if let Some(b) = data.custom_backgrounds.iter().find(|b| b.id == key) { return Some(b.name.clone()); }
+        if let Some(mac) = data.action_macros.iter().find(|m| m.id == key) { return Some(mac.name.clone()); }
+        None
+    }
+
     pub fn mcp_get_schedule(&self) -> Result<Value, String> {
         let data = self.inner.read().map_err(|_| "State lock poisoned".to_string())?;
         let entries: Vec<Value> = data

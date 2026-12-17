@@ -7,9 +7,12 @@ use tauri::{AppHandle, Emitter, Manager, State};
 
 use super::ai::{load_ai_config, normalize_base};
 use super::ai_agent_context::{
-    agent_system_prompt, build_context_note, build_live_context_block, compact_result_summary,
-    format_approval_detail, is_mutating_tool, plan_tool_definition, requires_approval,
-    summarize_tool_call, truncate_tool_output, MAX_TOOL_RESULT_CHARS,
+    agent_system_prompt, build_context_note, build_live_context_block, plan_tool_definition,
+    requires_approval, is_mutating_tool, truncate_tool_output, MAX_TOOL_RESULT_CHARS,
+};
+use super::ai_agent_labels::{
+    compact_result_summary_with_state, format_approval_detail_with_state,
+    summarize_tool_call_with_state,
 };
 use super::ai_agent_stream::run_streaming_chat_turn;
 use super::broadcast_snapshot;
@@ -172,7 +175,7 @@ pub async fn run_ai_agent(
         }
 
         let mut tools = vec![plan_tool_definition()];
-        tools.extend(openai_tool_definitions(allow_live).into_iter().filter(|t| t["function"]["name"].as_str() != Some("upsert_lower_third_prop")));
+        tools.extend(openai_tool_definitions(allow_live));
 
         let mut convo: Vec<Value> = vec![json!({ "role": "system", "content": agent_system_prompt(allow_live, &context_block) })];
         for m in messages.into_iter().rev().take(16).collect::<Vec<_>>().into_iter().rev() {
@@ -235,9 +238,10 @@ pub async fn run_ai_agent(
 
                 step_seq += 1;
                 let step_id = format!("step-{step_seq}");
-                let (summary, arg_detail) = summarize_tool_call(fname, &args);
+                let state_ref = app_c.state::<AppState>();
+                let (summary, arg_detail) = summarize_tool_call_with_state(&state_ref, fname, &args);
                 if requires_approval(fname, &args) {
-                    let app_detail = format_approval_detail(fname, &args);
+                    let app_detail = format_approval_detail_with_state(&state_ref, fname, &args);
                     if !wait_for_approval(&app_c, &agent_hub, &run_id, &step_id, fname, &summary, &app_detail) {
                         let log = AgentStepLog { step_id, tool: fname.into(), status: "denied".into(), summary: format!("{summary} (Ditolak)"), detail: Some(app_detail) };
                         steps.push(log.clone());
@@ -253,7 +257,7 @@ pub async fn run_ai_agent(
                 let (status, content_str, done_detail) = match dispatch_tool_call(&app_c, fname, &args, allow_live) {
                     Ok(v) => {
                         if is_mutating_tool(fname) { mutated = true; }
-                        let hint = compact_result_summary(fname, &v);
+                        let hint = compact_result_summary_with_state(&state_ref, fname, &v);
                         if let Some(ref h) = hint { hints.push(h.clone()); }
                         let safe_json = truncate_tool_output(serde_json::to_string(&v).unwrap_or_else(|_| "{}".into()), MAX_TOOL_RESULT_CHARS);
                         let det = hint.map(|h| format!("Args: {arg_detail}\nHasil: {h}")).unwrap_or_else(|| format!("Args: {arg_detail}"));

@@ -6,11 +6,13 @@
   import { fontStack, mediaUrl } from "../../lib/ipc";
   import { createDefaultElement, maxRevealStep } from "../../lib/presentationTypes";
   import { observeResize } from "../../lib/resizePool";
+  import { isStrokeOnlyShape, SHAPE_CATALOG, type ExtendedShapeKind } from "../../lib/shapeSvg";
   import { presetBgStyle, resolveItemStyle } from "../../lib/style";
   import type { ElementKind, PresentationItem, ProjectionSnapshot, Slide, SlideElement } from "../../lib/types";
   import ShaderBgCanvas from "../output/ShaderBgCanvas.svelte";
   import SlideElementsLayer from "../output/SlideElementsLayer.svelte";
   import StageCanvas from "../output/StageCanvas.svelte";
+  import CanvasContextMenu from "./presentation/CanvasContextMenu.svelte";
   import CanvasHandles from "./presentation/CanvasHandles.svelte";
   import CanvasToolbar from "./presentation/CanvasToolbar.svelte";
 
@@ -27,6 +29,11 @@
     onUpdateElements: (updater: (els: SlideElement[]) => SlideElement[], recordHistory?: boolean) => void;
     onCommitSnapshot: () => void;
     onUpdateSlide: (patch: Partial<Slide>) => void;
+    onApplyBgToAll?: () => void;
+    onDuplicateElements?: () => void;
+    onDeleteElements?: () => void;
+    onGroup?: () => void;
+    onUngroup?: () => void;
     onAlign: (mode: AlignMode) => void;
     onDistribute: (mode: DistributeMode) => void;
     onZoomChange: (pct: number) => void;
@@ -36,26 +43,19 @@
 
   let {
     snapshot, deck, slide, selectedElIds, zoomPct, showSafeGuides, stepPreviewOverride = null,
-    onSelectEls, onAddElement, onUpdateElements, onCommitSnapshot,
-    onUpdateSlide, onAlign, onDistribute, onZoomChange, onToggleSafeGuides, onDropFiles,
+    onSelectEls, onAddElement, onUpdateElements, onCommitSnapshot, onUpdateSlide,
+    onApplyBgToAll, onDuplicateElements, onDeleteElements, onGroup, onUngroup,
+    onAlign, onDistribute, onZoomChange, onToggleSafeGuides, onDropFiles,
   }: Props = $props();
 
-  let centerPane = $state<HTMLDivElement | null>(null);
-  let stageBox = $state<HTMLDivElement | null>(null);
-  let fitWidth = $state(800);
-  let stageScale = $state(1);
-  let previewPlaying = $state(false);
-  let previewStep = $state(999);
+  let centerPane = $state<HTMLDivElement | null>(null), stageBox = $state<HTMLDivElement | null>(null);
+  let fitWidth = $state(800), stageScale = $state(1);
+  let previewPlaying = $state(false), previewStep = $state(999);
   let previewTimer: ReturnType<typeof setInterval> | null = null;
-  let guideX = $state<number | null>(null);
-  let guideY = $state<number | null>(null);
-  let rotatingDeg = $state<number | null>(null);
-  let marquee = $state<RectPct | null>(null);
-  let editingElId = $state<string | null>(null);
-  let editingText = $state("");
-  let spacePanning = $state(false);
-  let isPanning = $state(false);
-  let showScriptureModal = $state(false);
+  let guideX = $state<number | null>(null), guideY = $state<number | null>(null), rotatingDeg = $state<number | null>(null);
+  let marquee = $state<RectPct | null>(null), editingElId = $state<string | null>(null), editingText = $state("");
+  let spacePanning = $state(false), isPanning = $state(false), showScriptureModal = $state(false);
+  let ctxMenu = $state<{ x: number; y: number } | null>(null);
 
   let slideStyle = $derived(resolveItemStyle(deck, snapshot, slide));
   let bgUrl = $derived(mediaUrl(slideStyle.bgAsset?.id));
@@ -66,127 +66,110 @@
   onMount(() => {
     const updateSizes = () => {
       if (centerPane && centerPane.clientWidth > 0 && centerPane.clientHeight > 0) {
-        const availW = Math.max(240, centerPane.clientWidth - 36);
-        const availH = Math.max(135, centerPane.clientHeight - 36);
-        fitWidth = Math.min(availW, Math.floor((availH * 16) / 9), 1120);
+        fitWidth = Math.min(Math.max(240, centerPane.clientWidth - 36), Math.floor((Math.max(135, centerPane.clientHeight - 36) * 16) / 9), 1120);
       }
-      if (stageBox && stageBox.clientWidth > 0 && stageBox.clientHeight > 0) {
-        stageScale = Math.min(stageBox.clientWidth / 1280, stageBox.clientHeight / 720);
-      }
+      if (stageBox && stageBox.clientWidth > 0 && stageBox.clientHeight > 0) stageScale = Math.min(stageBox.clientWidth / 1280, stageBox.clientHeight / 720);
     };
     updateSizes();
     const stop1 = centerPane ? observeResize(centerPane, updateSizes) : () => {};
     const stop2 = stageBox ? observeResize(stageBox, updateSizes) : () => {};
-    void getCurrentWebview().onDragDropEvent((ev) => {
-      if (ev.payload.type === "drop" && ev.payload.paths.length > 0) onDropFiles?.(ev.payload.paths);
-    }).then((fn) => { unlistenDrop = fn; }).catch(() => {});
+    void getCurrentWebview().onDragDropEvent((ev) => { if (ev.payload.type === "drop" && ev.payload.paths.length > 0) onDropFiles?.(ev.payload.paths); }).then((fn) => { unlistenDrop = fn; }).catch(() => {});
     return () => { stop1(); stop2(); };
   });
 
-  onDestroy(() => {
-    if (previewTimer) clearInterval(previewTimer);
-    unlistenDrop?.();
-  });
+  onDestroy(() => { if (previewTimer) clearInterval(previewTimer); unlistenDrop?.(); });
 
-  function addEl(kind: ElementKind) {
-    const z = (slide.elements?.length ?? 0) + 1;
-    const el = createDefaultElement(kind, z);
-    if (kind === "image") {
-      const firstImg = snapshot.media.find((m) => m.kind === "bgImage" || m.kind === "logo" || m.mime.startsWith("image/"));
-      if (firstImg) el.mediaId = firstImg.id;
+  function addEl(kind: ElementKind, shapeKind?: ExtendedShapeKind) {
+    const el = createDefaultElement(kind, (slide.elements?.length ?? 0) + 1);
+    if (kind === "shape" && shapeKind) {
+      const spec = SHAPE_CATALOG.find((s) => s.id === shapeKind);
+      el.shapeKind = shapeKind;
+      if (spec?.w) { el.wPct = spec.w; el.xPct = Math.round((100 - spec.w) / 2); }
+      if (spec?.h) { el.hPct = spec.h; el.yPct = Math.round((100 - spec.h) / 2); }
+      if (shapeKind === "line" || isStrokeOnlyShape(shapeKind)) { el.strokeColor = "#f8fafc"; el.strokeWidthPx = 4; el.fillColor = "transparent"; }
+    } else if (kind === "image") {
+      const m = snapshot.media.find((x) => x.kind === "bgImage" || x.kind === "logo" || x.mime.startsWith("image/"));
+      if (m) el.mediaId = m.id;
     } else if (kind === "video") {
-      const firstVid = snapshot.media.find((m) => m.kind === "clipVideo" || m.kind === "bgVideo" || m.mime.startsWith("video/"));
-      if (firstVid) el.mediaId = firstVid.id;
+      const m = snapshot.media.find((x) => x.kind === "clipVideo" || x.kind === "bgVideo" || x.mime.startsWith("video/"));
+      if (m) el.mediaId = m.id;
     }
-    onAddElement(el);
-    onSelectEls([el.id]);
+    onAddElement(el); onSelectEls([el.id]);
   }
 
   function toggleMotionPreview() {
     if (previewTimer) { clearInterval(previewTimer); previewTimer = null; }
     if (previewPlaying) { previewPlaying = false; previewStep = 999; return; }
     const maxS = maxRevealStep(slide);
-    previewPlaying = true;
-    previewStep = 0;
-    if (maxS === 0) {
-      previewTimer = setTimeout(() => { previewPlaying = false; previewStep = 999; }, 1600) as unknown as ReturnType<typeof setInterval>;
-      return;
-    }
+    previewPlaying = true; previewStep = 0;
+    if (maxS === 0) { previewTimer = setTimeout(() => { previewPlaying = false; previewStep = 999; }, 1600) as unknown as ReturnType<typeof setInterval>; return; }
     let cur = 0;
     previewTimer = setInterval(() => {
       cur += 1;
-      if (cur > maxS) {
-        if (previewTimer) clearInterval(previewTimer);
-        previewTimer = null; previewPlaying = false; previewStep = 999;
-      } else previewStep = cur;
+      if (cur > maxS) { if (previewTimer) clearInterval(previewTimer); previewTimer = null; previewPlaying = false; previewStep = 999; }
+      else previewStep = cur;
     }, 950);
   }
 
   function startInlineEdit(el: SlideElement) {
-    if (el.kind !== "text") return;
-    editingElId = el.id;
-    editingText = el.text;
+    if (el.kind !== "text" && !(el.kind === "shape" && el.shapeKind !== "line" && el.shapeKind !== "lineArrow")) return;
+    editingElId = el.id; editingText = el.text ?? "";
   }
 
   function commitInlineEdit() {
     if (!editingElId) return;
-    const targetId = editingElId, nextTxt = editingText;
-    editingElId = null;
-    onUpdateElements((els) => els.map((e) => (e.id === targetId ? { ...e, text: nextTxt } : e)), true);
+    const id = editingElId, txt = editingText; editingElId = null;
+    onUpdateElements((els) => els.map((e) => (e.id === id ? { ...e, text: txt } : e)), true);
   }
 
   function handlePanePan(e: PointerEvent) {
     if (!spacePanning || zoomPct <= 0 || !centerPane || e.button !== 0) return false;
-    e.preventDefault(); e.stopPropagation();
-    isPanning = true;
+    e.preventDefault(); e.stopPropagation(); isPanning = true;
     const sx = e.clientX, sy = e.clientY, sl = centerPane.scrollLeft, st = centerPane.scrollTop;
-    const onMove = (mv: PointerEvent) => {
-      if (!centerPane) return;
-      centerPane.scrollLeft = sl - (mv.clientX - sx);
-      centerPane.scrollTop = st - (mv.clientY - sy);
-    };
+    const onMove = (mv: PointerEvent) => { if (centerPane) { centerPane.scrollLeft = sl - (mv.clientX - sx); centerPane.scrollTop = st - (mv.clientY - sy); } };
     const onUp = () => { isPanning = false; window.removeEventListener("pointermove", onMove); window.removeEventListener("pointerup", onUp); };
-    window.addEventListener("pointermove", onMove);
-    window.addEventListener("pointerup", onUp);
+    window.addEventListener("pointermove", onMove); window.addEventListener("pointerup", onUp);
     return true;
   }
 
   function handleMarquee(e: PointerEvent) {
     if (handlePanePan(e) || e.button !== 0 || previewPlaying) return;
-    commitInlineEdit();
-    const interactive = (slide.elements ?? []).filter((el) => !el.hidden && !el.locked);
-    runMarqueePointer(e, stageBox, interactive, (b) => (marquee = b), onSelectEls);
+    commitInlineEdit(); ctxMenu = null;
+    runMarqueePointer(e, stageBox, (slide.elements ?? []).filter((el) => !el.hidden && !el.locked), (b) => (marquee = b), onSelectEls);
+  }
+
+  function groupOrSelfIds(el: SlideElement): string[] {
+    if (!el.groupId) return [el.id];
+    const members = (slide.elements ?? []).filter((x) => !x.hidden && !x.locked && x.groupId === el.groupId).map((x) => x.id);
+    return members.length > 0 ? members : [el.id];
   }
 
   function handleMove(e: PointerEvent, el: SlideElement) {
     if (handlePanePan(e) || editingElId === el.id || e.button !== 0) return;
-    e.stopPropagation(); e.preventDefault();
+    e.stopPropagation(); e.preventDefault(); ctxMenu = null;
     let activeIds = selectedElIds;
-    if (e.shiftKey) {
-      activeIds = activeIds.includes(el.id) ? activeIds.filter((id) => id !== el.id) : [...activeIds, el.id];
-      onSelectEls(activeIds); return;
-    }
-    if (!activeIds.includes(el.id)) { activeIds = [el.id]; onSelectEls(activeIds); }
+    if (e.shiftKey) { onSelectEls(activeIds.includes(el.id) ? activeIds.filter((id) => id !== el.id) : [...activeIds, el.id]); return; }
+    if (!activeIds.includes(el.id)) { activeIds = groupOrSelfIds(el); onSelectEls(activeIds); }
     runMovePointer(e, stageBox, el, activeIds, slide.elements ?? [], onCommitSnapshot, (gx, gy) => { guideX = gx; guideY = gy; }, onUpdateElements);
   }
 
-  function handleResize(e: PointerEvent, el: SlideElement, handle: ResizeHandle) {
-    e.stopPropagation(); e.preventDefault();
-    runResizePointer(e, stageBox, el, handle, onCommitSnapshot, onUpdateElements);
+  function openContextMenu(e: MouseEvent, el: SlideElement) {
+    e.preventDefault(); e.stopPropagation();
+    if (!selectedElIds.includes(el.id)) onSelectEls(groupOrSelfIds(el));
+    ctxMenu = { x: Math.min(e.clientX, window.innerWidth - 190), y: Math.min(e.clientY, window.innerHeight - 250) };
   }
 
-  function handleRotate(e: PointerEvent, el: SlideElement) {
-    e.stopPropagation(); e.preventDefault();
-    runRotatePointer(e, stageBox, el, onCommitSnapshot, (d) => (rotatingDeg = d), onUpdateElements);
+  function zOrderSelected(toFront: boolean) {
+    const all = slide.elements ?? [], sel = new Set(selectedElIds);
+    const edge = toFront ? all.reduce((m, e) => Math.max(m, e.zIndex ?? 0), 1) + 1 : Math.max(0, all.reduce((m, e) => Math.min(m, e.zIndex ?? 1), 1) - 1);
+    onUpdateElements((els) => els.map((e) => (sel.has(e.id) ? { ...e, zIndex: edge } : e)), true);
   }
 
+  function handleResize(e: PointerEvent, el: SlideElement, h: ResizeHandle) { e.stopPropagation(); e.preventDefault(); runResizePointer(e, stageBox, el, h, onCommitSnapshot, onUpdateElements); }
+  function handleRotate(e: PointerEvent, el: SlideElement) { e.stopPropagation(); e.preventDefault(); runRotatePointer(e, stageBox, el, onCommitSnapshot, (d) => (rotatingDeg = d), onUpdateElements); }
   function onWinKey(e: KeyboardEvent, down: boolean) {
     const tag = (e.target as HTMLElement | null)?.tagName;
-    if (tag === "TEXTAREA" || tag === "INPUT" || tag === "SELECT") return;
-    if (e.code === "Space" && zoomPct > 0) {
-      if (down) e.preventDefault();
-      spacePanning = down;
-    }
+    if (tag !== "TEXTAREA" && tag !== "INPUT" && tag !== "SELECT" && e.code === "Space" && zoomPct > 0) { if (down) e.preventDefault(); spacePanning = down; }
   }
 </script>
 
@@ -194,9 +177,9 @@
 
 <div class="canvas-pane">
   <CanvasToolbar
-    {slide} media={snapshot.media} selectedCount={selectedElIds.length} {zoomPct} {showSafeGuides} {previewPlaying}
+    {slide} media={snapshot.media} customBackgrounds={snapshot.customBackgrounds ?? []} selectedCount={selectedElIds.length} {zoomPct} {showSafeGuides} {previewPlaying}
     onAddEl={addEl} onOpenScripture={() => (showScriptureModal = true)}
-    {onUpdateSlide} {onAlign} {onDistribute} {onZoomChange} {onToggleSafeGuides} onToggleMotionPreview={toggleMotionPreview}
+    {onUpdateSlide} {onApplyBgToAll} {onAlign} {onDistribute} {onZoomChange} {onToggleSafeGuides} onToggleMotionPreview={toggleMotionPreview}
   />
 
   <div bind:this={centerPane} class="canvas-center" class:scrollable={zoomPct > 0} class:pan-ready={spacePanning && zoomPct > 0} class:panning={isPanning}>
@@ -207,7 +190,7 @@
         <div class="edit-bg bg-preset-{slideStyle.bgPreset}" style:background={presetBgStyle(slideStyle.bgPreset)}>
           {#if bgUrl && bgIsVideo}<video class="bg-el" src={bgUrl} autoplay loop muted playsinline style:object-fit={slideStyle.bgFit}></video>
           {:else if bgUrl}<img class="bg-el" src={bgUrl} alt="" style:object-fit={slideStyle.bgFit} />
-          {:else if slideStyle.bgPreset.startsWith("shader:")}<ShaderBgCanvas preset={slideStyle.bgPreset} />{/if}
+          {:else if slideStyle.bgPreset.startsWith("shader:")}<ShaderBgCanvas preset={slideStyle.bgPreset} maxWidth={640} targetFps={24} />{/if}
           {#if slideStyle.scrimOpacity > 0}<div class="edit-scrim" style:opacity={slideStyle.scrimOpacity}></div>{/if}
         </div>
         <div class="vport">
@@ -219,8 +202,9 @@
                 <textarea
                   class="wysiwyg-ta"
                   style:left="{ed.xPct}%" style:top="{ed.yPct}%" style:width="{ed.wPct}%" style:height="{ed.hPct}%"
-                  style:font-family={fontStack(ed.fontFamily)} style:font-size="{ed.fontSizePx}px" style:font-weight={ed.fontWeight}
-                  style:color={ed.color} style:text-align={ed.align} style:background={ed.bgColor ?? "rgba(15,23,42,0.45)"}
+                  style:font-family={fontStack(ed.fontFamily)} style:font-size="{ed.fontSizePx || 28}px" style:font-weight={ed.fontWeight || 600}
+                  style:color={ed.color || "#ffffff"} style:text-align={ed.kind === "shape" ? "center" : ed.align}
+                  style:background={ed.kind === "shape" ? "rgba(15,23,42,0.68)" : (ed.bgColor ?? "rgba(15,23,42,0.45)")}
                   style:border-radius="{ed.borderRadiusPx ?? 10}px" style:padding="{ed.paddingPx ?? 12}px"
                   bind:value={editingText}
                   onpointerdown={(e) => e.stopPropagation()} onclick={(e) => e.stopPropagation()} onblur={commitInlineEdit}
@@ -244,6 +228,7 @@
             style:pointer-events={el.locked ? "none" : "auto"}
             role="button" tabindex="0"
             onpointerdown={(e) => { if (!el.locked) handleMove(e, el); }}
+            oncontextmenu={(e) => { if (!el.locked) openContextMenu(e, el); }}
             ondblclick={(e) => { e.stopPropagation(); if (!el.locked) startInlineEdit(el); }}
             onkeydown={(e) => { if (e.key === "Enter" && !el.locked) onSelectEls([el.id]); }}
           >
@@ -258,15 +243,22 @@
   </div>
 </div>
 
+{#if ctxMenu}
+  {@const selEls = (slide.elements ?? []).filter((x) => selectedElIds.includes(x.id))}
+  <CanvasContextMenu
+    x={ctxMenu.x} y={ctxMenu.y} selectedCount={selEls.length}
+    canGroup={selEls.length >= 2} canUngroup={selEls.some((x) => Boolean(x.groupId))} isLocked={selEls.every((x) => Boolean(x.locked))}
+    onDuplicate={() => onDuplicateElements?.()} onBringFront={() => zOrderSelected(true)} onSendBack={() => zOrderSelected(false)}
+    onGroup={() => onGroup?.()} onUngroup={() => onUngroup?.()}
+    onToggleLock={() => { const s = new Set(selectedElIds); onUpdateElements((els) => els.map((e) => (s.has(e.id) ? { ...e, locked: !e.locked } : e)), true); }}
+    onHide={() => { const s = new Set(selectedElIds); onUpdateElements((els) => els.map((e) => (s.has(e.id) ? { ...e, hidden: true } : e)), true); onSelectEls([]); }}
+    onDelete={() => onDeleteElements?.()} onClose={() => (ctxMenu = null)}
+  />
+{/if}
+
 {#if showScriptureModal}
   {#await import("./presentation/ScriptureInsertModal.svelte") then { default: ScriptureInsertModal }}
-    <ScriptureInsertModal
-      onInsertElements={(newEls) => {
-        onUpdateElements((els) => [...els, ...newEls], true);
-        onSelectEls(newEls.map((e) => e.id));
-      }}
-      onClose={() => (showScriptureModal = false)}
-    />
+    <ScriptureInsertModal onInsertElements={(newEls) => { onUpdateElements((els) => [...els, ...newEls], true); onSelectEls(newEls.map((e) => e.id)); }} onClose={() => (showScriptureModal = false)} />
   {/await}
 {/if}
 
@@ -287,8 +279,9 @@
   .safe-80 { inset: 10%; border: 1px dashed rgba(251, 191, 36, 0.35); }
   .safe-cx { top: 50%; left: 48%; right: 48%; height: 1px; background: rgba(255,255,255,0.28); }
   .safe-cy { left: 50%; top: 47%; bottom: 47%; width: 1px; background: rgba(255,255,255,0.28); }
-  .guide-v { position: absolute; top: 0; bottom: 0; width: 1px; background: #22d3ee; pointer-events: none; z-index: 8; }
-  .guide-h { position: absolute; left: 0; right: 0; height: 1px; background: #22d3ee; pointer-events: none; z-index: 8; }
+  .guide-v, .guide-h { position: absolute; background: #22d3ee; pointer-events: none; z-index: 8; }
+  .guide-v { top: 0; bottom: 0; width: 1px; }
+  .guide-h { left: 0; right: 0; height: 1px; }
   .marquee { position: absolute; border: 1px solid #38bdf8; background: rgba(56, 189, 248, 0.14); pointer-events: none; z-index: 15; }
   .hit-box { position: absolute; border: 1px dashed rgba(255,255,255,0.16); cursor: move; }
   .hit-box:hover { border-color: rgba(59, 130, 246, 0.6); }

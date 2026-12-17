@@ -20,9 +20,34 @@ pub fn build_live_context_block(state: &AppState) -> String {
         if let Some(pid) = st["previewItemId"].as_str() {
             let ptitle = st["previewTitle"].as_str().unwrap_or("(unknown)");
             let pidx = st["previewSlideIndex"].as_u64().unwrap_or(0);
-            lines.push(format!(
-                "- Active Preview: \"{ptitle}\" (itemId: `{pid}`, slideIndex: {pidx})"
-            ));
+            if let Ok(item) = state.mcp_get_item(pid) {
+                let bg_info = if let Some(mid) = item.background_media_id.as_deref() {
+                    format!("mediaBg:{mid}")
+                } else {
+                    format!("bg:{}", item.background_preset)
+                };
+                lines.push(format!(
+                    "- Active Preview: \"{ptitle}\" (itemId: `{pid}`, slideIndex: {pidx}, slides: {}, {bg_info})",
+                    item.slides.len()
+                ));
+                let slide_notes: Vec<String> = item
+                    .slides
+                    .iter()
+                    .take(8)
+                    .enumerate()
+                    .map(|(i, s)| {
+                        let first = s.lines.lines().next().unwrap_or("").trim();
+                        format!("{}:[{}] \"{}\"", i + 1, s.label, truncate_str(first, 32))
+                    })
+                    .collect();
+                if !slide_notes.is_empty() {
+                    lines.push(format!("  Preview Slides: {}", slide_notes.join(" | ")));
+                }
+            } else {
+                lines.push(format!(
+                    "- Active Preview: \"{ptitle}\" (itemId: `{pid}`, slideIndex: {pidx})"
+                ));
+            }
         } else {
             lines.push("- Active Preview: none".into());
         }
@@ -60,7 +85,34 @@ pub fn build_live_context_block(state: &AppState) -> String {
 
     if let Ok(media) = state.mcp_list_media(None) {
         let count = media["count"].as_u64().unwrap_or(0);
-        lines.push(format!("- Media Library: {count} asset(s)"));
+        let bg_assets: Vec<String> = media["media"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter(|m| matches!(m["kind"].as_str(), Some("bgVideo" | "bgImage")))
+            .take(8)
+            .map(|m| format!("{} (`{}`/{})", m["name"].as_str().unwrap_or(""), m["id"].as_str().unwrap_or(""), m["kind"].as_str().unwrap_or("")))
+            .collect();
+        if bg_assets.is_empty() {
+            lines.push(format!("- Media Library: {count} asset(s)"));
+        } else {
+            lines.push(format!("- Media Library ({count} total, sample BGs): {}", bg_assets.join(", ")));
+        }
+    }
+
+    if let Ok(snap) = state.snapshot() {
+        if !snap.custom_backgrounds.is_empty() {
+            let bgs: Vec<String> = snap
+                .custom_backgrounds
+                .iter()
+                .take(12)
+                .map(|b| {
+                    let eng = b.preset.strip_prefix("shader:").unwrap_or(&b.preset).split('?').next().unwrap_or("");
+                    format!("\"{}\" (`{}`, {}/{eng})", b.name, b.id, b.category)
+                })
+                .collect();
+            lines.push(format!("- Saved Custom Backgrounds ({}): {}", snap.custom_backgrounds.len(), bgs.join(", ")));
+        }
     }
 
     if let Ok(sch) = state.mcp_get_schedule() {
@@ -93,92 +145,23 @@ pub fn agent_system_prompt(allow_live: bool, context_block: &str) -> String {
     format!(
         "You are Lumina AI Agent, an autonomous church presentation assistant inside Lumina.\n\
         You control Lumina directly via the provided tools.\n\n\
-        CURRENT APP STATE (live snapshot at turn start — use these IDs directly when the operator refers to \"this song\", \"current slide\", \"schedule\", etc.):\n\
+        CURRENT APP STATE (live snapshot at turn start — use these IDs directly without redundant reads):\n\
         {context_block}\n\n\
         AGENTIC WORKFLOW:\n\
-        1) INSPECT & RESOLVE: Use the snapshot above first. Only call read tools (`get_song`, `list_songs`, `list_media`, `list_templates`, `get_fx_catalog`) when you need details not shown above. If a user request is genuinely ambiguous (e.g., multiple matching songs or destructive intent without clear target), ask 1 concise clarifying question instead of guessing.\n\
-        2) PLAN: For any multi-step request (2+ actions), call `set_task_plan` first with 2-6 clear tasks (`in_progress` on active task, `pending` on others) and update statuses (`done`/`failed`) as you progress.\n\
-        3) NARRATE BRIEFLY: Before calling tools on non-trivial steps, you may include a 1-sentence note explaining what you're doing so the operator can follow your reasoning.\n\
-        4) EXECUTE & SELF-CORRECT: If a tool returns an error or invalid-argument message, read the error, fix the parameters, and retry rather than giving up. For song lyrics use [V1], [PC], [C], [B] headers separated by blank lines. For whole-service schedule building prefer `build_schedule_from_list` and `auto_match_backgrounds`. Call `get_fx_catalog` before creating custom shaders/motion FX. Use `upsert_prop` for lower-thirds, timers, QR codes, and logos.\n\
+        1) MINIMIZE READS: Use the snapshot above first. Do NOT call `list_custom_backgrounds`, `list_media`, or `get_song` if the snapshot already gives what you need, and NEVER re-call `get_song` to verify after `upsert_song` or `set_motion_fx` returns `ok: true`. Only call `get_fx_catalog` if you need exact engine IDs/descriptions. If a request is genuinely ambiguous, ask 1 concise question.\n\
+        2) PLAN: For multi-step requests (3+ actions), call `set_task_plan` once with 2-5 short Indonesian tasks and update on completion.\n\
+        3) LYRICS & PRESENTATION: Use `[V1]`, `[PC]`, `[C]`, `[B]` headers separated by blank lines in `upsert_song`. For schedule building use `build_schedule_from_list` + `auto_match_backgrounds`. For `upsert_presentation`, use structured `SlideElement[]` layouts and consistent backgrounds.\n\
+        4) MOTION BACKGROUND CURATION (IMPORTANT):\n\
+           - First check if an existing Saved Custom Background or `bgVideo` in Media Library already fits the song's mood & tempo; reuse it via `set_motion_fx` if it fits.\n\
+           - If creating a new motion background, call `get_fx_catalog` (check `recommendedByMood` and `[slow/upbeat]` tags) then call `save_custom_background` ONCE with `applyToItemId`, `textColor`, and `scrimOpacity` (it automatically applies them to the song).\n\
+           - Match mood strictly:\n\
+             * Slow/Solemn/Silent Worship (e.g. Di Malam Sunyi Bergema, Malam Kudus, doa/salib): use serene engines (`sacredNightSky`, `angelicVeil`, `celestialCathedral`, `candlelightGlow`, `candleSanctuary`, `bethlehemStar`, `paintedHill`, `livingWater`, `aurora`), slow speed (`0.35`–`0.52`), deep dark `c1` (`#030714`–`#12080a`), muted `c2`, `dim: 0.14–0.24`, `blur: 2–4`, `scrimOpacity: 0.25–0.38`. NEVER pick chaotic/party engines (`festiveConfetti`, `christmasTreeTiles`, `christmasOrnaments`, `neonFrames`) for silent/solemn songs.\n\
+             * Upbeat Praise / Joyful Celebration (e.g. Hai Mari Berhimpun, Sungai Sukacita): use energetic engines (`royalJubilee`, `triumphBurst`, `gloriaStarburst`, `goldSparkle`, `lightRings`), `speed: 0.72–0.92`, `dim: 0.12–0.18`, `blur: 1–3`, `scrimOpacity: 0.22–0.32`.\n\
+           - Pair `set_motion_fx` cleanly: for slow worship use `renderMode: \"kinetic\"`, `transitionType: \"wordBlur\"` or `\"blurRise\"`, `textFinish: \"glow\"`, `exitStyle: \"blurOut\"`, `idleMotion: \"none\"` or subtle `\"float\"`; for upbeat praise use `\"wordRise\"` or `\"kineticSplit\"`.\n\
         5) SAFETY: Live control is currently {}. Never disturb live output unless explicitly asked.\n\
-        6) VERIFY & SUMMARIZE: After completing edits, confirm what actually changed (exact titles/counts) in a concise reply in the user's language (Indonesian or English).",
+        6) CONCISE SUMMARY: Confirm exact song/item titles and changes in natural Indonesian (or user's language) without dumping raw hash IDs.",
         if allow_live { "ENABLED (sensitive actions require operator approval)" } else { "DISABLED (Prep Only)" }
     )
-}
-
-pub fn summarize_tool_call(tool: &str, args: &Value) -> (String, String) {
-    let short = if let Some(t) = args.get("title").and_then(Value::as_str) {
-        format!("{tool}: {t}")
-    } else if let Some(n) = args.get("name").and_then(Value::as_str) {
-        format!("{tool}: {n}")
-    } else if let Some(r) = args.get("reference").and_then(Value::as_str) {
-        format!("{tool}: {r}")
-    } else if let Some(q) = args.get("query").and_then(Value::as_str) {
-        format!("{tool}: \"{q}\"")
-    } else if let Some(a) = args.get("action").and_then(Value::as_str) {
-        if let Some(id) = args.get("itemId").or_else(|| args.get("propId")).and_then(Value::as_str) {
-            format!("{tool} ({a}: {id})")
-        } else if let Some(m) = args.get("mode").and_then(Value::as_str) {
-            format!("{tool} ({a}: {m})")
-        } else {
-            format!("{tool} ({a})")
-        }
-    } else if let Some(id) = args.get("itemId").and_then(Value::as_str) {
-        format!("{tool}: {id}")
-    } else {
-        tool.to_string()
-    };
-
-    let detail = serde_json::to_string(args).unwrap_or_else(|_| "{}".into());
-    let detail_trim = truncate_str(&detail, 260);
-    (short, detail_trim)
-}
-
-pub fn format_approval_detail(tool: &str, args: &Value) -> String {
-    match tool {
-        "control_live" => {
-            let act = args["action"].as_str().unwrap_or("live");
-            let mut parts = vec![format!("action={act}")];
-            if let Some(id) = args["itemId"].as_str() { parts.push(format!("item={id}")); }
-            if let Some(idx) = args["slideIndex"].as_u64() { parts.push(format!("slide={}", idx + 1)); }
-            if let Some(m) = args["mode"].as_str() { parts.push(format!("mode={m}")); }
-            if let Some(open) = args["open"].as_bool() { parts.push(format!("open={open}")); }
-            parts.join(", ")
-        }
-        "control_prop" => {
-            let act = args["action"].as_str().unwrap_or("prop");
-            let id = args["propId"].as_str().unwrap_or("all");
-            format!("action={act}, target={id}")
-        }
-        "manage_library" => {
-            let act = args["action"].as_str().unwrap_or("manage");
-            let target = args["itemId"]
-                .as_str()
-                .or_else(|| args["collectionName"].as_str())
-                .unwrap_or("-");
-            format!("action={act}, target={target}")
-        }
-        "build_schedule_from_list" => "clearExisting=true (akan mengganti jadwal saat ini)".into(),
-        _ => summarize_tool_call(tool, args).1,
-    }
-}
-
-pub fn compact_result_summary(tool: &str, val: &Value) -> Option<String> {
-    let id = val.get("id").or_else(|| val.get("itemId")).or_else(|| val.get("propId")).and_then(Value::as_str);
-    let title = val.get("title").or_else(|| val.get("name")).and_then(Value::as_str);
-    if let Some(id) = id {
-        return Some(match title {
-            Some(t) => format!("{tool} -> `{id}` (\"{t}\")"),
-            None => format!("{tool} -> `{id}`"),
-        });
-    }
-    if let Some(cnt) = val.get("count").or_else(|| val.get("matchedCount")).or_else(|| val.get("updated")).and_then(Value::as_u64) {
-        return Some(format!("{tool} -> {cnt} item"));
-    }
-    if val.get("ok").and_then(Value::as_bool) == Some(true) {
-        return Some(format!("{tool} -> ok"));
-    }
-    None
 }
 
 pub fn truncate_tool_output(raw: String, max_chars: usize) -> String {
@@ -236,7 +219,7 @@ pub fn plan_tool_definition() -> Value {
 
 pub fn requires_approval(tool: &str, args: &Value) -> bool {
     match tool {
-        "control_live" => true,
+        "control_live" | "control_stage" | "control_audio" | "control_video" | "trigger_luxora_cue" | "execute_macro" | "delete_custom_background" => true,
         "control_prop" => matches!(args.get("action").and_then(Value::as_str), Some("show" | "toggle" | "clear_all" | "delete")),
         "manage_library" => matches!(args.get("action").and_then(Value::as_str), Some("delete" | "delete_collection")),
         "build_schedule_from_list" => args.get("clearExisting").and_then(Value::as_bool).unwrap_or(false),
@@ -249,7 +232,9 @@ pub fn is_mutating_tool(tool: &str) -> bool {
         tool,
         "set_task_plan" | "list_songs" | "get_song" | "search_bible" | "get_schedule"
             | "get_live_status" | "list_templates" | "list_media" | "list_screens"
-            | "list_props" | "get_fx_catalog" | "control_live"
+            | "list_props" | "get_fx_catalog" | "list_custom_backgrounds" | "list_macros"
+            | "get_luxora_status" | "select_preview" | "control_live" | "control_stage"
+            | "control_audio" | "control_video" | "trigger_luxora_cue" | "execute_macro"
     )
 }
 

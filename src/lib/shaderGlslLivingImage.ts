@@ -19,9 +19,8 @@ export const LIVING_IMAGE_GLSL = `
       float sn = snowLayer(vUv, asp, t, 7.5, 0.24, 1.0) * 0.55 + snowLayer(vUv, asp, t, 14.0, 0.38, 3.0) * 0.32;
       col += mix(uAccent, vec3(1.0), 0.65) * sn * uIntensity;
     } else if (uMotion >= 1.5 && uMotion < 2.5) {
-      float dust1 = pow(noise(vUv * 45.0 + vec2(t * 0.16, -t * 0.22)), 11.0) * 3.2;
-      float dust2 = pow(noise(vUv * 75.0 - vec2(t * 0.12, t * 0.18)), 13.0) * 2.5;
-      col += mix(uAccent, vec3(1.0, 0.94, 0.78), 0.4) * (dust1 + dust2) * (0.7 + uBeat * 0.6) * uIntensity;
+      float dust = crispDust(vUv, asp, t, 11.0 * uScale, 0.22);
+      col += mix(uAccent, vec3(1.0, 0.94, 0.78), 0.4) * dust * (0.85 + uBeat * 0.6) * uIntensity;
     } else if (uMotion >= 2.5 && uMotion < 3.5) {
       vec2 p = vec2(vUv.x * asp, vUv.y);
       for (int i = 0; i < 12; i++) {
@@ -49,7 +48,7 @@ export const LIVING_IMAGE_GLSL = `
         col += uAccent * exp(-length(p - vec2(px, py)) / 0.016) * (0.48 + uBeat * 0.4) * uIntensity;
       }
     } else if (uMotion >= 5.5) {
-      float stars = pow(noise(vUv * 95.0), 14.0) * (0.7 + 0.5 * sin(t * 1.8 + vUv.x * 35.0));
-      float glints = pow(noise(vUv * 42.0 + vec2(0.0, t * 0.08)), 16.0) * 2.4;
-      col += mix(uAccent, vec3(1.0), 0.5) * (stars + glints) * (0.8 + uBeat * 0.6) * uIntensity;
+      float stars = crispStars(vUv, asp, t, 14.0 * uScale, 0.08);
+      float glints = crispDust(vUv, asp, t, 8.0 * uScale, 0.12) * 0.65;
+      col += mix(uAccent, vec3(1.0), 0.5) * (stars + glints) * (0.85 + uBeat * 0.6) * uIntensity;
     }`;

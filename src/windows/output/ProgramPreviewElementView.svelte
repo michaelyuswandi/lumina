@@ -44,6 +44,7 @@
       transitions={snapshot.transitions ?? null}
       revealStep={snapshot.live.revealStep ?? 0}
       animateMotion={false}
+      pauseWhenHidden={false}
     />
   {:else}
     <div class="prog-empty">PROGRAM PREVIEW</div>

@@ -47,23 +47,25 @@ pub fn tool_definitions(allow_live_control: bool) -> Vec<Value> {
         ),
         tool(
             "upsert_presentation",
-            "Create or update a presentation / announcement / sermon deck from structured slides.",
+            "Create or update a presentation / announcement / sermon deck from structured slides. Supports rich SlideElement[] layouts (28 shapes, text inside shapes, dashed/dotted strokes, flipX/flipY, groupId, image cropInsetPct), 56 GPU shaders / Background Studio presets, and applyBackgroundToAllSlides.",
             json!({
                 "id": { "type": "string", "description": "Optional existing presentation ID to update." },
                 "title": { "type": "string", "description": "Deck title (e.g. Warta Jemaat, Khotbah Minggu)." },
                 "slides": {
                     "type": "array",
-                    "description": "Ordered slides with label and text lines.",
+                    "description": "Ordered slides with label, text lines, and optional rich elements.",
                     "items": {
                         "type": "object",
                         "properties": {
                             "label": { "type": "string" },
                             "lines": { "type": "string" },
-                            "elements": { "type": "array", "description": "Optional SlideElement[] (text, shape, image, video, qrCode, timer, liveInput)." },
+                            "elements": { "type": "array", "description": "Optional SlideElement[] (text, shape, image, video, qrCode, timer, liveInput). Shape supports 28 shapeKind values (call get_fx_catalog), text inside shape, fillGradient, strokeColor, strokeWidthPx, strokeDash ('solid'|'dashed'|'dotted'), backdropBlurPx, boxShadow. All elements support xPct/yPct/wPct/hPct, rotationDeg, flipX, flipY, groupId. Images support cropInsetPct [top,right,bottom,left]." },
                             "durationSec": { "type": ["integer", "null"], "description": "Auto-advance duration in seconds." },
                             "sendToStream": { "type": ["boolean", "null"] },
-                            "backgroundPreset": { "type": "string" },
+                            "backgroundMediaId": { "type": ["string", "null"], "description": "Optional mediaId from list_media." },
+                            "backgroundPreset": { "type": "string", "description": "Preset or 'shader:<engineId>?...' (including Background Studio presets)." },
                             "backgroundColor": { "type": "string" },
+                            "scrimOpacity": { "type": "number", "description": "Dark scrim overlay 0.0..0.85." },
                             "transitionIn": { "type": "object" },
                             "transitionOut": { "type": "object" },
                             "styleOverride": { "type": "object" },
@@ -75,7 +77,9 @@ pub fn tool_definitions(allow_live_control: bool) -> Vec<Value> {
                     }
                 },
                 "templateId": { "type": "string" },
-                "backgroundPreset": { "type": "string", "description": "Optional preset or 'shader:<engineId>'." },
+                "backgroundPreset": { "type": "string", "description": "Deck-level preset or 'shader:<engineId>?...'." },
+                "backgroundMediaId": { "type": ["string", "null"], "description": "Optional deck-level background mediaId." },
+                "applyBackgroundToAllSlides": { "type": "boolean", "description": "If true, applies deck/first-slide backgroundPreset, backgroundMediaId, backgroundColor, and scrimOpacity to every slide." },
                 "styleOverride": { "type": "object", "description": "Optional item-level render/motion styleOverride." },
                 "transition": { "type": "object", "description": "Optional default stage transition { kind, durationMs, direction }." },
                 "sendToStream": { "type": "boolean" },
@@ -210,24 +214,11 @@ pub fn tool_definitions(allow_live_control: bool) -> Vec<Value> {
             json!({}),
             &[],
         ),
-        tool(
-            "upsert_lower_third_prop",
-            "Create or update a clean lower-third overlay prop (e.g. speaker name & subtitle).",
-            json!({
-                "id": { "type": "string", "description": "Optional existing prop ID to update." },
-                "name": { "type": "string", "description": "Prop label in operator panel." },
-                "headline": { "type": "string", "description": "Main lower-third text (e.g. Pdt. Budi Santoso)." },
-                "subtitle": { "type": "string", "description": "Optional second line (e.g. Gembala Sidang)." },
-                "autoClearSec": { "type": "integer", "description": "Optional auto-hide seconds (e.g. 12)." },
-                "showOnProjector": { "type": "boolean", "description": "Show on projector (default true)." },
-                "showOnStream": { "type": "boolean", "description": "Show on stream/OBS (default true)." }
-            }),
-            &["name", "headline"],
-        ),
     ];
 
     defs.extend(super::schema_fx::fx_tool_definitions());
     defs.extend(super::schema_pkg2::pkg2_tool_definitions(allow_live_control));
+    defs.extend(super::schema_show::show_tool_definitions(allow_live_control));
 
     if allow_live_control {
         defs.push(tool(
@@ -253,7 +244,22 @@ pub fn tool_definitions(allow_live_control: bool) -> Vec<Value> {
 pub fn tool_counts(allow_live_control: bool) -> (usize, usize) {
     let all = tool_definitions(allow_live_control);
     let live = if allow_live_control {
-        all.iter().filter(|t| matches!(t.get("name").and_then(Value::as_str), Some("control_live" | "control_prop"))).count()
+        all.iter()
+            .filter(|t| {
+                matches!(
+                    t.get("name").and_then(Value::as_str),
+                    Some(
+                        "control_live"
+                            | "control_prop"
+                            | "control_stage"
+                            | "control_audio"
+                            | "control_video"
+                            | "trigger_luxora_cue"
+                            | "execute_macro"
+                    )
+                )
+            })
+            .count()
     } else {
         0
     };

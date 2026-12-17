@@ -1,6 +1,7 @@
 pub mod ai;
 pub mod ai_agent;
 mod ai_agent_context;
+mod ai_agent_labels;
 mod ai_agent_stream;
 pub mod audio;
 pub mod bg_index;

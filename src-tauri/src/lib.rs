@@ -148,12 +148,14 @@ pub fn run() {
             });
             let reaper_app = app.handle().clone();
             std::thread::spawn(move || loop {
-                std::thread::sleep(std::time::Duration::from_millis(250));
                 if let Some(st) = reaper_app.try_state::<AppState>() {
+                    st.wait_prop_reaper(state::prop_ops::now_epoch_ms());
                     let now_ms = state::prop_ops::now_epoch_ms();
                     if let Some(snap) = st.reap_expired_props(now_ms) {
                         commands::broadcast_snapshot(&reaper_app, &snap);
                     }
+                } else {
+                    std::thread::sleep(std::time::Duration::from_millis(500));
                 }
             });
             Ok(())

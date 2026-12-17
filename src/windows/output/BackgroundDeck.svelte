@@ -29,6 +29,7 @@
     canvasHeight?: number;
     shaderMaxWidth?: number;
     shaderFps?: number;
+    pauseWhenHidden?: boolean;
     onMediaReady?: (el: HTMLVideoElement | null) => void;
   }
 
@@ -36,7 +37,7 @@
     asset, preset, hidden, transitionMs = 1000, transitionKind = "crossfade", bgFit = "cover",
     bgBlurPx = 0, bgPlaybackRate = 1.0, webPort = 4242, mediaMeta = {},
     htmlNav = null, htmlInteractive = false, htmlMirrorClicks = false, onHtmlMirrorClick = undefined,
-    canvasWidth = 1280, canvasHeight = 720, shaderMaxWidth = 1280, shaderFps = 60, onMediaReady = undefined,
+    canvasWidth = 1280, canvasHeight = 720, shaderMaxWidth = 1280, shaderFps = 60, pauseWhenHidden = true, onMediaReady = undefined,
   }: Props = $props();
 
   interface DeckSlot { asset: MediaAsset | null; preset: string; }
@@ -120,13 +121,18 @@
 
 <div class="deck-wrap" class:hidden style:--tx-ms="{transitionKind === 'cut' ? 0 : transitionMs}ms">
   {#if activeShaderPreset}
-    <div class="shader-bg-slot">
+    <div
+      class="shader-bg-slot"
+      style:filter={bgBlurPx > 0 ? `blur(${bgBlurPx}px)` : undefined}
+      style:transform={bgBlurPx > 0 ? "scale(1.04)" : undefined}
+    >
       <ShaderBgCanvas
         preset={activeShaderPreset}
         {hidden}
         transitionMs={transitionKind === "cut" ? 0 : transitionMs}
         maxWidth={shaderMaxWidth}
         targetFps={shaderFps}
+        {pauseWhenHidden}
       />
     </div>
   {/if}

@@ -88,6 +88,28 @@ float evalSymbol(vec2 p, float sym, float s) {
   float thorns = smoothstep(0.012 * s, 0.004 * s, abs(sin(atan(cp.y, cp.x) * 7.0)) * 0.025 * s + abs(length(cp * vec2(0.85, 1.35)) - 0.095 * s) - 0.015 * s);
   return max(ring, thorns);
 }
+float crispStars(vec2 uv, float asp, float t, float sc, float drift) {
+  float outS = 0.0; vec2 p = vec2(uv.x * asp, uv.y);
+  for (int i = 0; i < 2; i++) {
+    float fi = float(i);
+    vec2 g = p * (sc * (1.0 + fi * 0.72)) + vec2(t * drift * (0.55 + fi * 0.35), -t * drift * (0.28 + fi * 0.22) + fi * 17.3);
+    vec2 id = floor(g), lv = fract(g) - 0.5, off = (vec2(hash(id + 2.3), hash(id + 6.7)) - 0.5) * 0.68;
+    float r = hash(id + fi * 19.7), d = length(lv - off), tw = 0.42 + 0.58 * sin(t * (1.3 + r * 2.8) + r * 21.0);
+    outS += (smoothstep(0.09, 0.014, d) * 0.85 + exp(-d * 26.0) * 0.55) * step(0.68, r) * tw * (1.0 - fi * 0.28);
+  }
+  return outS;
+}
+float crispDust(vec2 uv, float asp, float t, float sc, float spd) {
+  float outD = 0.0; vec2 p = vec2(uv.x * asp, uv.y);
+  for (int i = 0; i < 2; i++) {
+    float fi = float(i);
+    vec2 g = p * (sc * (1.0 + fi * 0.65)) + vec2(sin(t * 0.35 + fi * 2.1) * 0.35, -t * spd * (0.7 + fi * 0.45) + fi * 11.3);
+    vec2 id = floor(g), lv = fract(g) - 0.5, off = (vec2(hash(id + 3.1), hash(id + 8.9)) - 0.5) * 0.62;
+    float r = hash(id + fi * 23.1), d = length(lv - off), tw = 0.45 + 0.55 * sin(t * (1.5 + r * 2.6) + r * 19.0);
+    outD += (smoothstep(0.11, 0.016, d) * 0.75 + exp(-d * 22.0) * 0.45) * step(0.64, r) * tw * (0.9 - fi * 0.25);
+  }
+  return outD;
+}
 `;
 
 const CORE_ENGINE_BODY: Record<string, string> = {
@@ -129,11 +151,12 @@ const CORE_ENGINE_BODY: Record<string, string> = {
     float w = fbm(vec2(p.x * 2.2 + t * 0.2, p.y * 2.4 - t * 0.12) * uScale);
     vec3 col = mix(uColor1, uColor2, w) + uAccent * (pow(rib, 4.0) * 0.42 + w * 0.18) * uIntensity;`,
   nebula: `
+    float asp = uRes.x / max(uRes.y, 1.0);
     vec2 p = rot(vUv - 0.5, uAngle) * 2.3 * uScale;
     float w = fbm(p + vec2(sin(t * 0.28), cos(t * 0.22)) * 0.55);
     float n1 = fbm(p * 1.4 + w * (1.1 + uVariant * 0.35));
     float n2 = fbm(p * 2.2 - vec2(t * 0.16, t * 0.1) + n1);
-    float stars = pow(noise(vUv * 95.0), 14.0) * 1.8;
+    float stars = crispStars(vUv, asp, t, 14.0 * uScale, 0.08) * 0.95;
     vec3 col = uColor1 + uColor2 * smoothstep(0.2, 0.85, n1) * 1.1 * uIntensity
              + uAccent * (smoothstep(0.38, 0.9, n2) * 0.78 + stars) * uIntensity;`,
   gold: `
@@ -143,8 +166,9 @@ const CORE_ENGINE_BODY: Record<string, string> = {
     float sh = smoothstep(0.32, 0.82, sin(p.x * 6.0 + w2 * 6.5 + t * 0.85) * 0.5 + 0.5);
     vec3 col = mix(uColor1, uColor2, w) + uAccent * (pow(sh, 1.5) * 0.72) * uIntensity;`,
   aurora: `
+    float asp = uRes.x / max(uRes.y, 1.0);
     vec3 col = mix(uColor1, uColor2 * 0.55, vUv.y);
-    col += uAccent * pow(noise(vUv * 85.0), 16.0) * 0.7;
+    col += mix(uAccent, vec3(1.0), 0.4) * crispStars(vUv, asp, t, 15.0 * uScale, 0.06) * 0.65;
     vec2 p = rot(vUv - 0.5, uAngle * 0.35) + 0.5;
     float band = 0.0;
     for (int i = 0; i < 4; i++) {

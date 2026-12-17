@@ -22,7 +22,7 @@
     previewItem: PresentationItem | null;
     onGoLive: () => void;
     onStepLive: (delta: number, wrap?: boolean) => void;
-    onUpdateTheme: (theme: SlideTheme) => void;
+    onUpdateTheme: (theme: SlideTheme, persist?: boolean) => void;
     onOpenTemplates: () => void;
     onOpenSettings: () => void;
     onOpenLuxoraSettings?: () => void;
@@ -158,7 +158,7 @@
           }}
         >
           {#if previewItem}
-            <StageCanvas style={previewStyle} text={previewSlide?.lines ?? ""} item={previewItem} slide={previewSlide} transitions={snapshot.transitions ?? null} mediaMeta={snapshot.audioMeta ?? {}} revealStep={999} animateMotion={true} allow3d={true} shaderMaxWidth={640} shaderFps={30} {webPort} htmlNav={previewHtmlAsset ? (previewItem?.id === liveItem?.id ? (previewHtmlCmd ?? snapshot.htmlNav ?? null) : previewHtmlCmd) : null} htmlInteractive={Boolean(previewHtmlAsset && previewHtmlInteractive)} htmlMirrorClicks={Boolean(previewHtmlAsset && previewHtmlMirror)} onHtmlMirrorClick={(xPct, yPct) => void presentationApi.controlLiveHtml({ action: "clickPct", xPct, yPct })} />
+            <StageCanvas style={previewStyle} text={previewSlide?.lines ?? ""} item={previewItem} slide={previewSlide} transitions={snapshot.transitions ?? null} mediaMeta={snapshot.audioMeta ?? {}} revealStep={999} animateMotion={true} allow3d={true} shaderMaxWidth={960} shaderFps={30} {webPort} htmlNav={previewHtmlAsset ? (previewItem?.id === liveItem?.id ? (previewHtmlCmd ?? snapshot.htmlNav ?? null) : previewHtmlCmd) : null} htmlInteractive={Boolean(previewHtmlAsset && previewHtmlInteractive)} htmlMirrorClicks={Boolean(previewHtmlAsset && previewHtmlMirror)} onHtmlMirrorClick={(xPct, yPct) => void presentationApi.controlLiveHtml({ action: "clickPct", xPct, yPct })} />
           {:else}
             <div class="stage-empty">No preview</div>
           {/if}
@@ -199,7 +199,7 @@
           {:else if liveView === "stage" && stageScreen}
             <div class="mini-embed"><StageView {snapshot} screen={stageScreen} /></div>
           {:else if !(isLiveVideo && liveClipUrl && snapshot.overrideMode === "live")}
-            <StageCanvas style={liveStyle} text={liveSlide?.lines ?? ""} mode={snapshot.overrideMode} logoMediaId={snapshot.logoMediaId} item={liveItem} slide={liveSlide} transitions={snapshot.transitions ?? null} mediaMeta={snapshot.audioMeta ?? {}} revealStep={liveStep} animateMotion={true} allow3d={true} shaderMaxWidth={640} shaderFps={30} {webPort} htmlNav={snapshot.htmlNav ?? null} />
+            <StageCanvas style={liveStyle} text={liveSlide?.lines ?? ""} mode={snapshot.overrideMode} logoMediaId={snapshot.logoMediaId} item={liveItem} slide={liveSlide} transitions={snapshot.transitions ?? null} mediaMeta={snapshot.audioMeta ?? {}} revealStep={liveStep} animateMotion={true} allow3d={true} shaderMaxWidth={960} shaderFps={30} {webPort} htmlNav={snapshot.htmlNav ?? null} />
           {/if}
           {#if liveHtmlAsset && snapshot.htmlNav?.browserWindow && snapshot.overrideMode === "live"}
             <span class="override-pill">BROWSER WINDOW ACTIVE</span>
