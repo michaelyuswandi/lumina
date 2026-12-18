@@ -10,7 +10,8 @@
     screens: OutputScreen[];
     snapshot: ProjectionSnapshot;
     nowMs: number;
-    onToggle: () => void;
+    selected?: boolean;
+    onToggle: (e: MouseEvent) => void;
     onEdit: () => void;
     onShowOn: () => void;
     onDuplicate: () => void;
@@ -23,6 +24,7 @@
     screens,
     snapshot,
     nowMs,
+    selected = false,
     onToggle,
     onEdit,
     onShowOn,
@@ -38,11 +40,12 @@
 <div
   class="prop-card"
   class:is-live={isLive}
+  class:is-multi-sel={selected}
   role="button"
   tabindex="0"
-  onclick={onToggle}
+  onclick={(e) => onToggle(e)}
   oncontextmenu={(e) => { e.preventDefault(); onEdit(); }}
-  onkeydown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onToggle(); } }}
+  onkeydown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onToggle(new MouseEvent("click")); } }}
 >
   <div class="prop-thumb">
     <div class="prop-stage">
@@ -104,6 +107,11 @@
   .prop-card.is-live {
     border-color: var(--accent-live);
     box-shadow: 0 0 0 1px var(--accent-live-soft);
+  }
+  .prop-card.is-multi-sel {
+    border-color: var(--accent-preview);
+    box-shadow: 0 0 0 1px var(--accent-preview);
+    background: var(--bg-row-selected);
   }
   .prop-thumb {
     position: relative;

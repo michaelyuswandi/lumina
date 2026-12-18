@@ -41,10 +41,10 @@ export function listenVideoClock(cb: (payload: VideoClockPayload) => void): () =
 export function snapVideoDrift(
   el: HTMLVideoElement | null,
   targetTime: number | null | undefined,
-  maxDriftSec = 0.35,
+  maxDriftSec = 0.75,
 ): void {
-  if (!el || targetTime === null || targetTime === undefined || !Number.isFinite(targetTime)) return;
-  if (el.readyState >= 1 && Math.abs(el.currentTime - targetTime) > maxDriftSec) {
+  if (!el || el.seeking || targetTime === null || targetTime === undefined || !Number.isFinite(targetTime)) return;
+  if (el.readyState >= 2 && Math.abs(el.currentTime - targetTime) > maxDriftSec) {
     el.currentTime = targetTime;
   }
 }

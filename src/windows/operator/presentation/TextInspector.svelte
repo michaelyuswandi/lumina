@@ -34,6 +34,7 @@
         <option value="system">System UI</option>
         <option value="geometric">Geometric (Montserrat)</option>
         <option value="serif">Editorial Serif</option>
+        <option value="classicSerif">Engraved Serif (Cinzel)</option>
         <option value="condensed">Condensed (Oswald)</option>
       </optgroup>
       {#if systemFonts.length > 0}

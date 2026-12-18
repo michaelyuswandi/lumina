@@ -1,22 +1,23 @@
 use crate::db::Database;
 
-use super::models::{PresentationItem, ScheduleEntry, Slide};
+use super::models::{HorizontalAlign, PresentationItem, ScheduleEntry, Slide, TextAlignMode};
+use super::seed_christmas::{gloria_christmas, karna_cinta, kesukaan_bagi_dunia};
 use super::seed_motion_extra::{di_malam_sunyi_bergema, hai_mari_berhimpun};
 use super::theme_models::{
     SlideTransitionType, SongStyleOverride, TextExitStyle, TextFinishStyle, TextIdleMotion,
     TextRenderMode,
 };
 
-const BG_V1_FRAME: &str = "shader:artDecoFrame?c1=041810&c2=0c3d28&ac=eab308&spd=0.80&int=0.95&scl=1.00&dim=0.06";
-const BG_V1_SILK: &str = "shader:goldSparkle?c1=041810&c2=0e442c&ac=f59e0b&spd=0.78&int=0.95&scl=1.00&dim=0.08";
-const BG_C1_STAR: &str = "shader:gloriaStarburst?c1=050a1c&c2=16295c&ac=fbbf24&spd=0.86&int=0.98&scl=1.00&dim=0.06";
-const BG_C1_BARS: &str = "shader:goldVerticalBars?c1=050a1c&c2=14234f&ac=fde047&spd=0.88&int=0.95&scl=1.00&dim=0.06";
-const BG_V2_CATH: &str = "shader:celestialCathedral?c1=04121d&c2=0d374f&ac=f5d061&spd=0.76&int=0.95&scl=1.00&dim=0.07";
-const BG_V2_AUR: &str = "shader:aurora?c1=04121d&c2=0c3347&ac=fbbf24&spd=0.72&int=0.90&scl=1.00&dim=0.08";
-const BG_C2_CRIMSON: &str = "shader:gloriaStarburst?c1=13060d&c2=3d1228&ac=fbbf24&spd=0.90&int=1.00&scl=1.00&dim=0.06";
-const BG_C2_SOVEREIGN: &str = "shader:celestialCathedral?c1=0d0904&c2=362309&ac=fde047&spd=0.82&int=1.00&scl=1.00&dim=0.06";
+const DPB_ISLANDS_1: &str = "shader:livingImage?c1=051424&c2=123854&ac=fbbf24&spd=0.90&int=1.14&scl=1.02&ang=35&dim=0.10&v=2&aud=1&img=%2Fbg%2Fdpb-islands.jpg&mot=angelicRays";
+const DPB_ISLANDS_2: &str = "shader:livingImage?c1=051424&c2=123854&ac=fde047&spd=0.92&int=1.14&scl=1.02&ang=35&dim=0.10&v=2&aud=1&img=%2Fbg%2Fdpb-islands.jpg&mot=goldDust";
+const DPB_C1_STAR: &str = "shader:gloriaStarburst?c1=051424&c2=123854&ac=fbbf24&spd=0.94&int=1.12&scl=1.02&dim=0.10&aud=1";
+const DPB_C2_TRIUMPH: &str = "shader:triumphBurst?c1=120a04&c2=422808&ac=fde047&spd=0.96&int=1.14&scl=1.04&dim=0.10&aud=1";
+const DPB_HOST_1: &str = "shader:livingImage?c1=071026&c2=19305e&ac=fde047&spd=0.92&int=1.14&scl=1.02&ang=330&dim=0.10&v=2&aud=1&img=%2Fbg%2Fdpb-heaven-host.jpg&mot=angelicRays";
+const DPB_HOST_2: &str = "shader:livingImage?c1=071026&c2=19305e&ac=fbbf24&spd=0.90&int=1.14&scl=1.02&ang=330&dim=0.10&v=2&aud=1&img=%2Fbg%2Fdpb-heaven-host.jpg&mot=starlight";
+const DPB_EARTH_1: &str = "shader:livingImage?c1=090b17&c2=262845&ac=fef08a&spd=0.94&int=1.14&scl=1.02&ang=0&dim=0.10&v=2&aud=1&img=%2Fbg%2Fdpb-earth-glory.jpg&mot=angelicRays";
+const DPB_EARTH_2: &str = "shader:livingImage?c1=090b17&c2=262845&ac=fbbf24&spd=0.96&int=1.16&scl=1.02&ang=0&dim=0.10&v=2&aud=1&img=%2Fbg%2Fdpb-earth-glory.jpg&mot=candleGold";
 
-pub(crate) fn motion_slide(
+pub(crate) fn motion_slide_fx(
     id: &str,
     label: &str,
     group_label: &str,
@@ -24,6 +25,8 @@ pub(crate) fn motion_slide(
     lines: &str,
     bg_preset: &str,
     tx: SlideTransitionType,
+    transition_ms: Option<u32>,
+    text_finish: Option<TextFinishStyle>,
 ) -> Slide {
     Slide {
         id: id.into(),
@@ -34,62 +37,72 @@ pub(crate) fn motion_slide(
         group_color: Some(group_color.into()),
         style_override: Some(SongStyleOverride {
             transition_type: Some(tx),
+            transition_ms,
+            text_finish,
             ..Default::default()
         }),
         ..Default::default()
     }
 }
 
-/// Built-in 16-slide Motion Lyric showcase song using multi-shader progression & staggered kinetic typography.
-pub fn dari_pulau_dan_benua() -> PresentationItem {
-    let v1 = "#3b82f6";
-    let ch = "#ec4899";
-    let v2 = "#8b5cf6";
+pub(crate) fn motion_slide(
+    id: &str,
+    label: &str,
+    group_label: &str,
+    group_color: &str,
+    lines: &str,
+    bg_preset: &str,
+    tx: SlideTransitionType,
+) -> Slide {
+    motion_slide_fx(id, label, group_label, group_color, lines, bg_preset, tx, None, None)
+}
 
+/// Built-in 8-slide complete 3-verse Motion Lyric showcase for KJ 123 ("Dari Pulau dan Benua").
+pub fn dari_pulau_dan_benua() -> PresentationItem {
+    let (v1, ch, v2, v3) = ("#3b82f6", "#ec4899", "#8b5cf6", "#f59e0b");
     PresentationItem {
         id: "song-dari-pulau-dan-benua".into(),
         title: "Dari Pulau dan Benua (Motion)".into(),
         kind: "song".into(),
         author: "Kidung Jemaat 123 · Motion Lyric".into(),
-        background_preset: BG_V1_FRAME.into(),
+        background_preset: DPB_ISLANDS_1.into(),
         is_favorite: true,
         collections: vec!["Worship".into(), "Motion Lyrics".into()],
         style_override: Some(SongStyleOverride {
             font_family: Some("geometric".into()),
-            font_size_px: Some(66),
-            text_color: Some("#faf7f0".into()),
+            font_size_px: Some(60),
+            font_weight: Some(800),
+            text_color: Some("#ffffff".into()),
             uppercase: Some(true),
-            line_height: Some(1.16),
-            shadow_strength: Some(0.94),
-            scrim_opacity: Some(0.22),
+            line_height: Some(1.24),
+            horizontal_align: Some(HorizontalAlign::Center),
+            text_align: Some(TextAlignMode::Lower),
+            outline_px: Some(0.4),
+            outline_color: Some("#080b12".into()),
+            shadow_strength: Some(0.96),
+            scrim_opacity: Some(0.24),
             render_mode: Some(TextRenderMode::Kinetic),
-            transition_type: Some(SlideTransitionType::AutoSection),
-            transition_ms: Some(740),
+            transition_type: Some(SlideTransitionType::WordRise),
+            transition_ms: Some(300),
+            line_stagger_ms: Some(40),
             text_finish: Some(TextFinishStyle::Glow),
-            glow_strength: Some(0.52),
-            exit_style: Some(TextExitStyle::BlurOut),
-            exit_ms: Some(420),
-            idle_motion: Some(TextIdleMotion::Breathe),
-            bg_transition_ms: Some(950),
+            glow_strength: Some(0.34),
+            depth_3d_px: Some(0.0),
+            exit_style: Some(TextExitStyle::DriftUp),
+            exit_ms: Some(160),
+            idle_motion: Some(TextIdleMotion::Float),
+            bg_transition_ms: Some(520),
             ..Default::default()
         }),
         slides: vec![
-            motion_slide("dpb-01", "V1", "Verse 1", v1, "DARI PULAU\nDAN BENUA", BG_V1_FRAME, SlideTransitionType::KineticSplit),
-            motion_slide("dpb-02", "V1", "Verse 1", v1, "TERDENGAR\n_SELALU T'RUS_", BG_V1_FRAME, SlideTransitionType::WordBlur),
-            motion_slide("dpb-03", "V1", "Verse 1", v1, "LAGU PUJIAN\n— SEMUA —", BG_V1_SILK, SlideTransitionType::AccentFrame),
-            motion_slide("dpb-04", "V1", "Verse 1", v1, "BAGI NAMA\n_PENEBUS_", BG_V1_SILK, SlideTransitionType::AccentFrame),
-            motion_slide("dpb-05", "C", "Chorus", ch, "GLORIA", BG_C1_STAR, SlideTransitionType::ChorusEcho),
-            motion_slide("dpb-06", "C", "Chorus", ch, "MULIAKAN\nTUHAN", BG_C1_STAR, SlideTransitionType::KineticSplit),
-            motion_slide("dpb-07", "C", "Chorus", ch, "GLORIA", BG_C1_BARS, SlideTransitionType::ChorusEcho),
-            motion_slide("dpb-08", "C", "Chorus", ch, "IN EXCELSIS\n_DEO_", BG_C1_BARS, SlideTransitionType::AccentFrame),
-            motion_slide("dpb-09", "V2", "Verse 2", v2, "TINGGI-TINGGI\nDALAM SURGA", BG_V2_CATH, SlideTransitionType::KineticSplit),
-            motion_slide("dpb-10", "V2", "Verse 2", v2, "TENT'RA TUHAN\n_YANG KUDUS_", BG_V2_CATH, SlideTransitionType::WordRise),
-            motion_slide("dpb-11", "V2", "Verse 2", v2, "— TAK LELAH —\nMENYANYI JUGA", BG_V2_AUR, SlideTransitionType::AccentFrame),
-            motion_slide("dpb-12", "V2", "Verse 2", v2, "DI HADAPAN\n_PENEBUS_", BG_V2_AUR, SlideTransitionType::AccentFrame),
-            motion_slide("dpb-13", "C", "Chorus", ch, "GLORIA", BG_C2_CRIMSON, SlideTransitionType::ChorusEcho),
-            motion_slide("dpb-14", "C", "Chorus", ch, "MULIAKAN\nTUHAN", BG_C2_CRIMSON, SlideTransitionType::KineticSplit),
-            motion_slide("dpb-15", "C", "Chorus", ch, "GLORIA", BG_C2_SOVEREIGN, SlideTransitionType::ChorusEcho),
-            motion_slide("dpb-16", "C", "Chorus", ch, "IN EXCELSIS\n_DEO_", BG_C2_SOVEREIGN, SlideTransitionType::LetterCascade),
+            motion_slide_fx("dpb-01", "V1", "Bait 1", v1, "Dari pulau dan benua\nTerdengar selalu terus", DPB_ISLANDS_1, SlideTransitionType::WordRise, Some(300), Some(TextFinishStyle::Glow)),
+            motion_slide_fx("dpb-02", "V1", "Bait 1", v1, "Lagu pujian semua\nBagi nama Penebus", DPB_ISLANDS_2, SlideTransitionType::SweepWipe, Some(300), Some(TextFinishStyle::Glow)),
+            motion_slide_fx("dpb-03", "C", "Chorus", ch, "Gloria\nIn Excelsis Deo", DPB_C1_STAR, SlideTransitionType::ChorusEcho, Some(330), Some(TextFinishStyle::Glow)),
+            motion_slide_fx("dpb-04", "C", "Chorus", ch, "Gloria\nMuliakan Tuhan", DPB_C2_TRIUMPH, SlideTransitionType::LetterCascade, Some(340), Some(TextFinishStyle::ReflectiveGlass)),
+            motion_slide_fx("dpb-05", "V2", "Bait 2", v2, "Tinggi-tinggi dalam Surga\nTentera Tuhan yang kudus", DPB_HOST_1, SlideTransitionType::StaggerLines, Some(320), Some(TextFinishStyle::Glow)),
+            motion_slide_fx("dpb-06", "V2", "Bait 2", v2, "Tak lelah menyanyi juga\ndi hadapan Penebus", DPB_HOST_2, SlideTransitionType::WordRise, Some(300), Some(TextFinishStyle::Glow)),
+            motion_slide_fx("dpb-07", "V3", "Bait 3", v3, "Laskar Tuhan yang perkasa\nTinggikan panglima-Nya", DPB_EARTH_1, SlideTransitionType::HorizonSplit, Some(310), Some(TextFinishStyle::ReflectiveGlass)),
+            motion_slide_fx("dpb-08", "V3", "Bait 3", v3, "Pujian Surga dan dunia\nSemua diterima-Nya", DPB_EARTH_2, SlideTransitionType::LetterCascade, Some(340), Some(TextFinishStyle::ReflectiveGlass)),
         ],
         ..Default::default()
     }
@@ -99,8 +112,21 @@ pub fn all_motion_showcases() -> Vec<PresentationItem> {
     vec![
         di_malam_sunyi_bergema(),
         hai_mari_berhimpun(),
+        kesukaan_bagi_dunia(),
+        gloria_christmas(),
         dari_pulau_dan_benua(),
+        karna_cinta(),
     ]
+}
+
+fn schedule_has_song_title(schedule: &[ScheduleEntry], items: &[PresentationItem], title: &str) -> bool {
+    let base = title.strip_suffix(" (Motion)").unwrap_or(title).trim();
+    schedule.iter().any(|e| {
+        items.iter().find(|i| i.id == e.item_id).is_some_and(|it| {
+            let it_base = it.title.strip_suffix(" (Motion)").unwrap_or(&it.title).trim();
+            it_base.eq_ignore_ascii_case(base)
+        })
+    })
 }
 
 fn upsert_showcase_song(
@@ -121,7 +147,7 @@ fn upsert_showcase_song(
     } else {
         items.insert(0, song.clone());
     }
-    if !schedule.iter().any(|e| e.item_id == song.id) {
+    if !schedule.iter().any(|e| e.item_id == song.id) && !schedule_has_song_title(schedule, items, &song.title) {
         let idx = schedule_idx.min(schedule.len());
         schedule.insert(
             idx,
@@ -145,9 +171,12 @@ pub fn ensure_motion_showcase(
     schedule: &mut Vec<ScheduleEntry>,
     _seed_dismissed: bool,
 ) {
-    upsert_showcase_song(db, items, schedule, dari_pulau_dan_benua(), "sch-dpb", "motion_showcase_v4_seeded", 0);
-    upsert_showcase_song(db, items, schedule, hai_mari_berhimpun(), "sch-hmb", "motion_showcase_hai_mari_v2_seeded", 0);
-    upsert_showcase_song(db, items, schedule, di_malam_sunyi_bergema(), "sch-msb", "motion_showcase_di_malam_v4_seeded", 0);
+    upsert_showcase_song(db, items, schedule, karna_cinta(), "sch-kct", "motion_showcase_karna_cinta_v1_seeded", 0);
+    upsert_showcase_song(db, items, schedule, dari_pulau_dan_benua(), "sch-dpb", "motion_showcase_v5_seeded", 0);
+    upsert_showcase_song(db, items, schedule, gloria_christmas(), "sch-glr", "motion_showcase_gloria_v1_seeded", 0);
+    upsert_showcase_song(db, items, schedule, kesukaan_bagi_dunia(), "sch-kbd", "motion_showcase_kesukaan_v1_seeded", 0);
+    upsert_showcase_song(db, items, schedule, hai_mari_berhimpun(), "sch-hmb", "motion_showcase_hai_mari_v3_seeded", 0);
+    upsert_showcase_song(db, items, schedule, di_malam_sunyi_bergema(), "sch-msb", "motion_showcase_di_malam_v7_seeded", 0);
 }
 
 #[cfg(test)]
@@ -155,20 +184,19 @@ mod tests {
     use super::*;
 
     #[test]
-    fn showcase_song_has_16_motion_slides_and_roundtrips() {
+    fn showcase_song_has_8_complete_painting_slides_and_roundtrips() {
         let song = dari_pulau_dan_benua();
-        assert_eq!(song.slides.len(), 16);
-        assert_eq!(song.slides[4].lines, "GLORIA");
-        assert_eq!(song.slides[6].lines, "GLORIA");
+        assert_eq!(song.slides.len(), 8);
+        assert_eq!(song.slides[2].lines, "Gloria\nIn Excelsis Deo");
+        assert_eq!(song.slides[6].lines, "Laskar Tuhan yang perkasa\nTinggikan panglima-Nya");
         let ov = song.style_override.as_ref().unwrap();
-        assert_eq!(ov.transition_type, Some(SlideTransitionType::AutoSection));
-        assert_eq!(ov.exit_style, Some(TextExitStyle::BlurOut));
-        assert_eq!(ov.idle_motion, Some(TextIdleMotion::Breathe));
+        assert_eq!(ov.text_align, Some(TextAlignMode::Lower));
+        assert_eq!(ov.idle_motion, Some(TextIdleMotion::Float));
         let json = serde_json::to_string(&song).unwrap();
         let back: PresentationItem = serde_json::from_str(&json).unwrap();
-        assert_eq!(back.slides.len(), 16);
+        assert_eq!(back.slides.len(), 8);
         assert_eq!(
-            back.slides[4].style_override.as_ref().unwrap().transition_type,
+            back.slides[2].style_override.as_ref().unwrap().transition_type,
             Some(SlideTransitionType::ChorusEcho)
         );
     }

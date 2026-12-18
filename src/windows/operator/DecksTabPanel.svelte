@@ -1,11 +1,13 @@
 <script lang="ts">
   import { tick, untrack } from "svelte";
+  import BulkDeleteBar from "../../components/ui/BulkDeleteBar.svelte";
   import GridSizeControl from "../../components/ui/GridSizeControl.svelte";
   import Icon from "../../components/ui/Icon.svelte";
   import IconButton from "../../components/ui/IconButton.svelte";
   import { importPresentationFiles } from "../../lib/deckImport";
   import { beginLuminaDrag } from "../../lib/drag";
   import { pickPresentationFiles } from "../../lib/presentationApi";
+  import { applyRangeClick, libSelectionKeys, pruneSelection } from "../../lib/rangeSelect";
   import { loadGridSize, saveStoredStr, type GridSize } from "../../lib/split";
   import type { PresentationItem, ProjectionSnapshot } from "../../lib/types";
   import AiDeckModal from "./AiDeckModal.svelte";
@@ -24,13 +26,14 @@
     onNewDeck: () => void;
     onEditDeck: (item: PresentationItem) => void;
     onToggleFavorite: (itemId: string) => void;
-    onContextItem: (item: PresentationItem, x: number, y: number) => void;
+    onContextItem: (item: PresentationItem, x: number, y: number, bulkIds?: string[]) => void;
+    onDeleteMany: (itemIds: string[]) => void;
     onSnapshot: (snap: ProjectionSnapshot, notice?: string) => void;
   }
 
   let {
     library, previewItemId, libReveal = null, onPreviewItem, onGoLiveItem, onAddToSchedule,
-    onNewDeck, onEditDeck, onToggleFavorite, onContextItem, onSnapshot,
+    onNewDeck, onEditDeck, onToggleFavorite, onContextItem, onDeleteMany, onSnapshot,
   }: Props = $props();
 
   let query = $state("");
@@ -44,6 +47,9 @@
   let listEl = $state<HTMLDivElement | null>(null);
   let flashId = $state<string | null>(null);
   let lastRevealSeq = 0;
+  let selectedIds = $state<string[]>([]);
+  let anchorId = $state<string | null>(null);
+  let bulkBar = $state<{ triggerDelete: () => void } | null>(null);
 
   $effect(() => {
     const req = libReveal;
@@ -67,6 +73,23 @@
   let decks = $derived(
     library.filter((i) => i.kind === "presentation" || i.kind === "image" || i.kind === "announcement"),
   );
+  $effect(() => {
+    const next = pruneSelection(untrack(() => selectedIds), decks.map((d) => d.id));
+    if (next) selectedIds = next;
+  });
+
+  function handleDeckClick(id: string, e: MouseEvent) {
+    const res = applyRangeClick(filtered.map((d) => d.id), selectedIds, anchorId, id, e);
+    selectedIds = res.selected;
+    anchorId = res.anchorId;
+    if (!res.handled) onPreviewItem(id);
+  }
+  function deleteSelected() {
+    if (selectedIds.length === 0) return;
+    const ids = [...selectedIds];
+    selectedIds = [];
+    onDeleteMany(ids);
+  }
 
   let railItems = $derived<RailFilterItem[]>([
     { id: "all", label: "All Decks", icon: "layers", count: decks.length },
@@ -120,7 +143,14 @@
 <div class="decks-split">
   <LibraryRail items={railItems} activeId={filter} onSelect={(id) => (filter = id as DeckFilter)} />
 
-  <div class="decks-wrap">
+  <div
+    class="decks-wrap"
+    use:libSelectionKeys={{
+      hasSelection: selectedIds.length > 0,
+      onSelectAll: () => (selectedIds = filtered.map((d) => d.id)),
+      onTriggerDelete: () => bulkBar?.triggerDelete(),
+    }}
+  >
     <div class="decks-toolbar">
       <input class="search-input" type="search" placeholder="Search decks…" bind:value={query} />
       <div class="seg" role="group" aria-label="Deck layout">
@@ -135,6 +165,15 @@
 
     {#if statusMsg}<div class="imp-status">{statusMsg}</div>{/if}
 
+    <BulkDeleteBar
+      bind:this={bulkBar}
+      count={selectedIds.length}
+      totalCount={filtered.length}
+      onSelectAll={() => (selectedIds = filtered.map((d) => d.id))}
+      onClear={() => (selectedIds = [])}
+      onDelete={deleteSelected}
+    />
+
     <div bind:this={listEl} class="scroll-area list">
       <div class:decks-grid={viewMode === "grid"} style:--deck-min="{DECK_GRID_MIN[gridSize]}px">
         {#each filtered as deck (deck.id)}
@@ -142,13 +181,14 @@
             data-item-id={deck.id}
             class={viewMode === "grid" ? "deck-card" : "row"}
             class:is-preview={previewItemId === deck.id}
+            class:is-multi-sel={selectedIds.includes(deck.id)}
             class:is-flash={flashId === deck.id}
             role="button"
             tabindex="0"
             onpointerdown={(e) => beginLuminaDrag(e, { kind: "item", itemId: deck.id }, deck.title)}
-            onclick={() => onPreviewItem(deck.id)}
+            onclick={(e) => handleDeckClick(deck.id, e)}
             ondblclick={() => onGoLiveItem(deck.id)}
-            oncontextmenu={(e) => { e.preventDefault(); onContextItem(deck, e.clientX, e.clientY); }}
+            oncontextmenu={(e) => { e.preventDefault(); onContextItem(deck, e.clientX, e.clientY, selectedIds.length > 1 && selectedIds.includes(deck.id) ? selectedIds : undefined); }}
             onkeydown={(e) => { if (e.key === "Enter") onGoLiveItem(deck.id); }}
           >
             <button type="button" class="fav-btn" class:on={deck.isFavorite} title={deck.isFavorite ? "Remove Favorite" : "Favorite Deck"} onclick={(e) => { e.stopPropagation(); onToggleFavorite(deck.id); }}>
@@ -192,7 +232,8 @@
   .deck-card.is-preview { border-color: var(--accent-preview); background: var(--bg-row-selected); }
   .row { display: flex; align-items: center; gap: 7px; min-width: 0; padding: 5px 10px; border-left: 2px solid transparent; border-bottom: 1px solid var(--border-hairline); cursor: grab; user-select: none; -webkit-user-select: none; touch-action: none; -webkit-user-drag: none; }
   .row:hover { background: var(--bg-row-hover); }
-  .row.is-preview { background: var(--bg-row-selected); border-left-color: var(--accent-preview); }
+  .row.is-preview, .row.is-multi-sel { background: var(--bg-row-selected); border-left-color: var(--accent-preview); }
+  .deck-card.is-multi-sel { border-color: var(--accent-preview); box-shadow: 0 0 0 1px var(--accent-preview); background: var(--bg-row-selected); }
   .row.is-flash, .deck-card.is-flash { box-shadow: inset 0 0 0 1px var(--accent-preview); background: rgba(59, 130, 246, 0.22); }
   .fav-btn { width: 16px; height: 16px; padding: 0; border: none; background: transparent; color: var(--text-muted); cursor: pointer; flex-shrink: 0; opacity: 0.45; display: inline-flex; align-items: center; justify-content: center; }
   .fav-btn.on { color: #fbbf24; opacity: 1; }

@@ -110,7 +110,7 @@ pub fn fx_tool_definitions() -> Vec<Value> {
                 "symbol": { "type": "string", "enum": ["none", "cross", "three", "arch", "star", "dove", "crown"], "description": "Optional symbol overlay (for symbolEngines: paintedHill, doorway, shatteredSun, eclipse, bethlehemStar)." },
                 "audioReactive": { "type": "boolean", "description": "Enable audio beat-reactive pulse." },
                 "imageId": { "type": "string", "description": "Media asset ID (only when engine is 'livingImage')." },
-                "imageMotion": { "type": "string", "enum": ["none", "snow", "goldDust", "bokeh", "godRays", "embers", "starlight"], "description": "Overlay motion for livingImage." },
+                "imageMotion": { "type": "string", "enum": ["none", "snow", "goldDust", "bokeh", "godRays", "embers", "starlight", "angelicRays", "candleGold"], "description": "Overlay motion for livingImage." },
                 "preset": { "type": "string", "description": "Optional raw 'shader:...' string if bypassing structured fields." },
                 "category": { "type": "string", "enum": ["scenic", "christmas", "light", "particles", "atmosphere", "glass", "geometric", "cosmic"], "description": "Optional category (auto-inferred from engine if omitted)." },
                 "textColor": { "type": "string", "description": "Recommended lyrics hex color (e.g. '#ffffff' or '#fef3c7')." },

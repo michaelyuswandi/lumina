@@ -34,11 +34,13 @@
     theme: SlideTheme; activeTemplateId: string; collections: string[]; mediaCollections: string[];
     previewItemId: string | null; globalBgMediaId: string | null; audioTrackId: string | null;
     onPreviewItem: (itemId: string) => void; onGoLiveItem: (itemId: string) => void;
-    onContextItem: (item: PresentationItem, x: number, y: number) => void;
+    onContextItem: (item: PresentationItem, x: number, y: number, bulkIds?: string[]) => void;
     onAddToSchedule: (itemId: string) => void; onNewSong: () => void; onEditSong: (item: PresentationItem) => void;
     onNewDeck: () => void; onEditDeck: (item: PresentationItem) => void;
+    onDeleteSongsMany: (itemIds: string[]) => void;
     onToggleFavorite: (itemId: string) => void; onCreateCollection: (name: string) => void; onDeleteCollection: (name: string) => void;
     onImportMedia: () => void; onImportPaths: (paths: string[]) => void; onRemoveMedia: (mediaId: string) => void;
+    onRemoveMediaMany: (mediaIds: string[]) => void;
     onProjectMedia: (mediaId: string, target: "preview" | "live" | "schedule") => void;
     onCreateImageDeck: (title: string, mediaIds: string[]) => void;
     onSetBgForItem: (mediaId: string | null) => void; onSetBgGlobal: (mediaId: string | null) => void;
@@ -46,7 +48,8 @@
     onSetMediaCollections: (mediaId: string, collections: string[]) => void;
     onCreateMediaCollection: (name: string) => void; onDeleteMediaCollection: (name: string) => void;
     onSetActiveTemplate: (templateId: string) => void; onApplyTemplateToPreview: (templateId: string) => void;
-    onOpenTemplateEditor: (templateId?: string) => void; onInspectMedia: (asset: MediaAsset) => void; onSnapshot: (snap: ProjectionSnapshot) => void;
+    onOpenTemplateEditor: (templateId?: string) => void; onDeleteTemplatesMany: (templateIds: string[]) => void;
+    onInspectMedia: (asset: MediaAsset) => void; onSnapshot: (snap: ProjectionSnapshot) => void;
     onDropBgToItem: (mediaId: string, itemId: string) => void;
     onDropBgPresetToItem: (preset: string, itemId: string) => void;
     onDropAudioToItem: (mediaId: string, itemId: string) => void;
@@ -55,6 +58,7 @@
     onSetBgPresetGlobal: (preset: string | null) => void;
     onUpsertCustomBg: (bg: CustomBackground) => void;
     onDeleteCustomBg: (id: string) => void;
+    onDeleteCustomBgsMany: (ids: string[]) => void;
     onSaveBgWithStyle: (bg: CustomBackground, tpl: PresentationTemplate) => void;
     onOpenIndexer?: (tab: "video" | "song") => void;
   }
@@ -63,13 +67,13 @@
     snapshot = null, activeTab, libOpen, libReveal = null, onSelectTab, onToggleOpen,
     library, media, templates, theme, activeTemplateId, collections, mediaCollections,
     previewItemId, globalBgMediaId, audioTrackId,
-    onPreviewItem, onGoLiveItem, onContextItem, onAddToSchedule, onNewSong, onEditSong, onNewDeck, onEditDeck,
+    onPreviewItem, onGoLiveItem, onContextItem, onAddToSchedule, onNewSong, onEditSong, onNewDeck, onEditDeck, onDeleteSongsMany,
     onToggleFavorite, onCreateCollection, onDeleteCollection, onImportMedia, onImportPaths,
-    onRemoveMedia, onProjectMedia, onCreateImageDeck, onSetBgForItem, onSetBgGlobal, onLoadAudio, onQueueAudio,
+    onRemoveMedia, onRemoveMediaMany, onProjectMedia, onCreateImageDeck, onSetBgForItem, onSetBgGlobal, onLoadAudio, onQueueAudio,
     onToggleMediaFavorite, onSetMediaCollections, onCreateMediaCollection, onDeleteMediaCollection,
-    onSetActiveTemplate, onApplyTemplateToPreview, onOpenTemplateEditor, onInspectMedia, onSnapshot,
+    onSetActiveTemplate, onApplyTemplateToPreview, onOpenTemplateEditor, onDeleteTemplatesMany, onInspectMedia, onSnapshot,
     onDropBgToItem, onDropBgPresetToItem, onDropAudioToItem, onDropTemplateToItem,
-    onSetBgPresetForItem, onSetBgPresetGlobal, onUpsertCustomBg, onDeleteCustomBg, onSaveBgWithStyle, onOpenIndexer,
+    onSetBgPresetForItem, onSetBgPresetGlobal, onUpsertCustomBg, onDeleteCustomBg, onDeleteCustomBgsMany, onSaveBgWithStyle, onOpenIndexer,
   }: Props = $props();
 
   let springTimer: ReturnType<typeof setTimeout> | null = null;
@@ -136,14 +140,14 @@
 
   <div class="lib-body" class:hidden-body={!libOpen}>
     {#if activeTab === "decks"}
-      <DecksTabPanel {library} {previewItemId} {libReveal} {onPreviewItem} {onGoLiveItem} {onAddToSchedule} {onNewDeck} {onEditDeck} {onToggleFavorite} {onContextItem} {onSnapshot} />
+      <DecksTabPanel {library} {previewItemId} {libReveal} {onPreviewItem} {onGoLiveItem} {onAddToSchedule} {onNewDeck} {onEditDeck} {onToggleFavorite} {onContextItem} onDeleteMany={onDeleteSongsMany} {onSnapshot} />
     {:else if activeTab === "bible"}
       <BiblePanel />
     {:else if activeTab === "media"}
       <MediaTabPanel
         {media} {mediaCollections} {globalBgMediaId} {audioTrackId} hasPreviewItem={Boolean(previewItemId)}
         mediaTags={snapshot?.mediaTags}
-        {onImportMedia} {onImportPaths} {onRemoveMedia} {onProjectMedia} {onCreateImageDeck}
+        {onImportMedia} {onImportPaths} {onRemoveMedia} {onRemoveMediaMany} {onProjectMedia} {onCreateImageDeck}
         {onSetBgForItem} {onSetBgGlobal} {onLoadAudio} {onQueueAudio} onToggleFavorite={onToggleMediaFavorite}
         {onSetMediaCollections} {onCreateMediaCollection} {onDeleteMediaCollection} {onInspectMedia} {onSnapshot}
         onOpenIndexer={() => onOpenIndexer?.("video")}
@@ -159,6 +163,7 @@
         onApplyGlobal={onSetBgPresetGlobal}
         {onUpsertCustomBg}
         {onDeleteCustomBg}
+        {onDeleteCustomBgsMany}
         onSaveWithStyle={onSaveBgWithStyle}
       />
     {:else if activeTab === "props" && snapshot}
@@ -166,13 +171,13 @@
     {:else if activeTab === "templates"}
       <TemplatesTabPanel
         {templates} {media} {theme} {activeTemplateId} hasPreviewItem={Boolean(previewItemId)}
-        onSetActive={onSetActiveTemplate} onApplyToPreview={onApplyTemplateToPreview} onOpenEditor={onOpenTemplateEditor}
+        onSetActive={onSetActiveTemplate} onApplyToPreview={onApplyTemplateToPreview} onOpenEditor={onOpenTemplateEditor} onDeleteMany={onDeleteTemplatesMany}
       />
     {:else}
       <SongsTabPanel
         {allSongs} {collections} {previewItemId} {libReveal}
         songTags={snapshot?.songTags} onOpenIndexer={() => onOpenIndexer?.("song")} {onSnapshot}
-        {onPreviewItem} {onGoLiveItem} {onContextItem} {onAddToSchedule} {onNewSong} {onEditSong}
+        {onPreviewItem} {onGoLiveItem} {onContextItem} onDeleteMany={onDeleteSongsMany} {onAddToSchedule} {onNewSong} {onEditSong}
         {onToggleFavorite} {onCreateCollection} {onDeleteCollection}
         {onDropBgToItem} {onDropBgPresetToItem} {onDropAudioToItem} {onDropTemplateToItem}
       />

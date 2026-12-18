@@ -115,7 +115,7 @@ export function buildMotionLines(
   durationMs = 640,
   baseDelayMs = 0,
 ): MotionLine[] {
-  const scale = Math.min(1.85, Math.max(0.9, durationMs / 520));
+  const scale = Math.min(1.85, Math.max(0.45, durationMs / 520));
   const parsed = lines.map(parseLineFrame);
   const hasExplicitFrame = parsed.some((p) => p.explicitMode !== "none");
   let wordIdx = 0;

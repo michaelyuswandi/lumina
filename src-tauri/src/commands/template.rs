@@ -27,6 +27,17 @@ pub fn delete_template(
 }
 
 #[tauri::command]
+pub fn delete_templates_many(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    template_ids: Vec<String>,
+) -> Result<ProjectionSnapshot, String> {
+    let snap = state.delete_templates_many(template_ids)?;
+    emit_snapshot(&app, &snap)?;
+    Ok(snap)
+}
+
+#[tauri::command]
 pub fn set_active_template(
     app: AppHandle,
     state: State<'_, AppState>,

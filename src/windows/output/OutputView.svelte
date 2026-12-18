@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import { api, isTauriRuntime, mediaUrl, onProjectionUpdated } from "../../lib/ipc";
+  import { api, findLogoAsset, isTauriRuntime, mediaUrl, onProjectionUpdated } from "../../lib/ipc";
   import { computeFadeEnvelope, computeMediaFraming } from "../../lib/mediaFraming";
   import { resolveScreenLayout } from "../../lib/stagePresets";
   import { resolveItemStyle } from "../../lib/style";
@@ -181,6 +181,7 @@
       text={liveSlide?.lines ?? ""}
       {mode}
       logoMediaId={snapshot.logoMediaId}
+      logoAsset={findLogoAsset(snapshot.media, snapshot.logoMediaId)}
       allow3d={true}
       item={liveItem}
       slide={liveSlide}

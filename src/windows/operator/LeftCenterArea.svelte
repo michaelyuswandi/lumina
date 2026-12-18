@@ -32,7 +32,7 @@
     audioTrackId: string | null;
     onPreviewItem: (itemId: string) => void;
     onGoLiveItem: (itemId: string) => void;
-    onContextItem: (item: PresentationItem, x: number, y: number) => void;
+    onContextItem: (item: PresentationItem, x: number, y: number, bulkIds?: string[]) => void;
     onMoveSchedule: (entryId: string, delta: number) => void;
     onRemoveSchedule: (entryId: string) => void;
     onAddToSchedule: (itemId: string) => void;
@@ -45,6 +45,7 @@
     onSetBgPresetGlobal: (preset: string | null) => void;
     onUpsertCustomBg: (bg: CustomBackground) => void;
     onDeleteCustomBg: (id: string) => void;
+    onDeleteCustomBgsMany: (ids: string[]) => void;
     onSaveBgWithStyle: (bg: CustomBackground, tpl: PresentationTemplate) => void;
     onSaveSchedule: () => void;
     onExportBundle: () => void;
@@ -64,6 +65,7 @@
     onImportMedia: () => void;
     onImportPaths: (paths: string[]) => void;
     onRemoveMedia: (mediaId: string) => void;
+    onRemoveMediaMany: (mediaIds: string[]) => void;
     onProjectMedia: (mediaId: string, target: "preview" | "live" | "schedule") => void;
     onCreateImageDeck: (title: string, mediaIds: string[]) => void;
     onSetBgForItem: (mediaId: string | null) => void;
@@ -77,12 +79,14 @@
     onSetActiveTemplate: (templateId: string) => void;
     onApplyTemplateToPreview: (templateId: string) => void;
     onOpenTemplateEditor: (templateId?: string) => void;
+    onDeleteTemplatesMany: (templateIds: string[]) => void;
     onInspectMedia: (asset: MediaAsset) => void;
     onSnapshot: (snap: ProjectionSnapshot) => void;
     onSelectSlide: (idx: number) => void;
     onGoLiveSlide: (idx: number, seekSeconds?: number | null) => void;
     onPreviewVideoTime: (itemId: string, seconds: number) => void;
     onDeleteSong: (itemId: string) => void;
+    onDeleteSongsMany: (itemIds: string[]) => void;
     onClearItemBg: (itemId: string) => void;
     onClearItemAudio: (itemId: string) => void;
     onSetSlideBg: (itemId: string, slideIdx: number, mediaId: string | null) => void;
@@ -97,12 +101,12 @@
     schedule, library, media, templates, theme, activeTemplateId, collections, mediaCollections,
     previewItemId, liveItemId, globalBgMediaId, audioTrackId,
     onPreviewItem, onGoLiveItem, onContextItem, onMoveSchedule, onRemoveSchedule, onAddToSchedule,
-    onDropToSchedule, onDropBgToItem, onDropBgPresetToItem, onDropAudioToItem, onDropTemplateToItem, onSetBgPresetForItem, onSetBgPresetGlobal, onUpsertCustomBg, onDeleteCustomBg, onSaveBgWithStyle, onSaveSchedule, onExportBundle, onOpenSchedule, onClearSchedule, onAddTempSchedule, onAddSection, onUpdateSection, onOpenQuickSearch,
+    onDropToSchedule, onDropBgToItem, onDropBgPresetToItem, onDropAudioToItem, onDropTemplateToItem, onSetBgPresetForItem, onSetBgPresetGlobal, onUpsertCustomBg, onDeleteCustomBg, onDeleteCustomBgsMany, onSaveBgWithStyle, onSaveSchedule, onExportBundle, onOpenSchedule, onClearSchedule, onAddTempSchedule, onAddSection, onUpdateSection, onOpenQuickSearch,
     onNewSong, onEditSong, onNewDeck, onEditDeck, onToggleFavorite, onCreateCollection, onDeleteCollection, onImportMedia,
-    onImportPaths, onRemoveMedia, onProjectMedia, onCreateImageDeck, onSetBgForItem, onSetBgGlobal,
+    onImportPaths, onRemoveMedia, onRemoveMediaMany, onProjectMedia, onCreateImageDeck, onSetBgForItem, onSetBgGlobal,
     onLoadAudio, onQueueAudio, onToggleMediaFavorite, onSetMediaCollections, onCreateMediaCollection,
-    onDeleteMediaCollection, onSetActiveTemplate, onApplyTemplateToPreview, onOpenTemplateEditor, onInspectMedia, onSnapshot,
-    onSelectSlide, onGoLiveSlide, onPreviewVideoTime, onDeleteSong, onClearItemBg, onClearItemAudio, onSetSlideBg,
+    onDeleteMediaCollection, onSetActiveTemplate, onApplyTemplateToPreview, onOpenTemplateEditor, onDeleteTemplatesMany, onInspectMedia, onSnapshot,
+    onSelectSlide, onGoLiveSlide, onPreviewVideoTime, onDeleteSong, onDeleteSongsMany, onClearItemBg, onClearItemAudio, onSetSlideBg,
     onToggleDeckStream, onSetDeckLoop, onToggleSlideStream, onOpenTransitions,
   }: Props = $props();
 
@@ -188,14 +192,14 @@
     {snapshot} activeTab={activeLibTab} {libOpen} {libReveal}
     onSelectTab={onSelectLibTab} onToggleOpen={onToggleLibOpen}
     {library} {media} {templates} {theme} {activeTemplateId} {collections} {mediaCollections} {previewItemId} {globalBgMediaId} {audioTrackId}
-    {onPreviewItem} {onGoLiveItem} {onContextItem} {onAddToSchedule} {onNewSong} {onEditSong} {onNewDeck} {onEditDeck}
+    {onPreviewItem} {onGoLiveItem} {onContextItem} {onAddToSchedule} {onNewSong} {onEditSong} {onNewDeck} {onEditDeck} {onDeleteSongsMany}
     {onToggleFavorite} {onCreateCollection} {onDeleteCollection}
-    {onImportMedia} {onImportPaths} {onRemoveMedia} {onProjectMedia} {onCreateImageDeck}
+    {onImportMedia} {onImportPaths} {onRemoveMedia} {onRemoveMediaMany} {onProjectMedia} {onCreateImageDeck}
     {onSetBgForItem} {onSetBgGlobal} {onLoadAudio} {onQueueAudio}
     {onToggleMediaFavorite} {onSetMediaCollections} {onCreateMediaCollection} {onDeleteMediaCollection}
-    {onSetActiveTemplate} {onApplyTemplateToPreview} {onOpenTemplateEditor} {onInspectMedia} {onSnapshot}
+    {onSetActiveTemplate} {onApplyTemplateToPreview} {onOpenTemplateEditor} {onDeleteTemplatesMany} {onInspectMedia} {onSnapshot}
     {onDropBgToItem} {onDropBgPresetToItem} {onDropAudioToItem} {onDropTemplateToItem}
-    {onSetBgPresetForItem} {onSetBgPresetGlobal} {onUpsertCustomBg} {onDeleteCustomBg} {onSaveBgWithStyle}
+    {onSetBgPresetForItem} {onSetBgPresetGlobal} {onUpsertCustomBg} {onDeleteCustomBg} {onDeleteCustomBgsMany} {onSaveBgWithStyle}
     onOpenIndexer={(t) => (indexModalTab = t)}
   />
 </div>

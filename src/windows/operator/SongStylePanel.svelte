@@ -52,6 +52,7 @@
           <option value="system">System Sans</option>
           <option value="geometric">Modern Geometric</option>
           <option value="serif">Classic Serif</option>
+          <option value="classicSerif">Classic Engraved (Cinzel)</option>
           <option value="condensed">Bold Condensed</option>
         </select>
         <select class="sel-wt tabular" value={ov.fontWeight ? String(ov.fontWeight) : ""} onchange={(e) => onChangeOverride({ ...ov, fontWeight: e.currentTarget.value ? Number(e.currentTarget.value) : null })}>

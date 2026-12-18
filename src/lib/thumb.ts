@@ -131,7 +131,7 @@ async function captureVideoThumb(assetId: string): Promise<Uint8Array | null> {
   const video = document.createElement("video");
   video.muted = true;
   video.playsInline = true;
-  video.preload = "auto";
+  video.preload = "metadata";
   video.crossOrigin = "anonymous";
 
   const ready = await new Promise<boolean>((resolve) => {
@@ -148,7 +148,7 @@ async function captureVideoThumb(assetId: string): Promise<Uint8Array | null> {
 
   const dur = Number.isFinite(video.duration) && video.duration > 0 ? video.duration : 6;
   const maxSeek = Math.max(0.1, dur - 0.15);
-  const candidates = [1.5, 3.0, 5.5, dur * 0.25, dur * 0.45, 0.4]
+  const candidates = [1.5, 4.0, Math.min(20, dur * 0.1), 0.4]
     .map((t) => Math.min(maxSeek, Math.max(0, Number(t.toFixed(2)))))
     .filter((t, idx, arr) => arr.indexOf(t) === idx);
 

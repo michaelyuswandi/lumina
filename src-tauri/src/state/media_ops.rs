@@ -2,8 +2,7 @@ use std::path::Path;
 
 use crate::media::mime_for_path;
 use crate::media::storage::{
-    detect_media_kind, remove_managed_file_if_unused, store_media_file_with_limit,
-    LARGE_VIDEO_LINK_THRESHOLD_BYTES,
+    detect_media_kind, store_media_file_with_limit, LARGE_VIDEO_LINK_THRESHOLD_BYTES,
 };
 
 use super::models::{
@@ -115,6 +114,7 @@ impl AppState {
             && (matches!(asset.kind, MediaKind::BgVideo | MediaKind::ClipVideo)
                 || asset.mime.starts_with("video/"));
         let is_image = !is_live_input
+            && !asset.mime.starts_with("video/")
             && (matches!(asset.kind, MediaKind::BgImage | MediaKind::Logo)
                 || asset.mime.starts_with("image/"));
         if !is_live_input && !is_video && !is_image {
@@ -200,72 +200,6 @@ impl AppState {
     }
 
     pub fn remove_media(&self, media_id: String) -> Result<ProjectionSnapshot, String> {
-        let mut data = self.inner.write().map_err(|_| "State lock poisoned".to_string())?;
-        let removed = data.media.iter().find(|m| m.id == media_id).cloned();
-        data.media.retain(|m| m.id != media_id);
-        let removed_item_ids: Vec<String> = data
-            .library
-            .iter()
-            .filter(|i| {
-                i.clip_media_id.as_deref() == Some(&media_id)
-                    || (matches!(i.kind.as_str(), "image" | "live") && i.background_media_id.as_deref() == Some(&media_id))
-            })
-            .map(|i| i.id.clone())
-            .collect();
-        data.library.retain(|i| !removed_item_ids.contains(&i.id));
-        data.schedule.retain(|e| !removed_item_ids.contains(&e.item_id));
-        if data.global_bg_media_id.as_deref() == Some(&media_id) {
-            data.global_bg_media_id = None;
-        }
-        data.audio_deck.queue.retain(|q| q != &media_id);
-        if data.audio_deck.track_id.as_deref() == Some(&media_id) {
-            data.audio_deck.track_id = None;
-            data.audio_deck.playing = false;
-        }
-        if !data.audio_deck.queue.is_empty() && data.audio_deck.queue_index >= data.audio_deck.queue.len() {
-            data.audio_deck.queue_index = data.audio_deck.queue.len() - 1;
-        }
-        data.audio_meta.remove(&media_id);
-        for pl in &mut data.audio_playlists { pl.track_ids.retain(|id| id != &media_id); }
-        super::audio_ops::persist_audio_deck(self.db.as_ref(), &data.audio_deck);
-        super::audio_ops::persist_audio_playlists(self.db.as_ref(), &data.audio_playlists);
-        super::audio_ops::persist_audio_meta(self.db.as_ref(), &data.audio_meta);
-        for item in &mut data.library {
-            let mut changed = false;
-            if item.background_media_id.as_deref() == Some(&media_id) {
-                item.background_media_id = None;
-                changed = true;
-            }
-            if item.audio_media_id.as_deref() == Some(&media_id) {
-                item.audio_media_id = None;
-                changed = true;
-            }
-            for slide in &mut item.slides {
-                if slide.background_media_id.as_deref() == Some(&media_id) {
-                    slide.background_media_id = None;
-                    changed = true;
-                }
-            }
-            if changed {
-                if let Some(db) = &self.db {
-                    let _ = db.save_item(item);
-                }
-            }
-        }
-        if let Some(asset) = removed {
-            let still_used = data.media.iter().any(|m| m.path == asset.path);
-            if asset.managed_copy && !still_used {
-                remove_managed_file_if_unused(&asset.path, self.media_dir.as_deref());
-            }
-            crate::media::storage::remove_thumbnail(self.thumbs_dir.as_deref(), &asset.id);
-        }
-        if let Some(db) = &self.db {
-            let _ = db.delete_media(&media_id);
-            for item_id in &removed_item_ids {
-                let _ = db.delete_item(item_id);
-            }
-            let _ = db.save_schedule(&data.schedule);
-        }
-        Ok(build_snapshot(&data))
+        self.remove_media_many(vec![media_id])
     }
 }

@@ -145,25 +145,7 @@ impl AppState {
     }
 
     pub fn delete_song(&self, item_id: String) -> Result<ProjectionSnapshot, String> {
-        let mut data = self.inner.write().map_err(|_| "State lock poisoned".to_string())?;
-        data.library.retain(|i| i.id != item_id);
-        data.schedule.retain(|e| e.item_id != item_id);
-        if data.preview_item_id.as_deref() == Some(&item_id) {
-            data.preview_item_id = data.library.first().map(|i| i.id.clone());
-            data.preview_slide_index = 0;
-        }
-        if data.live_item_id.as_deref() == Some(&item_id) {
-            data.live_item_id = None;
-            data.live_frozen_item = None;
-            data.live_slide_index = 0;
-            data.live_reveal_step = 0;
-        }
-        remove_ephemeral_dir(self.deck_media_dir.as_deref(), &item_id);
-        if let Some(db) = &self.db {
-            let _ = db.delete_item(&item_id);
-            let _ = db.save_schedule(&data.schedule);
-        }
-        Ok(build_snapshot(&data))
+        self.delete_songs_many(vec![item_id])
     }
 
     pub fn set_logo_media_path(&self, raw_path: Option<String>) -> Result<ProjectionSnapshot, String> {
@@ -180,11 +162,18 @@ impl AppState {
         if !p.exists() {
             return Err("Logo file does not exist".to_string());
         }
-        let copy_to_dir = data.copy_media_on_import;
-        let (stored_path, managed_copy, content_hash) =
-            crate::media::storage::store_media_file(p, self.media_dir.as_deref(), copy_to_dir)?;
         let id = "church-logo".to_string();
         let mime = mime_for_path(p).to_string();
+        let max_copy = mime
+            .starts_with("video/")
+            .then_some(crate::media::storage::LARGE_VIDEO_LINK_THRESHOLD_BYTES);
+        let (stored_path, managed_copy, content_hash) =
+            crate::media::storage::store_media_file_with_limit(
+                p,
+                self.media_dir.as_deref(),
+                data.copy_media_on_import,
+                max_copy,
+            )?;
         let asset = MediaAsset {
             id: id.clone(),
             name: p

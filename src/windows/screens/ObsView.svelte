@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount, tick } from "svelte";
-  import { mediaUrl } from "../../lib/ipc";
-  import { formatLowerThirdText } from "../../lib/lowerThirdFit";
+  import { findLogoAsset, isVideoAsset, mediaUrl, versionedMediaUrl } from "../../lib/ipc";
+  import { fitDomLowerThirdFont, formatLowerThirdText, resolveObsTypography } from "../../lib/lowerThirdFit";
   import { resolveScreenLayout } from "../../lib/stagePresets";
   import { presetBgStyle, resolveItemStyle, stripSectionTag } from "../../lib/style";
   import ForegroundMotionLayer from "../output/ForegroundMotionLayer.svelte";
@@ -22,8 +22,7 @@
   let clipEl = $state<HTMLVideoElement | null>(null);
   let lastSeekNonce = $state(0);
   let hostEl = $state<HTMLDivElement | null>(null);
-  let lyricEl = $state<HTMLDivElement | null>(null);
-  let hostHeight = $state(720);
+  let lyricInnerEl = $state<HTMLDivElement | null>(null);
   let fittedFontPx = $state<number | null>(null);
   let overlayScale = $state(1);
   let nowMs = $state(Date.now());
@@ -61,10 +60,14 @@
   let displayText = $derived(
     screen.obsLowerThird ? formatLowerThirdText(cleanText, Boolean(layout.lowerThirdCompactLines)) : cleanText,
   );
-  let logoUrl = $derived(mediaUrl(snapshot.logoMediaId));
+  let logoAsset = $derived(findLogoAsset(snapshot.media, snapshot.logoMediaId));
+  let logoIsVideo = $derived(isVideoAsset(logoAsset));
+  let logoUrl = $derived(versionedMediaUrl(snapshot.logoMediaId, logoAsset));
+  let cleanSub = $derived(Boolean(screen.obsLowerThird && (layout.lowerThirdCleanSubtitle ?? true)));
+  let lowerBoxHeightPx = $derived(screen.obsLowerThird ? Math.round((720 * (layout.lowerThirdMaxHeightPct ?? 24)) / 100) : null);
   let scale = $derived((screen.fontScalePct || 100) / 100);
-  let obsFontPx = $derived(Math.round(Math.min(54, Math.max(26, resolved.fontSizePx * 0.72 * scale))));
-  let activeFontPx = $derived(fittedFontPx ?? obsFontPx);
+  let obsTypo = $derived(resolveObsTypography(cleanSub, scale, layout.obsShadowPx, resolved, 720));
+  let activeFontPx = $derived(fittedFontPx ?? obsTypo.baseFontPx);
   let overlayWidgets = $derived(
     layout.widgets.filter((w) => {
       if (!w.visible) return false;
@@ -86,10 +89,7 @@
       if (!hostEl) return;
       const cw = hostEl.clientWidth;
       const ch = hostEl.clientHeight;
-      if (cw > 0 && ch > 0) {
-        overlayScale = Math.min(cw / 1280, ch / 720);
-        hostHeight = ch;
-      }
+      if (cw > 0 && ch > 0) overlayScale = Math.min(cw / 1280, ch / 720);
     };
     update();
     const ro = new ResizeObserver(update);
@@ -136,29 +136,22 @@
   });
 
   $effect(() => {
+    const active = mode === "live" && sentToStream;
     const autoFit = Boolean(screen.obsLowerThird && (layout.lowerThirdAutoFit ?? true));
-    const maxPct = layout.lowerThirdMaxHeightPct ?? 24;
-    const basePx = obsFontPx;
+    const boxPx = lowerBoxHeightPx;
+    const basePx = obsTypo.baseFontPx;
     const txt = displayText;
-    const h = hostHeight;
-    if (!autoFit || !txt) {
-      fittedFontPx = null;
-      return;
-    }
+    const isRef = Boolean(liveItem?.title && liveItem.kind === "scripture");
+    const fontKey = `${cleanSub}|${isRef}|${obsTypo.fontCss}|${obsTypo.fontWeight}`;
+    if (!active || !autoFit || !txt || !boxPx || !fontKey) { fittedFontPx = null; return; }
     let cancelled = false;
     void (async () => {
       fittedFontPx = basePx;
       await tick();
-      const el = lyricEl;
-      if (cancelled || !el || h <= 0) return;
-      const maxH = (h * maxPct) / 100;
-      let cur = basePx;
-      el.style.fontSize = `${cur}px`;
-      while (cur > 18 && el.offsetHeight > maxH) {
-        cur -= 2;
-        el.style.fontSize = `${cur}px`;
-      }
-      if (!cancelled) fittedFontPx = cur;
+      const el = lyricInnerEl;
+      if (cancelled || !el) return;
+      const best = fitDomLowerThirdFont(el, basePx, 14, Math.max(24, boxPx - 28));
+      if (!cancelled) fittedFontPx = best;
     })();
     return () => { cancelled = true; };
   });
@@ -168,8 +161,14 @@
   {#if mode === "blackout"}
     <!-- Clean empty frame during Blackout -->
   {:else if mode === "logo" && screen.obsShowMedia && logoUrl}
-    <div class="obs-full-media">
-      <img class="obs-logo" src={logoUrl} alt="Church Logo" />
+    <div class="obs-full-media" class:has-bg={logoIsVideo}>
+      {#if logoIsVideo}
+        {#key logoUrl}
+          <video class="obs-full-video" src={logoUrl} autoplay loop muted playsinline preload="auto" onloadedmetadata={(e) => { e.currentTarget.muted = true; e.currentTarget.volume = 0; }} onvolumechange={(e) => { if (!e.currentTarget.muted || e.currentTarget.volume !== 0) { e.currentTarget.muted = true; e.currentTarget.volume = 0; } }}><track kind="captions" /></video>
+        {/key}
+      {:else}
+        <img class="obs-logo" src={logoUrl} alt="Church Logo" />
+      {/if}
     </div>
   {:else if !sentToStream}
     <!-- Slide marked Room Only: keep clean transparent/chroma/black frame on stream -->
@@ -209,28 +208,34 @@
   {:else if mode === "live" && liveSlide?.foregroundMediaId}
     <ForegroundMotionLayer mediaId={liveSlide.foregroundMediaId} blendMode={liveSlide.foregroundBlendMode} loop={liveSlide.foregroundLoop} slideKey={`${liveItem?.id ?? ""}|${liveSlide.id}|${liveSlide.foregroundMediaId}`} animate={true} hidden={false} />
   {:else if mode === "live" && displayText}
-    <div
-      class="obs-text-zone"
-      class:lower={screen.obsLowerThird}
-      style:padding="{layout.safeTopPct}% {layout.safeRightPct}% {layout.safeBottomPct}% {layout.safeLeftPct}%"
-    >
-      <div
-        bind:this={lyricEl}
-        class="obs-lyric"
-        class:lower-bar={screen.obsLowerThird}
-        style:background={screen.obsLowerThird ? `rgba(8, 10, 15, ${layout.lowerThirdBgOpacity})` : undefined}
-        style:border-radius={screen.obsLowerThird ? `${layout.lowerThirdRadiusPx}px` : undefined}
-        style:text-shadow={`0 3px ${Math.max(4, layout.obsShadowPx * 4)}px rgba(0, 0, 0, 0.96), 0 1px 4px rgba(0, 0, 0, 0.98)`}
-        style:font-family={resolved.fontCss}
-        style:font-size="{activeFontPx}px"
-        style:font-weight={resolved.fontWeight}
-        style:color={resolved.textColor}
-        style:text-transform={resolved.uppercase ? "uppercase" : "none"}
-      >
-        {#if liveItem?.title && liveItem.kind === "scripture"}
-          <span class="ref-chip">{liveItem.title}</span>
-        {/if}
-        <span class="lyric-lines">{displayText}</span>
+    <div class="obs-overlay-center">
+      <div class="obs-virtual-1280" style:transform="scale({overlayScale})">
+        <div
+          class="obs-text-zone"
+          class:lower={screen.obsLowerThird}
+          style:padding="{layout.safeTopPct}% {layout.safeRightPct}% {layout.safeBottomPct}% {layout.safeLeftPct}%"
+        >
+          <div
+            class="obs-lyric"
+            class:lower-bar={screen.obsLowerThird}
+            class:clean-sub={cleanSub}
+            style:height={lowerBoxHeightPx ? `${lowerBoxHeightPx}px` : undefined}
+            style:background={screen.obsLowerThird ? `rgba(8, 10, 15, ${layout.lowerThirdBgOpacity})` : undefined}
+            style:border-radius={screen.obsLowerThird ? `${layout.lowerThirdRadiusPx}px` : undefined}
+            style:text-shadow={obsTypo.textShadow}
+            style:font-family={obsTypo.fontCss}
+            style:font-weight={obsTypo.fontWeight}
+            style:color={obsTypo.textColor}
+            style:text-transform={obsTypo.uppercase ? "uppercase" : "none"}
+          >
+            <div bind:this={lyricInnerEl} class="obs-lyric-inner" style:font-size="{activeFontPx}px">
+              {#if liveItem?.title && liveItem.kind === "scripture"}
+                <span class="ref-chip">{liveItem.title}</span>
+              {/if}
+              <span class="lyric-lines">{displayText}</span>
+            </div>
+          </div>
+        </div>
       </div>
     </div>
   {/if}
@@ -259,35 +264,14 @@
   .obs-scrim { background: radial-gradient(circle at center, rgba(0,0,0,0.45) 0%, #000 100%); pointer-events: none; }
   .obs-full-video, .obs-full-img { width: 100%; height: 100%; object-fit: contain; }
   .obs-logo { max-width: 58%; max-height: 58%; object-fit: contain; }
-  .obs-text-zone { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: 4.5% 6%; }
+  .obs-text-zone { position: absolute; inset: 0; box-sizing: border-box; display: flex; align-items: center; justify-content: center; padding: 4.5% 6%; }
   .obs-text-zone.lower { align-items: flex-end; padding: 3.5% 5%; }
-  .obs-lyric {
-    max-width: 92%;
-    text-align: center;
-    line-height: 1.24;
-    white-space: pre-line;
-    text-shadow: 0 3px 14px rgba(0, 0, 0, 0.96), 0 1px 4px rgba(0, 0, 0, 0.98);
-    -webkit-text-stroke: 1px rgba(0, 0, 0, 0.72);
-    paint-order: stroke fill;
-  }
-  .obs-lyric.lower-bar {
-    width: min(1160px, 94vw);
-    padding: 16px 30px;
-    border-radius: 10px;
-    background: rgba(8, 10, 15, 0.82);
-    border: 1px solid rgba(255, 255, 255, 0.16);
-    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
-  }
+  .obs-lyric { max-width: 92%; text-align: center; line-height: 1.24; white-space: pre-line; text-shadow: 0 3px 14px rgba(0, 0, 0, 0.96), 0 1px 4px rgba(0, 0, 0, 0.98); -webkit-text-stroke: 1px rgba(0, 0, 0, 0.72); paint-order: stroke fill; }
+  .obs-lyric.clean-sub { -webkit-text-stroke: 0; line-height: 1.28; }
+  .obs-lyric.lower-bar { width: min(1160px, 100%); padding: 14px 36px; box-sizing: border-box; display: flex; align-items: center; justify-content: center; overflow: hidden; border-radius: 10px; background: rgba(8, 10, 15, 0.82); border: 1px solid rgba(255, 255, 255, 0.16); box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45); }
+  .obs-lyric-inner { width: 100%; }
   .obs-overlay-center { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; pointer-events: none; }
   .obs-virtual-1280 { position: relative; width: 1280px; height: 720px; flex-shrink: 0; transform-origin: center center; }
   .obs-w-slot { position: absolute; }
-  .ref-chip {
-    display: block;
-    font-size: 0.48em;
-    font-weight: 700;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    color: #93c5fd;
-    margin-bottom: 4px;
-  }
+  .ref-chip { display: block; font-size: 0.48em; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #93c5fd; margin-bottom: 4px; }
 </style>

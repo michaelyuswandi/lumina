@@ -62,3 +62,14 @@ pub fn delete_song(
     emit_snapshot(&app, &snap)?;
     Ok(snap)
 }
+
+#[tauri::command]
+pub fn delete_songs_many(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    item_ids: Vec<String>,
+) -> Result<ProjectionSnapshot, String> {
+    let snap = state.delete_songs_many(item_ids)?;
+    emit_snapshot(&app, &snap)?;
+    Ok(snap)
+}

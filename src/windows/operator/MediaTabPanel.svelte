@@ -1,7 +1,9 @@
 <script lang="ts">
-  import { onMount } from "svelte";
+  import { onMount, untrack } from "svelte";
   import { getCurrentWebview } from "@tauri-apps/api/webview";
+  import BulkDeleteBar from "../../components/ui/BulkDeleteBar.svelte";
   import GridSizeControl from "../../components/ui/GridSizeControl.svelte";
+  import { applyRangeClick, libSelectionKeys, pruneSelection } from "../../lib/rangeSelect";
   import { loadGridSize, saveStoredStr, type GridSize } from "../../lib/split";
   import { enqueueThumbnails } from "../../lib/thumb";
   import type { MediaAsset, MediaIndexTag, ProjectionSnapshot } from "../../lib/types";
@@ -21,6 +23,7 @@
     mediaTags?: Record<string, MediaIndexTag>;
     onImportMedia: () => void; onImportPaths: (paths: string[]) => void;
     onRemoveMedia: (mediaId: string) => void;
+    onRemoveMediaMany: (mediaIds: string[]) => void;
     onProjectMedia: (mediaId: string, target: "preview" | "live" | "schedule") => void;
     onCreateImageDeck: (title: string, mediaIds: string[]) => void;
     onSetBgForItem: (mediaId: string | null) => void; onSetBgGlobal: (mediaId: string | null) => void;
@@ -34,7 +37,7 @@
 
   let {
     media, mediaCollections, globalBgMediaId, audioTrackId, hasPreviewItem, mediaTags,
-    onImportMedia, onImportPaths, onRemoveMedia, onProjectMedia, onCreateImageDeck,
+    onImportMedia, onImportPaths, onRemoveMedia, onRemoveMediaMany, onProjectMedia, onCreateImageDeck,
     onSetBgForItem, onSetBgGlobal, onLoadAudio, onQueueAudio, onToggleFavorite,
     onSetMediaCollections, onCreateMediaCollection, onDeleteMediaCollection, onInspectMedia, onSnapshot, onOpenIndexer,
   }: Props = $props();
@@ -51,9 +54,16 @@
   let showMotionModal = $state(false);
   let deckTitle = $state("Warta Jemaat");
   let selectedIds = $state<string[]>([]);
+  let multiIds = $state<string[]>([]);
+  let anchorId = $state<string | null>(null);
+  let bulkBar = $state<{ triggerDelete: () => void } | null>(null);
   let osDropActive = $state(false);
 
   $effect(() => { enqueueThumbnails(media, onSnapshot); });
+  $effect(() => {
+    const next = pruneSelection(untrack(() => multiIds), media.map((m) => m.id));
+    if (next) multiIds = next;
+  });
 
   onMount(() => {
     let unlisten: (() => void) | undefined;
@@ -79,8 +89,30 @@
     if (m.kind === "bgVideo" || m.kind === "clipVideo" || m.mime.startsWith("video/")) return "video";
     return "image";
   }
-  function togglePick(id: string) {
+  function togglePick(id: string, e?: MouseEvent) {
+    if (e?.shiftKey) {
+      const res = applyRangeClick(visibleMedia.map((m) => m.id), selectedIds, anchorId, id, { shiftKey: true, metaKey: true });
+      selectedIds = res.selected;
+      anchorId = res.anchorId;
+      return;
+    }
+    anchorId = id;
     selectedIds = selectedIds.includes(id) ? selectedIds.filter((x) => x !== id) : [...selectedIds, id];
+  }
+  function handleCardClick(asset: MediaAsset, e: MouseEvent) {
+    if (deckMode) { togglePick(asset.id, e); return; }
+    const res = applyRangeClick(visibleMedia.map((m) => m.id), multiIds, anchorId, asset.id, e);
+    multiIds = res.selected;
+    anchorId = res.anchorId;
+    if (res.handled) return;
+    if (mediaCategory(asset) === "audio") onLoadAudio(asset.id);
+    else onProjectMedia(asset.id, "preview");
+  }
+  function removeSelected() {
+    if (multiIds.length === 0) return;
+    const ids = [...multiIds];
+    multiIds = [];
+    onRemoveMediaMany(ids);
   }
 
   let nonLogoMedia = $derived(media.filter((m) => m.kind !== "logo"));
@@ -140,7 +172,14 @@
     onCreateCollection={onCreateMediaCollection} onDeleteCollection={onDeleteMediaCollection}
   />
 
-  <div class="media-main">
+  <div
+    class="media-main"
+    use:libSelectionKeys={{
+      hasSelection: !deckMode && multiIds.length > 0,
+      onSelectAll: () => { if (!deckMode) multiIds = visibleMedia.map((m) => m.id); },
+      onTriggerDelete: () => { if (!deckMode) bulkBar?.triggerDelete(); },
+    }}
+  >
     <div class="media-toolbar">
       <input class="search-input" type="search" placeholder="Filter media..." bind:value={query} />
       <div class="type-seg view-seg">
@@ -151,7 +190,7 @@
         <GridSizeControl value={gridSize} onChange={setGridSize} title="Grid thumbnail size" />
       {/if}
       <button class="btn btn-compact motion-add" title="Import Motion Lyric Pack (.mov/.webm Alpha atau .mp4 Screen Blend)" onclick={() => (showMotionModal = true)}>+Motion</button>
-      <button class="btn btn-compact" class:active-chip={deckMode} title="Multi-Slide Image Deck" onclick={() => { deckMode = !deckMode; selectedIds = []; if (deckMode) { typeFilter = "image"; activeGroup = "__all"; } }}>+Deck</button>
+      <button class="btn btn-compact" class:active-chip={deckMode} title="Multi-Slide Image Deck" onclick={() => { deckMode = !deckMode; selectedIds = []; multiIds = []; if (deckMode) { typeFilter = "image"; activeGroup = "__all"; } }}>+Deck</button>
       <button class="btn btn-compact live-add" title="Add HDMI, HTML, RTMP/RTSP, or NDI Live Input" onclick={() => (showLiveModal = true)}>+Live</button>
       {#if onOpenIndexer}
         <button class="btn btn-compact" title="Batch Index Videos & Auto-Group (Hemat Quota AI)" onclick={onOpenIndexer}>Index</button>
@@ -161,6 +200,17 @@
         <button class="btn btn-compact" title="Clear Global BG" onclick={() => onSetBgGlobal(null)}>Clr BG</button>
       {/if}
     </div>
+
+    {#if !deckMode}
+      <BulkDeleteBar
+        bind:this={bulkBar}
+        count={multiIds.length}
+        totalCount={visibleMedia.length}
+        onSelectAll={() => (multiIds = visibleMedia.map((m) => m.id))}
+        onClear={() => (multiIds = [])}
+        onDelete={removeSelected}
+      />
+    {/if}
 
     {#if deckMode}
       <div class="deck-bar">
@@ -183,9 +233,10 @@
         {#each visibleMedia as asset (asset.id)}
           <MediaAssetItem
             {asset} cat={mediaCategory(asset)} {viewMode} {deckMode} picked={selectedIds.includes(asset.id)}
+            multiSelected={!deckMode && multiIds.includes(asset.id)}
             isLiveBg={globalBgMediaId === asset.id} isAudioLoaded={audioTrackId === asset.id} {hasPreviewItem}
             indexTag={mediaTags?.[asset.id]}
-            onTogglePick={togglePick} {onProjectMedia} {onLoadAudio} {onQueueAudio} {onToggleFavorite}
+            onTogglePick={togglePick} onCardClick={handleCardClick} {onProjectMedia} {onLoadAudio} {onQueueAudio} {onToggleFavorite}
             {onInspectMedia} {onSetBgForItem} {onSetBgGlobal} onContext={(a, x, y) => (ctxState = { asset: a, x, y })}
           />
         {:else}
@@ -206,6 +257,8 @@
     onSetGlobalBg={() => onSetBgGlobal(ctxAsset.id)} onLoadAudio={() => onLoadAudio(ctxAsset.id)}
     onToggleFavorite={() => onToggleFavorite(ctxAsset.id)} onSetCollections={(cols) => onSetMediaCollections(ctxAsset.id, cols)}
     onInspect={() => onInspectMedia(ctxAsset)} onRemove={() => onRemoveMedia(ctxAsset.id)}
+    bulkCount={!deckMode && multiIds.includes(ctxAsset.id) ? multiIds.length : 0}
+    onRemoveMany={removeSelected}
   />
 {/if}
 

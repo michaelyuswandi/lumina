@@ -1,3 +1,4 @@
+import { setMediaServerPort } from "./mediaUrls";
 import type {
   LiveProjectionUpdate,
   MediaAsset,
@@ -19,7 +20,7 @@ function mergeReferencedMedia(
   for (const m of existing) byId.set(m.id, m);
   for (const r of referenced) {
     const cur = byId.get(r.id);
-    if (!cur || cur.path !== r.path || cur.hasThumbnail !== r.hasThumbnail || cur.fileExists !== r.fileExists) {
+    if (!cur || cur.path !== r.path || cur.mime !== r.mime || cur.hasThumbnail !== r.hasThumbnail || cur.fileExists !== r.fileExists) {
       byId.set(r.id, r);
       changed = true;
     }
@@ -76,7 +77,10 @@ export function applyStatePayload(
   prev: ProjectionSnapshot | null,
   payload: StatePayload,
 ): ProjectionSnapshot | null {
-  if (isFullSnapshot(payload)) return payload;
+  if (isFullSnapshot(payload)) {
+    setMediaServerPort(payload.mediaPort);
+    return payload;
+  }
   if (!prev) return null;
   return mergeLiveUpdate(prev, payload);
 }

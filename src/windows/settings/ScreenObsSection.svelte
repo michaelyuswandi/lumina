@@ -55,6 +55,20 @@
 {#if screen.obsLowerThird}
   <div class="stg-row">
     <div class="stg-info">
+      <div class="stg-title">Clean Subtitle Style</div>
+    </div>
+    <label class="stg-switch" aria-label="Clean Subtitle Style">
+      <input
+        type="checkbox"
+        checked={layout.lowerThirdCleanSubtitle ?? true}
+        onchange={(e) => updateLayout({ lowerThirdCleanSubtitle: e.currentTarget.checked })}
+      />
+      <span class="stg-track"></span>
+    </label>
+  </div>
+
+  <div class="stg-row">
+    <div class="stg-info">
       <div class="stg-title">Auto-Fit Font Size</div>
     </div>
     <label class="stg-switch" aria-label="Auto-Fit Font Size">
@@ -67,22 +81,20 @@
     </label>
   </div>
 
-  {#if layout.lowerThirdAutoFit ?? true}
-    <div class="stg-row">
-      <div class="stg-info">
-        <div class="stg-title">Max Lower-Third Height ({Math.round(layout.lowerThirdMaxHeightPct ?? 24)}%)</div>
-      </div>
-      <input
-        class="obs-range"
-        type="range"
-        min="14"
-        max="40"
-        step="2"
-        value={Math.round(layout.lowerThirdMaxHeightPct ?? 24)}
-        onchange={(e) => updateLayout({ lowerThirdMaxHeightPct: Number(e.currentTarget.value) })}
-      />
+  <div class="stg-row">
+    <div class="stg-info">
+      <div class="stg-title">Lower-Third Box Height ({Math.round(layout.lowerThirdMaxHeightPct ?? 24)}%)</div>
     </div>
-  {/if}
+    <input
+      class="obs-range"
+      type="range"
+      min="14"
+      max="40"
+      step="2"
+      value={Math.round(layout.lowerThirdMaxHeightPct ?? 24)}
+      onchange={(e) => updateLayout({ lowerThirdMaxHeightPct: Number(e.currentTarget.value) })}
+    />
+  </div>
 
   <div class="stg-row">
     <div class="stg-info">

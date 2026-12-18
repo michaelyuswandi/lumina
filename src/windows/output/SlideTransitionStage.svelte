@@ -75,7 +75,7 @@
   onDestroy(() => { if (exitTimer) clearTimeout(exitTimer); });
 
   const isVideo = (a: MediaAsset | null) => Boolean(a && a.kind !== "liveInput" && (a.kind === "bgVideo" || a.kind === "clipVideo" || a.mime.startsWith("video/")));
-  const isImage = (a: MediaAsset | null) => Boolean(a && a.kind !== "liveInput" && (a.kind === "bgImage" || a.kind === "logo" || a.mime.startsWith("image/")));
+  const isImage = (a: MediaAsset | null) => Boolean(a && a.kind !== "liveInput" && !a.mime.startsWith("video/") && (a.kind === "bgImage" || a.kind === "logo" || a.mime.startsWith("image/")));
 
   function cssVarsFor(spec: TransitionSpec): string {
     const vec = directionVector(spec.direction);

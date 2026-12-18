@@ -1,17 +1,25 @@
 pub mod alpha_transcode;
 pub mod fmp4_bridge;
+pub mod http_stream;
 pub mod storage;
 pub mod stream_bridge;
 
 use std::fs::File;
 use std::io::{Read, Seek, SeekFrom};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use tauri::http::{header, Request, Response, StatusCode};
 use tauri::{AppHandle, Manager};
 
 use crate::state::AppState;
 
 const MAX_RANGE_CHUNK: u64 = 4 * 1024 * 1024;
+const MAX_EXPLICIT_RANGE_CHUNK: u64 = 32 * 1024 * 1024;
+
+pub(super) enum MediaTarget {
+    File(PathBuf, String),
+    ThumbBytes(Vec<u8>),
+    NotFound,
+}
 
 pub fn mime_for_path(path: &Path) -> &'static str {
     let ext = path
@@ -87,62 +95,55 @@ pub fn build_media_response(
     build_media_response_inner(state, path_str, range_header, false)
 }
 
+pub(super) fn resolve_media_target(state: &AppState, raw_path: &str) -> MediaTarget {
+    let path_str = raw_path.split('?').next().unwrap_or("").trim_start_matches('/');
+    let sub_path = path_str
+        .strip_prefix("thumb/eph/")
+        .or_else(|| path_str.strip_prefix("asset/eph/"))
+        .and_then(|s| state.ephemeral_file(s))
+        .or_else(|| {
+            path_str
+                .strip_prefix("thumb/deck/")
+                .or_else(|| path_str.strip_prefix("asset/deck/"))
+                .and_then(|s| state.deck_media_file(s))
+        });
+    if let Some(p) = sub_path {
+        return MediaTarget::File(p.clone(), mime_for_path(&p).to_string());
+    }
+    if let Some(thumb_id) = path_str.strip_prefix("thumb/") {
+        return state
+            .thumbnail_file(thumb_id)
+            .filter(|_| !thumb_id.is_empty())
+            .and_then(|p| std::fs::read(&p).ok())
+            .map_or(MediaTarget::NotFound, MediaTarget::ThumbBytes);
+    }
+    let asset_id = path_str.strip_prefix("asset/").unwrap_or("");
+    let Ok(Some(asset)) = (!asset_id.is_empty()).then(|| state.find_media(asset_id)).transpose().map(|o| o.flatten()) else {
+        return MediaTarget::NotFound;
+    };
+    let file_path = PathBuf::from(&asset.path);
+    let mime = effective_mime(&file_path, asset.mime.as_str()).to_string();
+    MediaTarget::File(file_path, mime)
+}
+
 fn build_media_response_inner(
     state: &AppState,
     path_str: &str,
     range_header: Option<&str>,
     head_only: bool,
 ) -> Response<Vec<u8>> {
-    let path_str = path_str.trim_start_matches('/');
-    if let Some(eph_sub) = path_str
-        .strip_prefix("thumb/eph/")
-        .or_else(|| path_str.strip_prefix("asset/eph/"))
-    {
-        let Some(eph_path) = state.ephemeral_file(eph_sub) else {
-            return empty_status(StatusCode::NOT_FOUND);
-        };
-        return serve_local_file(&eph_path, mime_for_path(&eph_path), range_header, head_only);
-    }
-    if let Some(deck_sub) = path_str
-        .strip_prefix("thumb/deck/")
-        .or_else(|| path_str.strip_prefix("asset/deck/"))
-    {
-        let Some(deck_path) = state.deck_media_file(deck_sub) else {
-            return empty_status(StatusCode::NOT_FOUND);
-        };
-        return serve_local_file(&deck_path, mime_for_path(&deck_path), range_header, head_only);
-    }
-    if let Some(thumb_id) = path_str.strip_prefix("thumb/") {
-        if thumb_id.is_empty() {
-            return empty_status(StatusCode::NOT_FOUND);
-        }
-        let Some(thumb_path) = state.thumbnail_file(thumb_id) else {
-            return empty_status(StatusCode::NOT_FOUND);
-        };
-        let Ok(buf) = std::fs::read(&thumb_path) else {
-            return empty_status(StatusCode::NOT_FOUND);
-        };
-        return Response::builder()
+    match resolve_media_target(state, path_str) {
+        MediaTarget::NotFound => empty_status(StatusCode::NOT_FOUND),
+        MediaTarget::ThumbBytes(buf) => Response::builder()
             .status(StatusCode::OK)
             .header(header::CONTENT_TYPE, "image/jpeg")
             .header(header::CONTENT_LENGTH, buf.len().to_string())
             .header(header::CACHE_CONTROL, "public, max-age=3600")
             .header(header::ACCESS_CONTROL_ALLOW_ORIGIN, "*")
             .body(buf)
-            .unwrap_or_else(|_| empty_status(StatusCode::INTERNAL_SERVER_ERROR));
+            .unwrap_or_else(|_| empty_status(StatusCode::INTERNAL_SERVER_ERROR)),
+        MediaTarget::File(file_path, mime) => serve_local_file(&file_path, &mime, range_header, head_only),
     }
-
-    let asset_id = path_str.strip_prefix("asset/").unwrap_or("");
-    if asset_id.is_empty() {
-        return empty_status(StatusCode::NOT_FOUND);
-    }
-
-    let Ok(Some(asset)) = state.find_media(asset_id) else {
-        return empty_status(StatusCode::NOT_FOUND);
-    };
-
-    let file_path = Path::new(&asset.path);
-    serve_local_file(file_path, effective_mime(file_path, asset.mime.as_str()), range_header, head_only)
 }
 
 fn should_auto_chunk(mime: &str, total_len: u64) -> bool {
@@ -252,12 +253,13 @@ fn parse_range(header_val: &str, total_len: u64) -> Option<(u64, u64)> {
         return None;
     }
 
-    let max_end = (start + MAX_RANGE_CHUNK - 1).min(total_len - 1);
+    let max_open = (start + MAX_RANGE_CHUNK - 1).min(total_len - 1);
+    let max_explicit = (start + MAX_EXPLICIT_RANGE_CHUNK - 1).min(total_len - 1);
     let end = if end_s.is_empty() {
-        max_end
+        max_open
     } else {
         let parsed: u64 = end_s.parse().ok()?;
-        parsed.min(max_end).max(start)
+        parsed.min(max_explicit).max(start)
     };
 
     Some((start, end))

@@ -18,6 +18,8 @@
     onAddSchedule: () => void;
     onDuplicate: () => void;
     onDelete: () => void;
+    bulkCount?: number;
+    onDeleteMany?: () => void;
     onSnapshot?: (snap: ProjectionSnapshot) => void;
   }
 
@@ -36,6 +38,8 @@
     onAddSchedule,
     onDuplicate,
     onDelete,
+    bulkCount = 0,
+    onDeleteMany,
     onSnapshot,
   }: Props = $props();
 
@@ -174,7 +178,10 @@
     {/if}
     {#if item.kind !== "video"}
       <div class="ctx-sep"></div>
-      <button class="ctx-item danger" onclick={() => { onDelete(); onClose(); }}>Delete Song</button>
+      {#if bulkCount > 1 && onDeleteMany}
+        <button class="ctx-item danger" onclick={() => { onDeleteMany(); onClose(); }}>Delete {bulkCount} Selected</button>
+      {/if}
+      <button class="ctx-item danger" onclick={() => { onDelete(); onClose(); }}>Delete {item.kind === "presentation" || item.kind === "image" || item.kind === "announcement" ? "Deck" : "Song"}</button>
     {/if}
   </div>
 </div>

@@ -100,6 +100,8 @@ pub struct ScreenLayout {
     pub lower_third_max_height_pct: f32,
     #[serde(default)]
     pub lower_third_compact_lines: bool,
+    #[serde(default = "def_true")]
+    pub lower_third_clean_subtitle: bool,
     #[serde(default)]
     pub widgets: Vec<StageWidget>,
 }

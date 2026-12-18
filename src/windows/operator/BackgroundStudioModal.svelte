@@ -6,6 +6,7 @@
     parseShaderPreset, SHADER_ENGINES, type BgCategoryId, type ImageMotionId, type ShaderConfig,
     type ShaderEngineId, type ShaderSymbolId, type StudioBgItem,
   } from "../../lib/shaderCatalog";
+  import { BUILT_IN_PAINTINGS } from "../../lib/shaderPresets";
   import type { CustomBackground, MediaAsset, PresentationTemplate, ProjectionSnapshot, TextAlignMode } from "../../lib/types";
   import BgAudioBeatBox from "./BgAudioBeatBox.svelte";
   import BgStudioPreviewCol from "./BgStudioPreviewCol.svelte";
@@ -161,7 +162,14 @@
               <span>Image</span>
               <select class="sel grow" value={cfg.imageId} onchange={(e) => (cfg = { ...cfg, imageId: e.currentTarget.value })}>
                 <option value="">-- Pilih Gambar --</option>
-                {#each imageAssets as img (img.id)}<option value={img.id}>{img.name}</option>{/each}
+                <optgroup label="Built-in Paintings">
+                  {#each BUILT_IN_PAINTINGS as pt (pt.path)}<option value={pt.path}>{pt.label}</option>{/each}
+                </optgroup>
+                {#if imageAssets.length > 0}
+                  <optgroup label="Media Library">
+                    {#each imageAssets as img (img.id)}<option value={img.id}>{img.name}</option>{/each}
+                  </optgroup>
+                {/if}
               </select>
               <button type="button" class="btn btn-compact" onclick={pickAndImportImage}>Import…</button>
             </div>
@@ -225,6 +233,7 @@
               <option value="system">System Sans</option>
               <option value="geometric">Montserrat</option>
               <option value="serif">Merriweather</option>
+              <option value="classicSerif">Cinzel (Engraved)</option>
               <option value="condensed">Oswald</option>
             </select>
             <select class="sel" bind:value={textAlign}>

@@ -26,6 +26,17 @@ pub fn delete_prop(
 }
 
 #[tauri::command]
+pub fn delete_props_many(
+    app: AppHandle,
+    state: State<AppState>,
+    prop_ids: Vec<String>,
+) -> Result<ProjectionSnapshot, String> {
+    let snap = state.delete_props_many(prop_ids)?;
+    super::emit_snapshot(&app, &snap)?;
+    Ok(snap)
+}
+
+#[tauri::command]
 pub fn duplicate_prop(
     app: AppHandle,
     state: State<AppState>,

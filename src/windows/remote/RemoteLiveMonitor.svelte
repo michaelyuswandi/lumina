@@ -1,5 +1,6 @@
 <script lang="ts">
   import { thumbUrl } from "../../lib/ipc";
+  import { findLogoAsset } from "../../lib/mediaUrls";
   import { resolveItemStyle } from "../../lib/style";
   import type { ProjectionSnapshot } from "../../lib/types";
   import StageCanvas from "../output/StageCanvas.svelte";
@@ -48,6 +49,7 @@
           text={liveSlide?.lines ?? ""}
           mode={snapshot.overrideMode}
           logoMediaId={snapshot.logoMediaId}
+          logoAsset={findLogoAsset(snapshot.media, snapshot.logoMediaId)}
           item={liveItem}
           slide={liveSlide}
           mediaMeta={snapshot.audioMeta ?? {}}

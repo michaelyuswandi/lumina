@@ -16,6 +16,8 @@
     onSetCollections: (next: string[]) => void;
     onInspect: () => void;
     onRemove: () => void;
+    bulkCount?: number;
+    onRemoveMany?: () => void;
   }
 
   let {
@@ -33,6 +35,8 @@
     onSetCollections,
     onInspect,
     onRemove,
+    bulkCount = 0,
+    onRemoveMany,
   }: Props = $props();
 
   let isAudio = $derived(asset.kind === "audio" || asset.mime.startsWith("audio/"));
@@ -111,6 +115,9 @@
     {/if}
 
     <div class="ctx-sep"></div>
+    {#if bulkCount > 1 && onRemoveMany}
+      <button class="ctx-item danger" onclick={() => { onRemoveMany(); onClose(); }}>Remove {bulkCount} Selected</button>
+    {/if}
     <button class="ctx-item danger" onclick={() => { onRemove(); onClose(); }}>Remove Media</button>
   </div>
 </div>

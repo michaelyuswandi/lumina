@@ -1,6 +1,7 @@
 pub mod agent_undo;
 pub mod audio_models;
 pub mod audio_ops;
+pub mod batch_delete_ops;
 pub mod bg_index_ops;
 pub mod bg_ops;
 mod bg_shader_pool;
@@ -40,6 +41,7 @@ pub mod remote_ops;
 pub mod screen_models;
 pub mod screen_ops;
 pub mod seed;
+pub mod seed_christmas;
 pub mod seed_motion;
 pub mod seed_motion_extra;
 pub mod settings_ops;
@@ -56,6 +58,8 @@ pub mod transport_ops;
 pub mod video_transport_ops;
 #[cfg(test)]
 mod audio_tests;
+#[cfg(test)]
+mod batch_delete_tests;
 #[cfg(test)]
 mod bg_index_tests;
 #[cfg(test)]

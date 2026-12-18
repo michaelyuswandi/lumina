@@ -56,6 +56,7 @@
       <option value="system">System UI</option>
       <option value="condensed">Condensed</option>
       <option value="serif">Serif</option>
+      <option value="classicSerif">Engraved Serif</option>
     </select>
   </label>
   <label class="f"><span>Size (px)</span>

@@ -11,7 +11,7 @@ dist/
 src-tauri/target/
 src-tauri/gen/
 
-# Local test databases, bundles & secrets
+# Local test databases, bundles, videos & secrets
 Data-1/
 *.db
 *.db-shm
@@ -19,6 +19,12 @@ Data-1/
 *.sqlite
 *.sqlite3
 *.lumina
+*.mp4
+*.mov
+*.mkv
+*.avi
+*.webm
 .env
 .env.*
 /assets/
+/tmp/

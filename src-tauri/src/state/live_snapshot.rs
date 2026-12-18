@@ -202,6 +202,7 @@ pub(super) fn build_output_snapshot(data: &EngineData) -> ProjectionSnapshot {
         stage_control: data.stage_control.clone(),
         screens: data.screens.clone(),
         web_server: data.web_server.clone(),
+        media_port: data.media_port,
         copy_media_on_import: data.copy_media_on_import,
         auto_open_output_on_live: data.auto_open_output_on_live,
         blackout_mutes_audio: data.blackout_mutes_audio,

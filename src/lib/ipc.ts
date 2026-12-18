@@ -1,6 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
-import { isTauriRuntime } from "./mediaUrls";
+import { isTauriRuntime, setMediaServerPort } from "./mediaUrls";
 import { mergeLiveUpdate } from "./snapshotMerge";
 import type {
   ActionMacro, BibleBookInfo, BibleStatus, BibleVerse, BundleExportReport, BundleImportReport,
@@ -22,7 +22,9 @@ export const api = {
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       return (await res.json()) as ProjectionSnapshot;
     }
-    return invoke<ProjectionSnapshot>("get_snapshot");
+    const snap = await invoke<ProjectionSnapshot>("get_snapshot");
+    setMediaServerPort(snap.mediaPort);
+    return snap;
   },
   getDisplays: () => invoke<DisplayInfo[]>("get_displays"),
   toggleOutputWindow: (openWin: boolean, displayId: string | null) =>
@@ -103,6 +105,8 @@ export const api = {
     invoke<ProjectionSnapshot>("create_image_deck", { title, mediaIds, addToSchedule }),
   removeMedia: (mediaId: string) =>
     invoke<ProjectionSnapshot>("remove_media", { mediaId }),
+  removeMediaMany: (mediaIds: string[]) =>
+    invoke<ProjectionSnapshot>("remove_media_many", { mediaIds }),
   setBackgroundMedia: (
     mediaId: string | null,
     itemId: string | null,
@@ -117,6 +121,8 @@ export const api = {
     invoke<ProjectionSnapshot>("upsert_custom_background", { background }),
   deleteCustomBackground: (id: string) =>
     invoke<ProjectionSnapshot>("delete_custom_background", { id }),
+  deleteCustomBackgroundsMany: (ids: string[]) =>
+    invoke<ProjectionSnapshot>("delete_custom_backgrounds_many", { ids }),
   setLogoMedia: (path: string | null) => invoke<ProjectionSnapshot>("set_logo_media", { path }),
   controlVideo: (opts: { playing?: boolean; looping?: boolean; muted?: boolean; volume?: number; seekSeconds?: number; playbackRate?: number }) =>
     invoke<LiveProjectionUpdate>("control_video", opts),
@@ -138,10 +144,14 @@ export const api = {
   }) => invoke<ProjectionSnapshot>("upsert_song", opts),
   duplicateSong: (itemId: string) => invoke<ProjectionSnapshot>("duplicate_song", { itemId }),
   deleteSong: (itemId: string) => invoke<ProjectionSnapshot>("delete_song", { itemId }),
+  deleteSongsMany: (itemIds: string[]) =>
+    invoke<ProjectionSnapshot>("delete_songs_many", { itemIds }),
   upsertTemplate: (template: PresentationTemplate) =>
     invoke<ProjectionSnapshot>("upsert_template", { template }),
   deleteTemplate: (templateId: string) =>
     invoke<ProjectionSnapshot>("delete_template", { templateId }),
+  deleteTemplatesMany: (templateIds: string[]) =>
+    invoke<ProjectionSnapshot>("delete_templates_many", { templateIds }),
   setActiveTemplate: (templateId: string) =>
     invoke<ProjectionSnapshot>("set_active_template", { templateId }),
   applyTemplateToItem: (templateId: string | null, itemId: string) =>
@@ -268,7 +278,7 @@ export function onProjectionUpdated(
     return Promise.resolve(() => { es.removeEventListener("projection", onSnap); es.removeEventListener("live", onLive); es.close(); });
   }
   return Promise.all([
-    listen<ProjectionSnapshot>("projection:updated", (e) => handler(e.payload)),
+    listen<ProjectionSnapshot>("projection:updated", (e) => { setMediaServerPort(e.payload.mediaPort); handler(e.payload); }),
     listen<LiveProjectionUpdate>("projection:live-updated", (e) => applyLive(e.payload)),
   ]).then(([u1, u2]) => () => { u1(); u2(); });
 }

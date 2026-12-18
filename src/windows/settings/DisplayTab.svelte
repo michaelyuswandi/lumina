@@ -1,7 +1,7 @@
 <script lang="ts">
   import BrandLogo from "../../components/ui/BrandLogo.svelte";
   import Icon from "../../components/ui/Icon.svelte";
-  import { mediaUrl, pickMediaFiles } from "../../lib/ipc";
+  import { findLogoAsset, isVideoAsset, pickMediaFiles, versionedMediaUrl } from "../../lib/ipc";
   import type { DisplayInfo, OutputScreen, ProjectionSnapshot, ScreenRole } from "../../lib/types";
   import LayoutEditorModal from "./LayoutEditorModal.svelte";
   import ScreenInspector from "./ScreenInspector.svelte";
@@ -27,7 +27,9 @@
   let selectedScreen = $derived(
     snapshot.screens.find((s) => s.id === selectedId) ?? snapshot.screens[0] ?? null,
   );
-  let logoUrl = $derived(mediaUrl(snapshot.logoMediaId));
+  let logoAsset = $derived(findLogoAsset(snapshot.media, snapshot.logoMediaId));
+  let logoIsVideo = $derived(isVideoAsset(logoAsset));
+  let logoUrl = $derived(versionedMediaUrl(snapshot.logoMediaId, logoAsset));
 
   function addPreset(role: ScreenRole) {
     const names: Record<ScreenRole, string> = {
@@ -156,14 +158,29 @@
     <div class="stg-group">
       <div class="stg-row">
         <div class="logo-preview">
-          {#if logoUrl}<img class="logo-thumb" src={logoUrl} alt="Church Logo" />
+          {#if logoUrl && logoIsVideo}
+            {#key logoUrl}
+              <video
+                class="logo-thumb"
+                src={logoUrl}
+                autoplay
+                loop
+                muted
+                playsinline
+                preload="metadata"
+                onloadedmetadata={(e) => { e.currentTarget.muted = true; e.currentTarget.volume = 0; }}
+              ></video>
+            {/key}
+          {:else if logoUrl}
+            <img class="logo-thumb" src={logoUrl} alt="Church Logo" />
           {:else}<div class="logo-def-wrap"><BrandLogo size={20} variant="glyph" /><span class="logo-def">LUMINA</span></div>{/if}
         </div>
         <div class="stg-info">
-          <div class="stg-title">Church Logo Image</div>
+          <div class="stg-title">Church Logo (Image / Video)</div>
+          {#if logoUrl && logoIsVideo}<div class="stg-sub">Fullscreen muted video loop</div>{/if}
         </div>
         <div class="stg-ctrl">
-          <button class="btn" onclick={() => void chooseLogo()}>{logoUrl ? "Change Image" : "Choose Image…"}</button>
+          <button class="btn" onclick={() => void chooseLogo()}>{logoUrl ? "Change Media" : "Choose Media…"}</button>
           {#if logoUrl}<button class="btn" onclick={() => onSetLogoPath(null)}>Reset</button>{/if}
         </div>
       </div>

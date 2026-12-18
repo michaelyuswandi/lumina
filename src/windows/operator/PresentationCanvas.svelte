@@ -88,7 +88,7 @@
       if (spec?.h) { el.hPct = spec.h; el.yPct = Math.round((100 - spec.h) / 2); }
       if (shapeKind === "line" || isStrokeOnlyShape(shapeKind)) { el.strokeColor = "#f8fafc"; el.strokeWidthPx = 4; el.fillColor = "transparent"; }
     } else if (kind === "image") {
-      const m = snapshot.media.find((x) => x.kind === "bgImage" || x.kind === "logo" || x.mime.startsWith("image/"));
+      const m = snapshot.media.find((x) => !x.mime.startsWith("video/") && (x.kind === "bgImage" || x.kind === "logo" || x.mime.startsWith("image/")));
       if (m) el.mediaId = m.id;
     } else if (kind === "video") {
       const m = snapshot.media.find((x) => x.kind === "clipVideo" || x.kind === "bgVideo" || x.mime.startsWith("video/"));

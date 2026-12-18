@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { buildDepthShadows, lineDelayMs, resolveGlowRgb, strokeCssValue, tiltTransformCss, type StaggerExitMode } from "../../lib/kineticStyle";
+  import { buildDepthShadows, gradientBackgroundCss, lineDelayMs, resolveGlowRgb, strokeCssValue, tiltTransformCss, type StaggerExitMode } from "../../lib/kineticStyle";
   import { buildMotionLines, isKineticLyricTx, type MotionLine } from "../../lib/motionLyrics";
   import type { ResolvedRenderStyle } from "../../lib/style";
   import type { SlideTransitionType, TextExitStyle } from "../../lib/types";
@@ -42,6 +42,7 @@
   let isGradientSurface = $derived(
     style.renderMode !== "flat" && (style.textFinish === "gradient" || style.textFinish === "reflectiveGlass"),
   );
+  let gradientBg = $derived(isGradientSurface ? gradientBackgroundCss(style) : undefined);
 
   function wordGlobalIndices(mLines: MotionLine[]): number[][] {
     let seq = 0;
@@ -65,7 +66,7 @@
   class:lower-bar={style.lowerThirdBg}
   style:--glow-rgb={glowRgb}
   style:--light-track={style.uppercase ? "0.14em" : "0.04em"}
-  style:--base-track={style.uppercase ? "-0.01em" : "0.025em"}
+  style:--base-track={style.fontFamily === "classicSerif" ? (style.uppercase ? "0.085em" : "0.04em") : (style.uppercase ? "-0.01em" : "0.025em")}
   style:--item-out-ms="{exitItemMs}ms"
   style:font-family={style.fontCss}
   style:font-size="{style.fontSizePx}px"
@@ -104,8 +105,8 @@
         class:ml-under={ml.frameMode === "underline"}
         class:ml-rule-out={wordAnimExit}
         style:color={style.textColor}
-        style:text-shadow={depthShadows}
-        style:-webkit-text-stroke={strokeCss}
+        style:text-shadow={isWordTx && isGradientSurface && !isExiting ? undefined : depthShadows}
+        style:-webkit-text-stroke={isWordTx && isGradientSurface && !isExiting ? undefined : strokeCss}
         style:animation-delay={lineAnimExit ? `${idx * exitStepMs}ms` : undefined}
         style:--rule-out-delay={wordAnimExit ? `${lastWordIndex(wIndices[idx]) * exitStepMs}ms` : undefined}
       >
@@ -128,7 +129,14 @@
               {#if /^\s+$/.test(w.text)}
                 <span class="ml-space">{w.text}</span>
               {:else}
-                <span class="ml-word {animate ? `tx-${transition}` : ''}" style:animation-delay="{w.delayMs}ms">{w.text}</span>
+                <span class="ml-word {animate ? `tx-${transition}` : ''}" style:animation-delay="{w.delayMs}ms">
+                  {#if isGradientSurface}
+                    <span class="word-stack">
+                      <span class="line-back" style:color={style.textColor} style:text-shadow={depthShadows} style:-webkit-text-stroke={strokeCss}>{w.text}</span>
+                      <span class="line-front" style:background-image={gradientBg} aria-hidden="true">{w.text}</span>
+                    </span>
+                  {:else}{w.text}{/if}
+                </span>
               {/if}
             {/each}
           </span>
@@ -176,7 +184,7 @@
             {line || "\u00a0"}
           </span>
           {#if isGradientSurface}
-            <span class="line-front" aria-hidden="true">{line || "\u00a0"}</span>
+            <span class="line-front" style:background-image={gradientBg} aria-hidden="true">{line || "\u00a0"}</span>
           {/if}
         {/if}
       </div>
@@ -188,8 +196,9 @@
   .lyric-box { max-width: 100%; letter-spacing: var(--base-track, -0.01em); }
   .lyric-box.lower-bar { width: 100%; padding: 22px 38px; border-radius: 10px; background: rgba(10, 11, 15, 0.78); border: 1px solid rgba(255, 255, 255, 0.16); }
   .line-wrap { position: relative; display: block; paint-order: stroke fill; }
-  .line-back { display: block; }
-  .line-front { position: absolute; inset: 0; pointer-events: none; background-image: linear-gradient(176deg, #ffffff 18%, rgba(var(--glow-rgb, 191, 219, 254), 0.92) 88%); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; }
+  .line-back { position: relative; z-index: 1; display: block; paint-order: stroke fill; }
+  .word-stack { position: relative; display: inline-block; paint-order: stroke fill; }
+  .line-front { position: absolute; inset: 0; z-index: 2; pointer-events: none; text-shadow: none; -webkit-text-stroke: 0px transparent; background-image: linear-gradient(176deg, #ffffff 18%, rgba(var(--glow-rgb, 191, 219, 254), 0.92) 88%); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; }
 
   .is-out .ml-frame::before, .is-out .ml-frame::after, .is-out .ml-under::after { animation: none; }
   .is-out .ml-rule-out.ml-frame::before, .is-out .ml-rule-out.ml-frame::after, .is-out .ml-rule-out.ml-under::after {
@@ -270,6 +279,6 @@
   @keyframes kfCharIn { 0% { opacity: 0; transform: translateY(0.42em) scale(0.82); filter: blur(5px); } 68% { opacity: 1; transform: translateY(-0.04em) scale(1.035); filter: blur(0); } 100% { opacity: 1; transform: translateY(0) scale(1); filter: blur(0); } }
   @keyframes kfTypeChar { 0% { opacity: 0; filter: blur(4px); transform: translateX(-0.08em); } 100% { opacity: 1; filter: blur(0); transform: translateX(0); } }
   @keyframes kfWordRise { 0% { opacity: 0; transform: translateY(0.45em); } 50% { opacity: 0.95; } 100% { opacity: 1; transform: translateY(0); } }
-  @keyframes kfWordBlur { 0% { opacity: 0; filter: blur(14px); transform: translateY(8px) scale(0.985); } 55% { opacity: 0.58; filter: blur(4px); } 100% { opacity: 1; filter: blur(0); transform: translateY(0) scale(1); } }
+  @keyframes kfWordBlur { 0% { opacity: 0; filter: blur(16px); transform: translateY(22px) scale(0.96); } 55% { opacity: 0.62; filter: blur(4px); } 100% { opacity: 1; filter: blur(0); transform: translateY(0) scale(1); } }
   @keyframes kfRule { from { transform: scaleX(0); opacity: 0; } to { transform: scaleX(1); opacity: 0.92; } }
 </style>

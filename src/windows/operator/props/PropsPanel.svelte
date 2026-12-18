@@ -1,9 +1,11 @@
 <script lang="ts">
-  import { onMount } from "svelte";
+  import { onMount, untrack } from "svelte";
+  import BulkDeleteBar from "../../../components/ui/BulkDeleteBar.svelte";
   import GridSizeControl from "../../../components/ui/GridSizeControl.svelte";
   import { propApi } from "../../../lib/propApi";
   import { PROP_PRESETS } from "../../../lib/propPresets";
   import { createBlankProp, type PropItem } from "../../../lib/propTypes";
+  import { applyRangeClick, libSelectionKeys, pruneSelection } from "../../../lib/rangeSelect";
   import { fmtShiftMod } from "../../../lib/shortcuts";
   import { loadGridSize, saveStoredStr, type GridSize } from "../../../lib/split";
   import type { ProjectionSnapshot } from "../../../lib/types";
@@ -27,6 +29,9 @@
   let editingProp = $state<PropItem | null>(null);
   let routingProp = $state<PropItem | null>(null);
   let nowMs = $state(Date.now());
+  let selectedIds = $state<string[]>([]);
+  let anchorId = $state<string | null>(null);
+  let bulkBar = $state<{ triggerDelete: () => void } | null>(null);
 
   const CATEGORIES = ["All", "Branding", "Countdown", "Notice", "Composition"];
   let propsList = $derived(snapshot.props ?? []);
@@ -45,6 +50,23 @@
       ? propsList
       : propsList.filter((p) => (p.category || "Notice").toLowerCase() === category.toLowerCase()),
   );
+  $effect(() => {
+    const next = pruneSelection(untrack(() => selectedIds), propsList.map((p) => p.id));
+    if (next) selectedIds = next;
+  });
+
+  function handlePropClick(prop: PropItem, e: MouseEvent) {
+    const res = applyRangeClick(filteredProps.map((p) => p.id), selectedIds, anchorId, prop.id, e);
+    selectedIds = res.selected;
+    anchorId = res.anchorId;
+    if (!res.handled) void run(() => propApi.toggleProp(prop.id));
+  }
+  function deleteSelected() {
+    if (selectedIds.length === 0) return;
+    const ids = [...selectedIds];
+    selectedIds = [];
+    void run(() => propApi.deletePropsMany(ids));
+  }
 
   onMount(() => {
     const t = setInterval(() => { if (activeProps.length > 0) nowMs = Date.now(); }, 500);
@@ -61,7 +83,14 @@
 <div class="props-split">
   <LibraryRail items={railItems} activeId={category} onSelect={(id) => (category = id)} />
 
-  <div class="props-panel">
+  <div
+    class="props-panel"
+    use:libSelectionKeys={{
+      hasSelection: selectedIds.length > 0,
+      onSelectAll: () => (selectedIds = filteredProps.map((p) => p.id)),
+      onTriggerDelete: () => bulkBar?.triggerDelete(),
+    }}
+  >
     <div class="p-toolbar">
       <span class="p-hint">{activeProps.length > 0 ? `${activeProps.length} prop(s) live on output` : "Overlay badges, timers, QR cards & camera PiP"}</span>
       <div class="p-actions">
@@ -95,6 +124,15 @@
       </div>
     </div>
 
+    <BulkDeleteBar
+      bind:this={bulkBar}
+      count={selectedIds.length}
+      totalCount={filteredProps.length}
+      onSelectAll={() => (selectedIds = filteredProps.map((p) => p.id))}
+      onClear={() => (selectedIds = [])}
+      onDelete={deleteSelected}
+    />
+
     <div class="scroll-area p-grid-wrap">
       {#if filteredProps.length === 0}
         <div class="empty-props">
@@ -109,7 +147,8 @@
               screens={snapshot.screens}
               {snapshot}
               {nowMs}
-              onToggle={() => void run(() => propApi.toggleProp(prop.id))}
+              selected={selectedIds.includes(prop.id)}
+              onToggle={(e) => handlePropClick(prop, e)}
               onEdit={() => (editingProp = prop)}
               onShowOn={() => (routingProp = prop)}
               onDuplicate={() => void run(() => propApi.duplicateProp(prop.id))}

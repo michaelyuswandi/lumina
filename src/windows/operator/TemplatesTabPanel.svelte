@@ -1,7 +1,10 @@
 <script lang="ts">
+  import { untrack } from "svelte";
+  import BulkDeleteBar from "../../components/ui/BulkDeleteBar.svelte";
   import GridSizeControl from "../../components/ui/GridSizeControl.svelte";
   import { beginLuminaDrag } from "../../lib/drag";
   import { fontStack } from "../../lib/ipc";
+  import { applyRangeClick, libSelectionKeys, pruneSelection } from "../../lib/rangeSelect";
   import { loadGridSize, saveStoredStr, type GridSize } from "../../lib/split";
   import type { ResolvedRenderStyle } from "../../lib/style";
   import type { MediaAsset, PresentationTemplate, SlideTheme } from "../../lib/types";
@@ -20,17 +23,26 @@
     onSetActive: (templateId: string) => void;
     onApplyToPreview: (templateId: string) => void;
     onOpenEditor: (templateId?: string) => void;
+    onDeleteMany?: (templateIds: string[]) => void;
   }
 
   let {
     templates, media, theme, activeTemplateId, hasPreviewItem,
-    onSetActive, onApplyToPreview, onOpenEditor,
+    onSetActive, onApplyToPreview, onOpenEditor, onDeleteMany,
   }: Props = $props();
 
   let filter = $state<StyleFilter>("all");
   let viewMode = $state<LibViewMode>(localStorage.getItem("lumina.tplView") === "list" ? "list" : "grid");
   let gridSize = $state<GridSize>(loadGridSize("lumina.tplGridSize", "m"));
   const TPL_GRID_MIN: Record<GridSize, number> = { xs: 112, s: 142, m: 175, l: 235 };
+  let selectedIds = $state<string[]>([]);
+  let anchorId = $state<string | null>(null);
+  let bulkBar = $state<{ triggerDelete: () => void } | null>(null);
+
+  $effect(() => {
+    const next = pruneSelection(untrack(() => selectedIds), templates.map((t) => t.id));
+    if (next) selectedIds = next;
+  });
 
   function setView(m: LibViewMode) { viewMode = m; localStorage.setItem("lumina.tplView", m); }
   function setGridSize(sz: GridSize) { gridSize = sz; saveStoredStr("lumina.tplGridSize", sz); }
@@ -72,12 +84,42 @@
       idleMotion: tpl.idleMotion ?? "none",
     };
   }
+  function handleTplClick(id: string, e: MouseEvent) {
+    const res = applyRangeClick(filteredTemplates.map((t) => t.id), selectedIds, anchorId, id, e);
+    selectedIds = res.selected;
+    anchorId = res.anchorId;
+    if (res.handled) return;
+    if (hasPreviewItem) onApplyToPreview(id);
+    else onSetActive(id);
+  }
+  function selectAllDeletable() {
+    const vis = filteredTemplates.map((t) => t.id);
+    if (vis.length >= templates.length && templates.length > 1) {
+      const keepId = vis.includes(activeTemplateId) ? activeTemplateId : vis[0];
+      selectedIds = vis.filter((id) => id !== keepId);
+    } else if (templates.length > 1) {
+      selectedIds = vis;
+    }
+  }
+  function deleteSelected() {
+    if (selectedIds.length === 0 || !onDeleteMany) return;
+    const ids = [...selectedIds];
+    selectedIds = [];
+    onDeleteMany(ids);
+  }
 </script>
 
 <div class="tpl-split">
   <LibraryRail items={railItems} activeId={filter} onSelect={(id) => (filter = id as StyleFilter)} />
 
-  <div class="tpl-main">
+  <div
+    class="tpl-main"
+    use:libSelectionKeys={{
+      hasSelection: selectedIds.length > 0,
+      onSelectAll: selectAllDeletable,
+      onTriggerDelete: () => bulkBar?.triggerDelete(),
+    }}
+  >
     <div class="tpl-toolbar">
       <span class="hint">Drag style onto any song, schedule item, or click to apply</span>
       <div class="seg">
@@ -88,6 +130,17 @@
       <button class="btn btn-compact" onclick={() => onOpenEditor()}>+ Edit / New</button>
     </div>
 
+    {#if onDeleteMany}
+      <BulkDeleteBar
+        bind:this={bulkBar}
+        count={selectedIds.length}
+        totalCount={filteredTemplates.length}
+        onSelectAll={selectAllDeletable}
+        onClear={() => (selectedIds = [])}
+        onDelete={deleteSelected}
+      />
+    {/if}
+
     <div class="scroll-area tpl-scroll">
       {#if viewMode === "grid"}
         <div class="tpl-grid" style:--tpl-min="{TPL_GRID_MIN[gridSize]}px">
@@ -97,10 +150,11 @@
             <div
               class="tpl-card"
               class:is-global={isActive}
+              class:is-multi-sel={selectedIds.includes(tpl.id)}
               role="button"
               tabindex="0"
               onpointerdown={(e) => beginLuminaDrag(e, { kind: "template", templateId: tpl.id }, `Template: ${tpl.name}`)}
-              onclick={() => (hasPreviewItem ? onApplyToPreview(tpl.id) : onSetActive(tpl.id))}
+              onclick={(e) => handleTplClick(tpl.id, e)}
               ondblclick={() => onSetActive(tpl.id)}
               onkeydown={(e) => { if (e.key === "Enter") onSetActive(tpl.id); }}
             >
@@ -130,10 +184,11 @@
             <div
               class="row"
               class:is-global={isActive}
+              class:is-multi-sel={selectedIds.includes(tpl.id)}
               role="button"
               tabindex="0"
               onpointerdown={(e) => beginLuminaDrag(e, { kind: "template", templateId: tpl.id }, `Template: ${tpl.name}`)}
-              onclick={() => (hasPreviewItem ? onApplyToPreview(tpl.id) : onSetActive(tpl.id))}
+              onclick={(e) => handleTplClick(tpl.id, e)}
               ondblclick={() => onSetActive(tpl.id)}
               onkeydown={(e) => { if (e.key === "Enter") onSetActive(tpl.id); }}
             >
@@ -165,6 +220,7 @@
   .tpl-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--tpl-min, 175px), 1fr)); gap: 9px; padding: 9px 10px; }
   .tpl-card { display: flex; flex-direction: column; border: 1px solid var(--border-strong); border-radius: 6px; overflow: hidden; background: var(--bg-well); cursor: grab; user-select: none; -webkit-user-select: none; touch-action: none; -webkit-user-drag: none; }
   .tpl-card:hover { border-color: rgba(255, 255, 255, 0.35); }
+  .tpl-card.is-multi-sel { border-color: var(--accent-preview); box-shadow: 0 0 0 2px var(--accent-preview); }
   .tpl-card.is-global { border-color: var(--accent-logo); box-shadow: 0 0 0 1px var(--accent-logo); }
   .card-stage { position: relative; aspect-ratio: 16 / 9; overflow: hidden; pointer-events: none; }
   .card-overlay { position: absolute; inset: 0; padding: 4px; display: flex; flex-direction: column; justify-content: space-between; align-items: flex-start; background: linear-gradient(to top, rgba(0, 0, 0, 0.55), transparent 55%); opacity: 0; transition: opacity 140ms ease; pointer-events: auto; }
@@ -178,6 +234,7 @@
   .tpl-list { padding: 3px 0; }
   .row { display: flex; align-items: center; gap: 8px; padding: 5px 10px; border-left: 2px solid transparent; border-bottom: 1px solid var(--border-hairline); cursor: grab; user-select: none; -webkit-user-select: none; touch-action: none; -webkit-user-drag: none; }
   .row:hover { background: var(--bg-row-hover); }
+  .row.is-multi-sel { background: var(--bg-row-selected); border-left-color: var(--accent-preview); }
   .row.is-global { border-left-color: var(--accent-logo); background: rgba(16, 185, 129, 0.08); }
   .mini-stage { position: relative; width: 48px; height: 27px; border-radius: 3px; overflow: hidden; border: 1px solid var(--border-hairline); flex-shrink: 0; pointer-events: none; }
   .meta { flex: 1; min-width: 0; pointer-events: none; }

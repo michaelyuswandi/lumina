@@ -5,6 +5,7 @@ import {
   type ShaderEngineId,
   type ShaderSymbolId,
   type StudioBgItem,
+  type ImageMotionId,
 } from "./shaderCatalog";
 
 const PAL_WARM: readonly PaletteSwatch[] = [
@@ -38,6 +39,8 @@ type SeedTuple = [
   speed?: number,
   ang?: number,
   variant?: number,
+  imageId?: string,
+  imageMotion?: ImageMotionId,
 ];
 
 const SEEDS: readonly SeedTuple[] = [
@@ -50,6 +53,24 @@ const SEEDS: readonly SeedTuple[] = [
   ["bg-scn-6", "Calvary Horizon", "scenic", "eclipse", PAL_STAGE, "three", 0.45, 0, 0],
   ["bg-scn-7", "Open Tomb Arch", "scenic", "doorway", PAL_WARM, "arch", 0.45, 0, 1],
   ["bg-scn-8", "Hillside Dawn", "scenic", "paintedHill", [PAL_WARM[3], PAL_WARM[1], PAL_WARM[0], PAL_WARM[2]], "none", 0.5, 0, 2],
+  ["bg-scn-paint1", "Silent Night Sky (Painting)", "christmas", "livingImage", [{ name: "Midnight Gold", c1: "#030714", c2: "#0c1d42", ac: "#e6d3a7" }, ...PAL_WARM.slice(0, 3)], "none", 0.64, 0, 2, "/bg/silent-night-sky.jpg", "starlight"],
+  ["bg-scn-paint2", "Angels & Shepherds (Painting)", "christmas", "livingImage", [{ name: "Heavenly Gold", c1: "#030714", c2: "#0c1d42", ac: "#f5d061" }, ...PAL_WARM.slice(0, 3)], "none", 0.66, 335, 2, "/bg/silent-night-angels.jpg", "angelicRays"],
+  ["bg-scn-paint3", "Bethlehem Manger (Painting)", "christmas", "livingImage", [{ name: "Manger Amber", c1: "#090704", c2: "#2e1e0c", ac: "#fbbf24" }, ...PAL_WARM.slice(0, 3)], "none", 0.65, 0, 2, "/bg/silent-night-manger.jpg", "candleGold"],
+  ["bg-scn-paint4", "Bethlehem Night Village (Painting)", "christmas", "livingImage", [{ name: "Midnight Teal", c1: "#030714", c2: "#0d2336", ac: "#e6d3a7" }, ...PAL_WARM.slice(0, 3)], "none", 0.62, 0, 2, "/bg/silent-night-bethlehem.jpg", "starlight"],
+  ["bg-scn-paint5", "Bethlehem Procession (Painting)", "christmas", "livingImage", [{ name: "Royal Torch", c1: "#060e26", c2: "#162d5e", ac: "#fbbf24" }, ...PAL_WARM.slice(0, 3)], "none", 0.88, 28, 2, "/bg/o-come-procession.jpg", "candleGold"],
+  ["bg-scn-paint6", "Angel Choir Glory (Painting)", "christmas", "livingImage", [{ name: "Sapphire Gold", c1: "#090724", c2: "#241954", ac: "#fde047" }, ...PAL_WARM.slice(0, 3)], "none", 0.92, 330, 2, "/bg/o-come-choir.jpg", "angelicRays"],
+  ["bg-scn-paint7", "Sanctuary Incarnation (Painting)", "christmas", "livingImage", [{ name: "Amethyst Gold", c1: "#0d081c", c2: "#2e1b4d", ac: "#fef08a" }, ...PAL_WARM.slice(0, 3)], "none", 0.88, 0, 2, "/bg/o-come-incarnation.jpg", "angelicRays"],
+  ["bg-scn-paint8", "Joy Golden Dawn (Painting)", "christmas", "livingImage", [{ name: "Azure Sunrise", c1: "#071826", c2: "#16465c", ac: "#fbbf24" }, ...PAL_WARM.slice(0, 3)], "none", 0.92, 22, 2, "/bg/joy-dawn.jpg", "angelicRays"],
+  ["bg-scn-paint9", "Creation Sings Valley (Painting)", "christmas", "livingImage", [{ name: "Emerald Gold", c1: "#061b18", c2: "#12423a", ac: "#fde047" }, ...PAL_WARM.slice(0, 3)], "none", 0.94, 16, 2, "/bg/joy-creation.jpg", "angelicRays"],
+  ["bg-scn-paint10", "Sovereign Grace Glory (Painting)", "christmas", "livingImage", [{ name: "Teal Sovereign", c1: "#061421", c2: "#143d52", ac: "#fef08a" }, ...PAL_WARM.slice(0, 3)], "none", 0.92, 0, 2, "/bg/joy-grace.jpg", "angelicRays"],
+  ["bg-scn-paint11", "Gloria Celestial Vault (Painting)", "christmas", "livingImage", [{ name: "Violet Gold", c1: "#0c0721", c2: "#29144d", ac: "#fbbf24" }, ...PAL_WARM.slice(0, 3)], "none", 0.94, 330, 2, "/bg/gloria-sanctuary.jpg", "angelicRays"],
+  ["bg-scn-paint12", "Gloria Sovereign Clouds (Painting)", "christmas", "livingImage", [{ name: "Imperial Gold", c1: "#0e0620", c2: "#331454", ac: "#fef08a" }, ...PAL_WARM.slice(0, 3)], "none", 0.96, 18, 2, "/bg/gloria-crown.jpg", "angelicRays"],
+  ["bg-scn-paint13", "Islands & Continents Dawn (Painting)", "christmas", "livingImage", [{ name: "Oceanic Gold", c1: "#051424", c2: "#123854", ac: "#fbbf24" }, ...PAL_WARM.slice(0, 3)], "none", 0.90, 35, 2, "/bg/dpb-islands.jpg", "angelicRays"],
+  ["bg-scn-paint14", "Heavenly Host Choir (Painting)", "christmas", "livingImage", [{ name: "Sapphire Choir", c1: "#071026", c2: "#19305e", ac: "#fde047" }, ...PAL_WARM.slice(0, 3)], "none", 0.92, 330, 2, "/bg/dpb-heaven-host.jpg", "angelicRays"],
+  ["bg-scn-paint15", "Heaven & Earth Praise (Painting)", "christmas", "livingImage", [{ name: "Alpine Glory", c1: "#090b17", c2: "#262845", ac: "#fef08a" }, ...PAL_WARM.slice(0, 3)], "none", 0.94, 0, 2, "/bg/dpb-earth-glory.jpg", "candleGold"],
+  ["bg-scn-paint16", "Humble Bethlehem Stable (Painting)", "christmas", "livingImage", [{ name: "Warm Night", c1: "#080b14", c2: "#1a2338", ac: "#fbbf24" }, ...PAL_WARM.slice(0, 3)], "none", 0.58, 16, 2, "/bg/karna-cinta-manger.jpg", "starlight"],
+  ["bg-scn-paint17", "Father's Love Descent (Painting)", "christmas", "livingImage", [{ name: "Velvet Rose", c1: "#14080a", c2: "#3b171c", ac: "#fbbf24" }, ...PAL_WARM.slice(0, 3)], "none", 0.58, 18, 2, "/bg/karna-cinta-love.jpg", "candleGold"],
+  ["bg-scn-paint18", "Peaceful Sanctuary Candles (Painting)", "christmas", "livingImage", [{ name: "Candlelight", c1: "#0d0806", c2: "#291810", ac: "#fb923c" }, ...PAL_WARM.slice(0, 3)], "none", 0.52, 0, 2, "/bg/karna-cinta-peace.jpg", "candleGold"],
   // Christmas & Sacred (23)
   ["bg-xms-fc1", "Festive Sparkle & Ribbons", "christmas", "festiveConfetti", [{ name: "Crimson Gold", c1: "#1a050b", c2: "#571122", ac: "#fbbf24" }, { name: "Royal Party", c1: "#070c22", c2: "#1c336e", ac: "#fde047" }, { name: "Evergreen Joy", c1: "#051810", c2: "#12422d", ac: "#facc15" }, PAL_NEON[2]], "none", 0.78, 0, 0],
   ["bg-xms-ww1", "Winter Wonderland Aurora", "christmas", "winterWonderland", [{ name: "Emerald Aurora", c1: "#041216", c2: "#0e3a38", ac: "#fde68a" }, { name: "Midnight Frost", c1: "#040a1a", c2: "#12325c", ac: "#e0f2fe" }, PAL_WARM[2], PAL_STAGE[2]], "none", 0.65, 0, 0],
@@ -137,7 +158,7 @@ const SEEDS: readonly SeedTuple[] = [
 ];
 
 export const BUILT_IN_BACKGROUNDS: readonly StudioBgItem[] = SEEDS.map(
-  ([id, name, category, engine, palettes, symbol = "none", speed = 0.65, angle = 0, variant = 0]) => {
+  ([id, name, category, engine, palettes, symbol = "none", speed = 0.65, angle = 0, variant = 0, imageId = "", imageMotion = "snow"]) => {
     const p0 = palettes[0];
     return {
       id,
@@ -161,9 +182,13 @@ export const BUILT_IN_BACKGROUNDS: readonly StudioBgItem[] = SEEDS.map(
         variant,
         symbol,
         audioReactive: false,
-        imageId: "",
-        imageMotion: "snow",
+        imageId,
+        imageMotion,
       }),
     };
   },
 );
+
+export const BUILT_IN_PAINTINGS: ReadonlyArray<{ path: string; label: string }> = SEEDS
+  .filter((s) => s[3] === "livingImage" && Boolean(s[9]))
+  .map((s) => ({ path: s[9]!, label: s[1] }));

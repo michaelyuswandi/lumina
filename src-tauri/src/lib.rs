@@ -32,13 +32,13 @@ use commands::ephemeral::{
 };
 use commands::media::{
     add_audio_files_to_deck, add_live_input, control_audio, control_video, create_image_deck,
-    create_media_collection, delete_custom_background, delete_media_collection,
-    import_media_files, manage_audio_queue, project_media_clip, remove_media,
-    save_media_thumbnail, set_background_media, set_background_preset,
-    set_item_audio, set_logo_media, set_media_collections, toggle_media_favorite,
-    upsert_custom_background, report_video_progress,
+    create_media_collection, delete_custom_background, delete_custom_backgrounds_many,
+    delete_media_collection, import_media_files, manage_audio_queue, project_media_clip,
+    remove_media, remove_media_many, report_video_progress, save_media_thumbnail,
+    set_background_media, set_background_preset, set_item_audio, set_logo_media,
+    set_media_collections, toggle_media_favorite, upsert_custom_background,
 };
-use commands::song::{delete_song, duplicate_song, search_songs, upsert_song};
+use commands::song::{delete_song, delete_songs_many, duplicate_song, search_songs, upsert_song};
 use commands::presentation::{
     create_presentation_from_media, import_deck_media_files, import_keynote_deck,
     import_motion_lyric_pack, import_pptx_deck, save_pdf_deck_to_library, set_slide_transitions,
@@ -60,7 +60,7 @@ use commands::projection::{
     reset_action_macros, save_action_macros, save_schedule_file, select_preview_item,
     set_override_mode, step_live_slide, update_schedule_section, update_theme,
 };
-use commands::props::{clear_all_props, delete_prop, duplicate_prop, reorder_props, set_schedule_prop_cues, toggle_prop, update_prop_routing, upsert_prop};
+use commands::props::{clear_all_props, delete_prop, delete_props_many, duplicate_prop, reorder_props, set_schedule_prop_cues, toggle_prop, update_prop_routing, upsert_prop};
 use commands::schedule_search::{add_many_to_schedule, match_schedule_list, smart_search_items};
 use commands::screens::{
     delete_screen, ensure_live_server, ensure_phone_cam_server, get_ndi_status,
@@ -75,7 +75,8 @@ use commands::settings::{
 };
 use commands::template::{
     apply_template_to_item, create_collection, delete_collection, delete_template,
-    set_active_template, set_item_collections, toggle_favorite, upsert_template,
+    delete_templates_many, set_active_template, set_item_collections, toggle_favorite,
+    upsert_template,
 };
 use db::Database;
 use media::handle_media_request;
@@ -117,6 +118,9 @@ pub fn run() {
             let state = AppState::new_with_media_dir(db, media_dir);
             if db_error.is_some() {
                 state.set_db_error(db_error);
+            }
+            if let Some(mport) = media::http_stream::start_media_stream_server(app.handle().clone()) {
+                state.set_media_port(mport);
             }
             let lux_cfg = state.luxora_config();
             let mcp_hub = mcp::McpHub::new();
@@ -202,10 +206,12 @@ pub fn run() {
             save_media_thumbnail,
             create_image_deck,
             remove_media,
+            remove_media_many,
             set_background_media,
             set_background_preset,
             upsert_custom_background,
             delete_custom_background,
+            delete_custom_backgrounds_many,
             set_logo_media,
             manage_audio_queue,
             reorder_audio_queue,
@@ -222,8 +228,10 @@ pub fn run() {
             upsert_song,
             duplicate_song,
             delete_song,
+            delete_songs_many,
             upsert_template,
             delete_template,
+            delete_templates_many,
             set_active_template,
             apply_template_to_item,
             toggle_favorite,
@@ -276,7 +284,7 @@ pub fn run() {
             save_pdf_deck_to_library, import_pptx_deck, import_keynote_deck, import_deck_media_files,
             import_motion_lyric_pack, update_slide_foreground,
             save_exported_slide_images, save_exported_pdf, list_system_fonts,
-            upsert_prop, delete_prop, duplicate_prop, toggle_prop, clear_all_props,
+            upsert_prop, delete_prop, delete_props_many, duplicate_prop, toggle_prop, clear_all_props,
             update_prop_routing, reorder_props, set_schedule_prop_cues,
             ai_chat_completion, ai_list_models, get_ai_config, save_ai_config, probe_ai_models,
             run_ai_agent, stop_ai_agent, approve_ai_agent_action, undo_ai_agent_run,

@@ -12,11 +12,13 @@
     viewMode: "list" | "grid";
     deckMode: boolean;
     picked: boolean;
+    multiSelected?: boolean;
     isLiveBg: boolean;
     isAudioLoaded: boolean;
     hasPreviewItem: boolean;
     indexTag?: MediaIndexTag;
-    onTogglePick: (id: string) => void;
+    onTogglePick: (id: string, e?: MouseEvent) => void;
+    onCardClick?: (asset: MediaAsset, e: MouseEvent) => void;
     onProjectMedia: (id: string, target: "preview" | "live" | "schedule") => void;
     onLoadAudio: (id: string) => void;
     onQueueAudio: (id: string) => void;
@@ -28,8 +30,8 @@
   }
 
   let {
-    asset, cat, viewMode, deckMode, picked, isLiveBg, isAudioLoaded, hasPreviewItem, indexTag,
-    onTogglePick, onProjectMedia, onLoadAudio, onQueueAudio, onToggleFavorite,
+    asset, cat, viewMode, deckMode, picked, multiSelected = false, isLiveBg, isAudioLoaded, hasPreviewItem, indexTag,
+    onTogglePick, onCardClick, onProjectMedia, onLoadAudio, onQueueAudio, onToggleFavorite,
     onInspectMedia, onSetBgForItem, onSetBgGlobal, onContext,
   }: Props = $props();
 
@@ -42,10 +44,11 @@
   class={viewMode === "grid" ? "m-card" : "row"}
   class:is-live={isLiveBg}
   class:is-preview={isAudioLoaded || picked}
+  class:is-multi-sel={multiSelected}
   class:missing={!asset.fileExists}
   role="button" tabindex="0"
   onpointerdown={(e) => { if (!deckMode) beginLuminaDrag(e, { kind: "media", mediaId: asset.id, category: dragCat }, `Media: ${asset.name}`); }}
-  onclick={() => { if (deckMode) onTogglePick(asset.id); else if (cat === "audio") onLoadAudio(asset.id); else onProjectMedia(asset.id, "preview"); }}
+  onclick={(e) => { if (onCardClick) onCardClick(asset, e); else if (deckMode) onTogglePick(asset.id, e); else if (cat === "audio") onLoadAudio(asset.id); else onProjectMedia(asset.id, "preview"); }}
   ondblclick={() => { if (!deckMode) { cat === "audio" ? onLoadAudio(asset.id) : onProjectMedia(asset.id, "live"); } }}
   oncontextmenu={(e) => { e.preventDefault(); onContext(asset, e.clientX, e.clientY); }}
   onkeydown={(e) => { if (e.key === "Enter" && !deckMode) { cat === "audio" ? onLoadAudio(asset.id) : onProjectMedia(asset.id, "live"); } }}
@@ -100,7 +103,8 @@
 <style>
   .m-card { display: flex; flex-direction: column; border: 1px solid var(--border-strong); border-radius: 6px; overflow: hidden; background: var(--bg-well); cursor: grab; user-select: none; -webkit-user-select: none; touch-action: none; -webkit-user-drag: none; }
   .m-card:hover { border-color: var(--accent-preview); }
-  .m-card.is-preview { border-color: var(--accent-preview); box-shadow: 0 0 0 1px var(--accent-preview); }
+  .m-card.is-preview, .m-card.is-multi-sel { border-color: var(--accent-preview); box-shadow: 0 0 0 1px var(--accent-preview); }
+  .m-card.is-multi-sel { background: var(--bg-row-selected); }
   .m-card.is-live { border-color: var(--accent-live); box-shadow: 0 0 0 1px var(--accent-live); }
   .card-thumb { position: relative; aspect-ratio: 16 / 9; background: #0d0f14; display: flex; align-items: center; justify-content: center; overflow: hidden; }
   .card-top { position: absolute; top: 3px; left: 4px; right: 4px; display: flex; justify-content: space-between; align-items: center; }
@@ -111,7 +115,7 @@
   .card-name { padding: 4px 6px; font-size: 11px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
   .row { display: flex; align-items: center; gap: 7px; min-width: 0; padding: 5px 10px; border-left: 2px solid transparent; border-bottom: 1px solid var(--border-hairline); cursor: grab; user-select: none; -webkit-user-select: none; touch-action: none; -webkit-user-drag: none; }
   .row:hover { background: var(--bg-row-hover); }
-  .row.is-preview { background: var(--bg-row-selected); border-left-color: var(--accent-preview); }
+  .row.is-preview, .row.is-multi-sel { background: var(--bg-row-selected); border-left-color: var(--accent-preview); }
   .row.is-live { border-left-color: var(--accent-live); }
   .missing { opacity: 0.6; }
   .fav-btn { width: 14px; height: 14px; padding: 0; border: none; background: transparent; color: var(--text-muted); font-size: 11px; cursor: pointer; flex-shrink: 0; opacity: 0.6; }

@@ -147,14 +147,19 @@
             {liveText}
           </div>
         {:else if screen.role === "obs"}
+          {@const cleanSub = Boolean(screen.obsLowerThird && (layout.lowerThirdCleanSubtitle ?? true))}
           <div class="obs-prev" class:lower={screen.obsLowerThird}>
             <div
               class="obs-bar"
               class:bar={screen.obsLowerThird}
+              style:height={screen.obsLowerThird ? `${Math.round((720 * (layout.lowerThirdMaxHeightPct ?? 24)) / 100)}px` : undefined}
               style:background={screen.obsLowerThird ? `rgba(8, 10, 15, ${layout.lowerThirdBgOpacity})` : "transparent"}
               style:border-radius="{layout.lowerThirdRadiusPx}px"
               style:text-shadow={`0 3px ${Math.max(4, layout.obsShadowPx * 4)}px rgba(0,0,0,0.95)`}
-              style:font-size="{Math.round(snapshot.theme.fontSizePx * 0.72 * (screen.fontScalePct / 100))}px"
+              style:font-family={cleanSub ? '-apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", sans-serif' : undefined}
+              style:font-weight={cleanSub ? 600 : undefined}
+              style:color={cleanSub ? "#f8fafc" : undefined}
+              style:font-size="{Math.round((cleanSub ? 34 : snapshot.theme.fontSizePx * 0.72) * (screen.fontScalePct / 100))}px"
             >
               {liveText}
             </div>
@@ -212,7 +217,11 @@
   .obs-prev { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; padding: 24px; }
   .obs-prev.lower { align-items: flex-end; }
   .obs-bar { max-width: 92%; text-align: center; white-space: pre-line; font-weight: 700; color: #fff; }
-  .obs-bar.bar { width: 92%; padding: 16px 28px; border: 1px solid rgba(255, 255, 255, 0.2); }
+  .obs-bar.bar {
+    width: 92%; padding: 12px 28px; box-sizing: border-box;
+    display: flex; align-items: center; justify-content: center; overflow: hidden;
+    border: 1px solid rgba(255, 255, 255, 0.2);
+  }
   .ed-slot { position: absolute; cursor: grab; outline: 1px dashed rgba(148, 163, 184, 0.35); }
   .ed-slot.clean { cursor: default; outline: none; }
   .ed-slot:active { cursor: grabbing; }

@@ -64,6 +64,7 @@
           <option value="system">System Sans (SF Pro / Segoe)</option>
           <option value="geometric">Modern Geometric</option>
           <option value="serif">Classic Serif</option>
+          <option value="classicSerif">Classic Engraved (Cinzel)</option>
           <option value="condensed">Bold Condensed</option>
         </select>
       </div>

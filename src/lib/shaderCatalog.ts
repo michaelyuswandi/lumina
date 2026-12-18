@@ -12,7 +12,7 @@ export type ShaderEngineId =
 
 export type BgCategoryId = "scenic" | "christmas" | "light" | "particles" | "atmosphere" | "glass" | "geometric" | "cosmic";
 export type ShaderSymbolId = "none" | "cross" | "three" | "arch" | "star" | "dove" | "crown";
-export type ImageMotionId = "none" | "snow" | "goldDust" | "bokeh" | "godRays" | "embers" | "starlight";
+export type ImageMotionId = "none" | "snow" | "goldDust" | "bokeh" | "godRays" | "embers" | "starlight" | "angelicRays" | "candleGold";
 
 export interface PaletteSwatch { name: string; c1: string; c2: string; ac: string; }
 
@@ -134,6 +134,8 @@ export const IMAGE_MOTIONS: ReadonlyArray<{ id: ImageMotionId; label: string }> 
   { id: "godRays", label: "God Rays" },
   { id: "embers", label: "Rising Embers" },
   { id: "starlight", label: "Starlight Sparkle" },
+  { id: "angelicRays", label: "Angelic Rays + Gold Dust" },
+  { id: "candleGold", label: "Manger Glow + Gold Dust" },
 ];
 
 const BASE_ATMOS = { angle: 0, blur: 0, dim: 0.1, brightness: 1.05, contrast: 1.05, saturation: 1.1, variant: 0, symbol: "none" as ShaderSymbolId, audioReactive: false, imageId: "", imageMotion: "snow" as ImageMotionId };
@@ -199,7 +201,7 @@ const ENGINE_DEFAULTS: Record<ShaderEngineId, Omit<ShaderConfig, "engine">> = {
 
 const VALID_ENGINES = new Set<string>(SHADER_ENGINES.map((e) => e.id));
 const VALID_SYMBOLS = new Set<string>(["none", "cross", "three", "arch", "star", "dove", "crown"]);
-const VALID_MOTIONS = new Set<string>(["none", "snow", "goldDust", "bokeh", "godRays", "embers", "starlight"]);
+const VALID_MOTIONS = new Set<string>(["none", "snow", "goldDust", "bokeh", "godRays", "embers", "starlight", "angelicRays", "candleGold"]);
 const normHex = (raw: string | null | undefined, fb: string) => {
   if (!raw) return fb;
   const h = raw.replace(/^#/, "").trim();
@@ -217,7 +219,7 @@ export function symbolToFloat(s: ShaderSymbolId): number {
 }
 
 export function motionToFloat(m: ImageMotionId): number {
-  return m === "snow" ? 1 : m === "goldDust" ? 2 : m === "bokeh" ? 3 : m === "godRays" ? 4 : m === "embers" ? 5 : m === "starlight" ? 6 : 0;
+  return m === "snow" ? 1 : m === "goldDust" ? 2 : m === "bokeh" ? 3 : m === "godRays" ? 4 : m === "embers" ? 5 : m === "starlight" ? 6 : m === "angelicRays" ? 7 : m === "candleGold" ? 8 : 0;
 }
 
 export function defaultShaderConfig(engine: ShaderEngineId = "paintedHill"): ShaderConfig {

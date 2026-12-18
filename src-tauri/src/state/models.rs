@@ -210,6 +210,8 @@ pub struct ProjectionSnapshot {
     #[serde(default)]
     pub web_server: WebServerStatus,
     #[serde(default)]
+    pub media_port: u16,
+    #[serde(default)]
     pub db_error: Option<String>,
     #[serde(default)]
     pub remote_config: RemoteConfig,

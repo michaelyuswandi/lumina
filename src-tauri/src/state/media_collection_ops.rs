@@ -156,6 +156,7 @@ impl AppState {
         for (idx, mid) in media_ids.iter().enumerate() {
             let valid = data.media.iter().any(|m| {
                 &m.id == mid
+                    && !m.mime.starts_with("video/")
                     && (matches!(m.kind, MediaKind::BgImage | MediaKind::Logo)
                         || m.mime.starts_with("image/"))
             });

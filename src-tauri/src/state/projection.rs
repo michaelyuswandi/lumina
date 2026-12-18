@@ -48,6 +48,7 @@ pub(super) struct EngineData {
     pub screens: Vec<OutputScreen>,
     pub web_port: u16,
     pub web_server: WebServerStatus,
+    pub media_port: u16,
     pub copy_media_on_import: bool,
     pub auto_open_output_on_live: bool,
     pub blackout_mutes_audio: bool,
@@ -160,6 +161,7 @@ impl AppState {
                 stage_placement: h.stage_placement, stage_control: StageControlState::default(),
                 screens: h.screens, web_port: h.web_port,
                 web_server: WebServerStatus { port: h.web_port, ..WebServerStatus::default() },
+                media_port: 0,
                 copy_media_on_import: h.copy_media_on_import, auto_open_output_on_live: h.auto_open_output_on_live,
                 blackout_mutes_audio: h.blackout_mutes_audio, audio_fade_ms: h.audio_fade_ms, db_error: None,
                 remote_config: h.remote_config, remote_sessions: Vec::new(), remote_failed_attempts: 0,
@@ -177,6 +179,10 @@ impl AppState {
 
     pub fn set_db_error(&self, err: Option<String>) {
         if let Ok(mut data) = self.inner.write() { data.db_error = err; }
+    }
+
+    pub fn set_media_port(&self, port: u16) {
+        if let Ok(mut data) = self.inner.write() { data.media_port = port; }
     }
 
     pub fn load_kv(&self, key: &str) -> Option<String> {
@@ -276,7 +282,7 @@ pub(super) fn build_snapshot(data: &EngineData) -> ProjectionSnapshot {
         override_mode: data.override_mode, output_open: data.output_open, stage_open: data.stage_open,
         output_placement: data.output_placement, selected_display_name: data.selected_display_name.clone(),
         selected_stage_display_name: data.selected_stage_display_name.clone(), stage_placement: data.stage_placement,
-        stage_control: data.stage_control.clone(), screens: data.screens.clone(), web_server: data.web_server.clone(),
+        stage_control: data.stage_control.clone(), screens: data.screens.clone(), web_server: data.web_server.clone(), media_port: data.media_port,
         copy_media_on_import: data.copy_media_on_import, auto_open_output_on_live: data.auto_open_output_on_live,
         blackout_mutes_audio: data.blackout_mutes_audio, audio_fade_ms: data.audio_fade_ms, db_error: data.db_error.clone(),
         remote_config: data.remote_config.clone(), remote_sessions: data.remote_sessions.iter().map(|s| s.info.clone()).collect(),

@@ -85,14 +85,7 @@ impl AppState {
     }
 
     pub fn delete_custom_background(&self, id: String) -> Result<ProjectionSnapshot, String> {
-        let mut data = self.inner.write().map_err(|_| "State lock poisoned".to_string())?;
-        data.custom_backgrounds.retain(|b| b.id != id);
-        if let Some(db) = &self.db {
-            if let Ok(raw) = serde_json::to_string(&data.custom_backgrounds) {
-                let _ = db.save_kv("custom_backgrounds", &raw);
-            }
-        }
-        Ok(build_snapshot(&data))
+        self.delete_custom_backgrounds_many(vec![id])
     }
 
     pub fn set_background_media(

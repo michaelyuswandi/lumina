@@ -7,6 +7,8 @@ export const propApi = {
     invoke("upsert_prop", { prop }),
   deleteProp: (propId: string): Promise<ProjectionSnapshot> =>
     invoke("delete_prop", { propId }),
+  deletePropsMany: (propIds: string[]): Promise<ProjectionSnapshot> =>
+    invoke("delete_props_many", { propIds }),
   duplicateProp: (propId: string): Promise<ProjectionSnapshot> =>
     invoke("duplicate_prop", { propId }),
   toggleProp: (propId: string, active?: boolean): Promise<ProjectionSnapshot> =>

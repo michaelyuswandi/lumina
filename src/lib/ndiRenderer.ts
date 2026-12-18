@@ -1,5 +1,5 @@
-import { api, isTauriRuntime, mediaUrl } from "./ipc";
-import { fitCanvasLowerThird, formatLowerThirdText } from "./lowerThirdFit";
+import { api, findLogoAsset, isTauriRuntime, isVideoAsset, mediaUrl, versionedMediaUrl } from "./ipc";
+import { fitCanvasLowerThird, formatLowerThirdText, resolveObsTypography } from "./lowerThirdFit";
 import { drawSlideElementsOnCanvas } from "./ndiElements";
 import { drawVisiblePropsOnCanvas, propsNeedNdiPump } from "./ndiProps";
 import { resolveVisiblePropsForScreen } from "./propRouting";
@@ -134,7 +134,9 @@ async function renderScreenToNdi(snapshot: ProjectionSnapshot, screen: OutputScr
   const bgUrl = (isVideoBg || isImgSlide) ? mediaUrl(bgAsset?.id) : null;
   const explicitNonMediaBg = allowMedia && mode === "live" && !bgUrl && Boolean(liveSlide?.backgroundColor || liveSlide?.backgroundPreset || (screen.role === "main" && liveItem?.kind === "presentation"));
   const hasElements = allowStream && mode === "live" && Boolean(liveSlide?.elements?.length);
-  const logoUrl = mode === "logo" ? mediaUrl(snapshot.logoMediaId) : null;
+  const logoAsset = mode === "logo" ? findLogoAsset(snapshot.media, snapshot.logoMediaId) : null;
+  const logoIsVideo = isVideoAsset(logoAsset);
+  const logoUrl = mode === "logo" ? versionedMediaUrl(snapshot.logoMediaId, logoAsset) : null;
 
   ctx.clearRect(0, 0, NDI_W, NDI_H);
   if (screen.obsBgMode === "solidBlack" || (screen.role === "main" && mode === "blackout")) {
@@ -148,7 +150,10 @@ async function renderScreenToNdi(snapshot: ProjectionSnapshot, screen: OutputScr
   if (mode === "blackout" || mode === "clearText") {
     // Clean frame
   } else if (mode === "logo") {
-    if (logoUrl) {
+    if (logoUrl && logoIsVideo) {
+      const vid = getBgVideo(logoUrl);
+      if (vid) drawContain(ctx, vid, vid.videoWidth, vid.videoHeight, NDI_W, NDI_H, true);
+    } else if (logoUrl) {
       const img = await loadImage(logoUrl);
       if (img) drawContain(ctx, img, img.naturalWidth, img.naturalHeight, NDI_W * 0.6, NDI_H * 0.6, false);
     } else {
@@ -175,34 +180,36 @@ async function renderScreenToNdi(snapshot: ProjectionSnapshot, screen: OutputScr
       await drawSlideElementsOnCanvas(ctx, liveSlide.elements, snapshot.live.revealStep ?? 0, loadImage, phaseMs);
     }
   } else if (mode === "live" && cleanText) {
-    const scale = (screen.fontScalePct || 100) / 100;
-    const baseFontPx = Math.round(Math.min(78, Math.max(36, resolved.fontSizePx * 1.05 * scale)));
+    const cleanSub = Boolean(screen.obsLowerThird && (layout.lowerThirdCleanSubtitle ?? true));
+    const typo = resolveObsTypography(cleanSub, (screen.fontScalePct || 100) / 100, layout.obsShadowPx, resolved, 1080);
     const formatted = screen.obsLowerThird ? formatLowerThirdText(cleanText, Boolean(layout.lowerThirdCompactLines)) : cleanText;
-    const text = resolved.uppercase ? formatted.toUpperCase() : formatted;
-    const padX = Math.round(NDI_W * 0.06), maxW = NDI_W - padX * 2 - 80, barPadY = 24;
+    const text = typo.uppercase ? formatted.toUpperCase() : formatted;
+    const padX = Math.round(NDI_W * 0.06), maxW = NDI_W - padX * 2 - 80, barPadY = 20;
     const hasRef = Boolean(liveItem?.title && liveItem.kind === "scripture");
     const maxH = Math.round((NDI_H * (layout.lowerThirdMaxHeightPct ?? 24)) / 100);
     const fit = fitCanvasLowerThird(ctx, text, {
-      baseFontPx, minFontPx: 24, fontWeight: resolved.fontWeight, fontCss: resolved.fontCss,
+      baseFontPx: typo.baseFontPx, minFontPx: 18, fontWeight: typo.fontWeight, fontCss: typo.fontCss,
       maxWidthPx: maxW, maxHeightPx: maxH, barPadY, hasRef,
       autoFit: Boolean(screen.obsLowerThird && (layout.lowerThirdAutoFit ?? true)),
     });
     const bottomMargin = Math.round((NDI_H * (layout.safeBottomPct || 4)) / 100);
-    const boxY = screen.obsLowerThird ? NDI_H - bottomMargin - fit.totalH : Math.round((NDI_H - fit.totalH) / 2);
+    const drawnH = screen.obsLowerThird ? maxH : fit.totalH;
+    const boxY = screen.obsLowerThird ? NDI_H - bottomMargin - drawnH : Math.round((NDI_H - drawnH) / 2);
     if (screen.obsLowerThird) {
-      drawRoundedRect(ctx, padX, boxY, NDI_W - padX * 2, fit.totalH, Math.round((layout.lowerThirdRadiusPx || 12) * 1.5));
+      drawRoundedRect(ctx, padX, boxY, NDI_W - padX * 2, drawnH, Math.round((layout.lowerThirdRadiusPx || 12) * 1.5));
       ctx.fillStyle = `rgba(8, 10, 15, ${layout.lowerThirdBgOpacity ?? 0.82})`;
       ctx.fill();
       ctx.strokeStyle = "rgba(255, 255, 255, 0.16)"; ctx.lineWidth = 2; ctx.stroke();
     }
     ctx.textAlign = "center"; ctx.textBaseline = "top";
     ctx.shadowColor = "rgba(0, 0, 0, 0.94)"; ctx.shadowBlur = Math.max(8, (layout.obsShadowPx || 3) * 5); ctx.shadowOffsetY = 3;
-    let cursorY = boxY + barPadY;
+    const contentH = fit.refH + fit.lines.length * fit.lineH;
+    let cursorY = screen.obsLowerThird ? Math.round(boxY + Math.max(12, (drawnH - contentH) / 2)) : boxY + barPadY;
     if (hasRef && liveItem) {
-      ctx.font = `700 ${Math.round(fit.fontPx * 0.48)}px ${resolved.fontCss}`; ctx.fillStyle = "#93c5fd";
+      ctx.font = `700 ${Math.round(fit.fontPx * 0.48)}px ${typo.fontCss}`; ctx.fillStyle = "#93c5fd";
       ctx.fillText(liveItem.title.toUpperCase(), NDI_W / 2, cursorY); cursorY += fit.refH;
     }
-    ctx.font = `${resolved.fontWeight} ${fit.fontPx}px ${resolved.fontCss}`; ctx.fillStyle = resolved.textColor || "#ffffff";
+    ctx.font = `${typo.fontWeight} ${fit.fontPx}px ${typo.fontCss}`; ctx.fillStyle = typo.textColor;
     for (const line of fit.lines) { ctx.fillText(line, NDI_W / 2, cursorY); cursorY += fit.lineH; }
     ctx.shadowColor = "transparent";
   }
@@ -215,6 +222,9 @@ async function renderScreenToNdi(snapshot: ProjectionSnapshot, screen: OutputScr
 function screenNeedsPump(snapshot: ProjectionSnapshot, screen: OutputScreen): boolean {
   if (propsNeedNdiPump(snapshot, screen)) return true;
   const mode = screen.followOverrides ? snapshot.overrideMode : "live";
+  if (mode === "logo") {
+    return Boolean((screen.role === "main" || screen.obsShowMedia) && isVideoAsset(findLogoAsset(snapshot.media, snapshot.logoMediaId)));
+  }
   if (mode !== "live") return false;
   const liveItem = snapshot.live.item;
   const liveSlide = liveItem ? (liveItem.slides[snapshot.live.slideIndex] ?? null) : null;
@@ -271,7 +281,7 @@ export function syncNdiScreens(snapshot: ProjectionSnapshot | null): void {
       scr.id, scr.role, scr.followOverrides, scr.obsBgMode, scr.obsLowerThird, scr.obsShowMedia,
       scr.fontScalePct, scr.ndiStreamName ?? "", scr.ndiFps ?? 30, allowStream,
       scr.layout?.lowerThirdAutoFit ?? true, scr.layout?.lowerThirdMaxHeightPct ?? 24, scr.layout?.lowerThirdCompactLines ?? false,
-      snapshot.overrideMode, snapshot.logoMediaId ?? "", snapshot.activeTemplateId,
+      snapshot.overrideMode, snapshot.logoMediaId ?? "", findLogoAsset(snapshot.media, snapshot.logoMediaId)?.path ?? "", snapshot.activeTemplateId,
       liveItem?.id ?? "", liveItem?.kind ?? "", liveItem?.title ?? "", liveItem?.backgroundPreset ?? "",
       snapshot.live.slideIndex, snapshot.live.revealStep ?? 0,
       liveSlide?.lines ?? "", liveSlide?.backgroundMediaId ?? "", liveSlide?.backgroundColor ?? "", liveSlide?.backgroundPreset ?? "", liveSlide?.scrimOpacity ?? "",

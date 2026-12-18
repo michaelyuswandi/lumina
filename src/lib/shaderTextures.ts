@@ -19,7 +19,9 @@ export function emptyShaderTexture(): THREE.Texture {
 }
 
 function resolveUrl(engine: ShaderEngineId, imageId?: string): string | null {
-  if (engine === "livingImage" && imageId) return mediaUrl(imageId);
+  if (engine === "livingImage" && imageId) {
+    return imageId.startsWith("/bg/") ? imageId : mediaUrl(imageId);
+  }
   return ENGINE_ARTWORK_URL[engine] ?? null;
 }
 

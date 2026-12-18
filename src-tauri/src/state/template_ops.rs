@@ -53,29 +53,7 @@ impl AppState {
     }
 
     pub fn delete_template(&self, template_id: String) -> Result<ProjectionSnapshot, String> {
-        let mut data = self.inner.write().map_err(|_| "State lock poisoned".to_string())?;
-        if data.templates.len() <= 1 {
-            return Err("At least one template must remain".to_string());
-        }
-        data.templates.retain(|t| t.id != template_id);
-        if data.active_template_id == template_id {
-            data.active_template_id = data.templates[0].id.clone();
-            if let Some(db) = &self.db {
-                let _ = db.save_kv("active_template_id", &data.active_template_id);
-            }
-        }
-        for item in &mut data.library {
-            if item.template_id.as_deref() == Some(&template_id) {
-                item.template_id = None;
-                if let Some(db) = &self.db {
-                    let _ = db.save_item(item);
-                }
-            }
-        }
-        if let Some(db) = &self.db {
-            db.delete_template(&template_id)?;
-        }
-        Ok(build_snapshot(&data))
+        self.delete_templates_many(vec![template_id])
     }
 
     pub fn set_active_template(&self, template_id: String) -> Result<ProjectionSnapshot, String> {

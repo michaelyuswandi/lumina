@@ -50,14 +50,17 @@ export function buildDepthShadows(s: ResolvedRenderStyle): string {
         );
       }
     }
-    if (s.textFinish === "glow" || s.glowStrength > 0.12) {
+    if (s.textFinish === "glow" || (s.textFinish !== "gradient" && s.glowStrength > 0.12)) {
       const blur = Math.round(14 + s.glowStrength * 28);
       layers.push(`0 0 ${blur}px rgba(${glowRgb}, ${(s.glowStrength * 0.65).toFixed(2)})`);
     }
   }
-  layers.push(`0 4px 20px rgba(0, 0, 0, ${s.shadowStrength})`);
-  if (s.renderMode === "flat") {
-    layers.push("0 2px 5px rgba(0, 0, 0, 0.95)");
+  const tightOp = Math.min(1, s.shadowStrength * 0.98).toFixed(2);
+  const wideOp = Math.min(1, s.shadowStrength * 0.92).toFixed(2);
+  layers.push(`0 2px 6px rgba(0, 0, 0, ${tightOp})`);
+  layers.push(`0 4px 22px rgba(0, 0, 0, ${wideOp})`);
+  if (s.textFinish === "gradient" && s.shadowStrength >= 0.75) {
+    layers.push(`0 0 34px rgba(0, 0, 0, ${(s.shadowStrength * 0.78).toFixed(2)})`);
   }
   return layers.join(", ");
 }
@@ -67,6 +70,15 @@ export function tiltTransformCss(s: ResolvedRenderStyle): string | undefined {
     return `perspective(950px) rotateX(${(s.perspectiveTilt * 3.2).toFixed(2)}deg)`;
   }
   return undefined;
+}
+
+/** Builds luminous gradient background CSS (metallic ivory-gold for warm text, sky-white otherwise). */
+export function gradientBackgroundCss(s: Pick<ResolvedRenderStyle, "textColor" | "bgPreset">): string {
+  const rgb = hexToRgb(s.textColor);
+  if (rgb && rgb[0] >= rgb[2] + 18 && rgb[1] >= 170) {
+    return `linear-gradient(180deg, #fffdf7 6%, ${s.textColor} 46%, #d99c30 94%)`;
+  }
+  return `linear-gradient(176deg, #ffffff 18%, rgba(${resolveGlowRgb(s)}, 0.92) 88%)`;
 }
 
 export function strokeCssValue(s: ResolvedRenderStyle): string {

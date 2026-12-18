@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { findLogoAsset } from "../../lib/ipc";
   import { resolveItemStyle } from "../../lib/style";
   import type { ProjectionSnapshot, SlideElement } from "../../lib/types";
   import StageCanvas from "./StageCanvas.svelte";
@@ -37,6 +38,7 @@
       text={liveSlide?.lines ?? ""}
       mode={snapshot.overrideMode}
       logoMediaId={snapshot.logoMediaId}
+      logoAsset={findLogoAsset(snapshot.media, snapshot.logoMediaId)}
       playVideoBg={true}
       allow3d={false}
       item={liveItem}

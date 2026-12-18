@@ -1,9 +1,11 @@
 <script lang="ts">
   import { tick, untrack } from "svelte";
+  import BulkDeleteBar from "../../components/ui/BulkDeleteBar.svelte";
   import Icon from "../../components/ui/Icon.svelte";
   import { beginLuminaDrag, dropZone } from "../../lib/drag";
   import { api } from "../../lib/ipc";
   import { setSongTempo } from "../../lib/bgIndexApi";
+  import { applyRangeClick, libSelectionKeys, pruneSelection } from "../../lib/rangeSelect";
   import type { PresentationItem, ProjectionSnapshot, SongIndexTag, WorshipTempo } from "../../lib/types";
   import LibraryRail, { type RailFilterItem } from "./LibraryRail.svelte";
   import SmartPasteModal from "./SmartPasteModal.svelte";
@@ -20,7 +22,8 @@
     onSnapshot?: (snap: ProjectionSnapshot, notice?: string) => void;
     onPreviewItem: (itemId: string) => void;
     onGoLiveItem: (itemId: string) => void;
-    onContextItem: (item: PresentationItem, x: number, y: number) => void;
+    onContextItem: (item: PresentationItem, x: number, y: number, bulkIds?: string[]) => void;
+    onDeleteMany: (itemIds: string[]) => void;
     onAddToSchedule: (itemId: string) => void;
     onNewSong: () => void;
     onEditSong: (item: PresentationItem) => void;
@@ -35,7 +38,7 @@
 
   let {
     allSongs, collections, previewItemId, libReveal = null, songTags, onOpenIndexer, onSnapshot,
-    onPreviewItem, onGoLiveItem, onContextItem, onAddToSchedule, onNewSong, onEditSong,
+    onPreviewItem, onGoLiveItem, onContextItem, onDeleteMany, onAddToSchedule, onNewSong, onEditSong,
     onToggleFavorite, onCreateCollection, onDeleteCollection,
     onDropBgToItem, onDropBgPresetToItem, onDropAudioToItem, onDropTemplateToItem,
   }: Props = $props();
@@ -58,6 +61,14 @@
   let flashId = $state<string | null>(null);
   let lastRevealSeq = 0;
   let showSmartPaste = $state(false);
+  let selectedIds = $state<string[]>([]);
+  let anchorId = $state<string | null>(null);
+  let bulkBar = $state<{ triggerDelete: () => void } | null>(null);
+
+  $effect(() => {
+    const next = pruneSelection(untrack(() => selectedIds), allSongs.map((s) => s.id));
+    if (next) selectedIds = next;
+  });
 
   $effect(() => {
     const req = libReveal;
@@ -118,6 +129,18 @@
     const el = e.currentTarget as HTMLDivElement;
     if (el.scrollHeight - el.scrollTop - el.clientHeight < 180) visibleLimit = Math.min(matchedSongs.length, visibleLimit + 120);
   }
+  function handleSongClick(id: string, e: MouseEvent) {
+    const res = applyRangeClick(visibleSongs.map((s) => s.id), selectedIds, anchorId, id, e);
+    selectedIds = res.selected;
+    anchorId = res.anchorId;
+    if (!res.handled) onPreviewItem(id);
+  }
+  function deleteSelected() {
+    if (selectedIds.length === 0) return;
+    const ids = [...selectedIds];
+    selectedIds = [];
+    onDeleteMany(ids);
+  }
 </script>
 
 <div class="songs-split">
@@ -133,7 +156,14 @@
     onDeleteCollection={onDeleteCollection}
   />
 
-  <div class="songs-main">
+  <div
+    class="songs-main"
+    use:libSelectionKeys={{
+      hasSelection: selectedIds.length > 0,
+      onSelectAll: () => (selectedIds = visibleSongs.map((s) => s.id)),
+      onTriggerDelete: () => bulkBar?.triggerDelete(),
+    }}
+  >
     <div class="lib-toolbar">
       <input class="search-input" type="search" placeholder="Search songs & lyrics..." bind:value={query} />
       <span class="match-cnt tabular">{matchedSongs.length} songs</span>
@@ -148,6 +178,15 @@
       <button class="btn btn-compact" title="New Song" onclick={onNewSong}><Icon name="plus" size={11} /> New Song</button>
     </div>
 
+    <BulkDeleteBar
+      bind:this={bulkBar}
+      count={selectedIds.length}
+      totalCount={visibleSongs.length}
+      onSelectAll={() => (selectedIds = visibleSongs.map((s) => s.id))}
+      onClear={() => (selectedIds = [])}
+      onDelete={deleteSelected}
+    />
+
     <div bind:this={listEl} class="scroll-area list" onscroll={onListScroll}>
       <div class:songs-grid={songView === "grid"}>
         {#each visibleSongs as item (item.id)}
@@ -156,6 +195,7 @@
             data-item-id={item.id}
             class={songView === "grid" ? "song-card" : "row"}
             class:is-preview={previewItemId === item.id}
+            class:is-multi-sel={selectedIds.includes(item.id)}
             class:is-flash={flashId === item.id}
             class:drop-bg={dropSongId === item.id}
             role="button" tabindex="0"
@@ -177,9 +217,9 @@
                 else if (p.kind === "template") onDropTemplateToItem(p.templateId, item.id);
               },
             }}
-            onclick={() => onPreviewItem(item.id)}
+            onclick={(e) => handleSongClick(item.id, e)}
             ondblclick={() => onGoLiveItem(item.id)}
-            oncontextmenu={(e) => { e.preventDefault(); onContextItem(item, e.clientX, e.clientY); }}
+            oncontextmenu={(e) => { e.preventDefault(); onContextItem(item, e.clientX, e.clientY, selectedIds.length > 1 && selectedIds.includes(item.id) ? selectedIds : undefined); }}
             onkeydown={(e) => { if (e.key === "Enter") onGoLiveItem(item.id); }}
           >
             <button class="fav-btn" class:on={item.isFavorite} title={item.isFavorite ? "Remove Favorite" : "Mark Favorite"} onclick={(e) => { e.stopPropagation(); onToggleFavorite(item.id); }}><Icon name="star" size={11} filled={item.isFavorite} /></button>
@@ -240,7 +280,8 @@
   .tempo-chip.fast { color: #fca5a5; border-color: rgba(239, 68, 68, 0.45); }
   .row:hover .row-edit-btn, .song-card:hover .row-edit-btn, .is-preview .row-edit-btn { opacity: 1; }
   .aud-ico { display: inline-flex; align-items: center; color: var(--badge-blue-fg); margin-right: 4px; vertical-align: middle; }
-  .row.is-preview { background: var(--bg-row-selected); border-left-color: var(--accent-preview); }
+  .row.is-preview, .row.is-multi-sel { background: var(--bg-row-selected); border-left-color: var(--accent-preview); }
+  .song-card.is-multi-sel { border-color: var(--accent-preview); box-shadow: 0 0 0 1px var(--accent-preview); background: var(--bg-row-selected); }
   .row.is-flash, .song-card.is-flash { box-shadow: inset 0 0 0 1px var(--accent-preview); background: rgba(59, 130, 246, 0.22); }
   .row.drop-bg, .song-card.drop-bg { background: rgba(16, 185, 129, 0.18); outline: 1px dashed var(--accent-logo); }
   .meta { flex: 1; min-width: 0; pointer-events: none; }

@@ -11,7 +11,7 @@ pub fn now_epoch_ms() -> u64 {
         .unwrap_or(0)
 }
 
-fn persist_props(state: &AppState, props: &[PropItem]) {
+pub(super) fn persist_props(state: &AppState, props: &[PropItem]) {
     if let Some(db) = &state.db {
         let _ = db.save_props(props);
     }

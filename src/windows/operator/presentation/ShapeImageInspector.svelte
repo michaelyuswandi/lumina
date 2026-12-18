@@ -14,7 +14,7 @@
   let showShapePop = $state(false);
 
   let imageAssets = $derived(
-    media.filter((m) => m.kind === "bgImage" || m.kind === "logo" || m.mime.startsWith("image/")),
+    media.filter((m) => !m.mime.startsWith("video/") && (m.kind === "bgImage" || m.kind === "logo" || m.mime.startsWith("image/"))),
   );
   let shapeLabel = $derived(SHAPE_CATALOG.find((s) => s.id === element.shapeKind)?.label ?? element.shapeKind);
   let crop = $derived<[number, number, number, number]>(element.cropInsetPct ?? [0, 0, 0, 0]);

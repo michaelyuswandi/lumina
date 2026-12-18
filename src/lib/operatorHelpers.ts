@@ -1,6 +1,43 @@
-import type { LuminaDragPayload } from "./drag";
+import type { DropPosition, LuminaDragPayload } from "./drag";
 import { api, pickExportBundlePath, pickMediaFiles, pickOpenSchedulePath, pickSaveSchedulePath } from "./ipc";
-import type { OverrideMode, ProjectionSnapshot, StatePayload } from "./types";
+import type { OverrideMode, PresentationItem, ProjectionSnapshot, StatePayload } from "./types";
+
+export const acceptsScheduleDrop = (p: LuminaDragPayload) =>
+  !(p.kind === "media" && p.category === "audio") && p.kind !== "bgPreset" && p.kind !== "template";
+
+export function scheduleRowBgLabel(p: LuminaDragPayload, item: PresentationItem): string | null {
+  if (item.kind === "video" || item.kind === "presentation" || item.kind === "live") return null;
+  if (p.kind === "media") return p.category === "audio" ? "Drop to link Audio ♪" : "Drop to set Song BG";
+  if (p.kind === "bgPreset") return "Drop to set Shader BG";
+  if (p.kind === "template") return "Drop to apply Template";
+  return null;
+}
+
+export type ScheduleRowDropTarget =
+  | { mode: "insert"; index: number }
+  | { mode: "itemBg"; label: string }
+  | null;
+
+export function resolveScheduleRowDrop(
+  p: LuminaDragPayload,
+  item: PresentationItem,
+  idx: number,
+  pos: DropPosition,
+  zone?: HTMLElement,
+): ScheduleRowDropTarget {
+  const canInsert = acceptsScheduleDrop(p);
+  const bgLabel = scheduleRowBgLabel(p, item);
+  if (canInsert && zone) {
+    const rect = zone.getBoundingClientRect();
+    const edge = p.kind === "media" ? Math.min(11, Math.max(8, Math.floor(rect.height * 0.32))) : rect.height;
+    if (p.kind === "media" && bgLabel) {
+      if (pos.clientY - rect.top <= edge) return { mode: "insert", index: idx };
+      if (rect.bottom - pos.clientY <= edge) return { mode: "insert", index: idx + 1 };
+    }
+  }
+  if (bgLabel) return { mode: "itemBg", label: bgLabel };
+  return canInsert ? { mode: "insert", index: idx } : null;
+}
 
 export async function runImportAllMedia(
   runAction: (p: Promise<StatePayload>, notice?: string) => Promise<void>,

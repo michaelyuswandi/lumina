@@ -212,6 +212,7 @@ impl AppState {
                 && (matches!(asset.kind, MediaKind::BgVideo | MediaKind::ClipVideo)
                     || asset.mime.starts_with("video/"));
             let is_img = asset.kind != MediaKind::LiveInput
+                && !asset.mime.starts_with("video/")
                 && (matches!(asset.kind, MediaKind::BgImage | MediaKind::Logo)
                     || asset.mime.starts_with("image/"));
             if !is_vid && !is_img {

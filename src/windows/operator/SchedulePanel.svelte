@@ -1,7 +1,8 @@
 <script lang="ts">
   import Icon from "../../components/ui/Icon.svelte";
-  import { beginLuminaDrag, dropZone, type LuminaDragPayload } from "../../lib/drag";
+  import { beginLuminaDrag, dropZone, type DropPosition, type LuminaDragPayload } from "../../lib/drag";
   import { formatLuxoraCueLabel } from "../../lib/luxoraApi";
+  import { acceptsScheduleDrop, resolveScheduleRowDrop } from "../../lib/operatorHelpers";
   import { resolveScheduleItem } from "../../lib/style";
   import type { LuxoraCue, PresentationItem, ScheduleEntry } from "../../lib/types";
 
@@ -70,34 +71,27 @@
   }
   function commitSectionEdit(entryId: string) { const t = editingSecTitle.trim(); editingSecId = null; if (t) onUpdateSection(entryId, t); }
 
-  const acceptsScheduleDrop = (p: LuminaDragPayload) =>
-    !(p.kind === "media" && p.category === "audio") && p.kind !== "bgPreset" && p.kind !== "template";
-
-  function rowDropLabel(p: LuminaDragPayload, item: PresentationItem): string | null {
-    if (item.kind === "video" || item.kind === "presentation" || item.kind === "live") return null;
-    if (p.kind === "media") return p.category === "audio" ? "Drop to link Audio ♪" : "Drop to set Song BG";
-    if (p.kind === "bgPreset") return "Drop to set Shader BG";
-    if (p.kind === "template") return "Drop to apply Template";
-    return null;
-  }
-
   function rowDropHandlers(item: PresentationItem, idx: number) {
     return {
-      onOver: (p: LuminaDragPayload) => {
-        const lbl = rowDropLabel(p, item);
-        if (lbl) { dropActive = false; dropTargetItemId = item.id; dropTargetLabel = lbl; dropIdx = null; return true; }
-        if (!acceptsScheduleDrop(p)) return false;
-        dropActive = false; dropTargetItemId = null; dropIdx = idx; return true;
+      onOver: (p: LuminaDragPayload, pos: DropPosition, zone?: HTMLElement) => {
+        const hit = resolveScheduleRowDrop(p, item, idx, pos, zone);
+        if (!hit) return false;
+        dropActive = false;
+        if (hit.mode === "itemBg") { dropTargetItemId = item.id; dropTargetLabel = hit.label; dropIdx = null; }
+        else { dropTargetItemId = null; dropIdx = hit.index; }
+        return true;
       },
-      onLeave: () => { if (dropTargetItemId === item.id) dropTargetItemId = null; if (dropIdx === idx) dropIdx = null; },
-      onDrop: (p: LuminaDragPayload) => {
+      onLeave: () => { if (dropTargetItemId === item.id) dropTargetItemId = null; if (dropIdx === idx || dropIdx === idx + 1) dropIdx = null; },
+      onDrop: (p: LuminaDragPayload, pos: DropPosition, zone?: HTMLElement) => {
         dropActive = false; dropIdx = null; dropTargetItemId = null;
-        if (rowDropLabel(p, item)) {
+        const hit = resolveScheduleRowDrop(p, item, idx, pos, zone);
+        if (!hit) return;
+        if (hit.mode === "itemBg") {
           if (p.kind === "bgPreset") onDropBgPresetToItem(p.preset, item.id);
           else if (p.kind === "media" && p.category === "audio") onDropAudioToItem(p.mediaId, item.id);
           else if (p.kind === "media") onDropBgToItem(p.mediaId, item.id);
           else if (p.kind === "template") onDropTemplateToItem(p.templateId, item.id);
-        } else if (acceptsScheduleDrop(p)) onDropToSchedule(p, idx);
+        } else onDropToSchedule(p, hit.index);
       },
     };
   }
@@ -179,7 +173,7 @@
   <div
     bind:this={listEl}
     class="scroll-area list"
-    class:drop-tail={dropActive && dropIdx === null && dropTargetItemId === null}
+    class:drop-tail={(dropActive && dropIdx === null && dropTargetItemId === null) || dropIdx === schedule.length}
     role="list"
     onscroll={() => { if (swipedId) { swipedId = null; swipePx = 0; } }}
   >
@@ -205,7 +199,7 @@
         {#if item}
           {@const rowSwipe = swipedId === entry.entryId ? Math.min(62, swipePx) : 0}
           {@const rowCue = luxoraEnabled ? (luxoraCues[`sch:${entry.entryId}`] ?? luxoraCues[`item:${item.id}`] ?? null) : null}
-          <div class="row-shell" class:drop-here={dropIdx === idx} onwheel={(e) => onRowWheel(e, entry.entryId)}>
+          <div class="row-shell" class:drop-here={dropIdx === idx} class:drop-after={dropIdx === schedule.length && idx === schedule.length - 1} onwheel={(e) => onRowWheel(e, entry.entryId)}>
             {#if rowSwipe > 12}
               <button class="swipe-del" title="Delete from schedule" onclick={(e) => { e.stopPropagation(); swipedId = null; swipePx = 0; onRemoveSchedule(entry.entryId); }}>Delete</button>
             {/if}
@@ -265,8 +259,9 @@
   .lux-tag { font-size: 9px; font-weight: 700; padding: 1px 4px; border-radius: 3px; background: var(--badge-green-bg); color: var(--badge-green-fg); vertical-align: middle; }
   .list { padding: 3px 0; border-bottom: 2px solid transparent; }
   .list.drop-tail { border-bottom-color: var(--accent-preview); }
-  .row-shell { position: relative; overflow: hidden; border-top: 2px solid transparent; }
+  .row-shell { position: relative; overflow: hidden; border-top: 2px solid transparent; border-bottom: 2px solid transparent; }
   .row-shell.drop-here { border-top-color: var(--accent-preview); box-shadow: inset 0 2px 0 rgba(59, 130, 246, 0.4); }
+  .row-shell.drop-after { border-bottom-color: var(--accent-preview); box-shadow: inset 0 -2px 0 rgba(59, 130, 246, 0.4); }
   .swipe-del { position: absolute; right: 0; top: 0; bottom: 0; width: 62px; border: none; background: #dc2626; color: #fff; font-size: 11px; font-weight: 600; cursor: pointer; z-index: 1; }
   .row { position: relative; z-index: 2; display: flex; align-items: center; gap: 5px; padding: 5px 8px; border-left: 2px solid transparent; background: var(--bg-panel); cursor: grab; transition: transform 90ms ease-out; user-select: none; -webkit-user-select: none; touch-action: none; -webkit-user-drag: none; }
   .row.drop-bg { background: rgba(16, 185, 129, 0.18); outline: 1px dashed var(--accent-logo); }

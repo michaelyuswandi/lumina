@@ -14,9 +14,9 @@ export interface DropPosition {
 }
 
 export interface DropZoneHandlers {
-  onOver?: (payload: LuminaDragPayload, pos: DropPosition) => boolean | void;
+  onOver?: (payload: LuminaDragPayload, pos: DropPosition, zone?: HTMLElement) => boolean | void;
   onLeave?: () => void;
-  onDrop?: (payload: LuminaDragPayload, pos: DropPosition) => void;
+  onDrop?: (payload: LuminaDragPayload, pos: DropPosition, zone?: HTMLElement) => void;
 }
 
 const zoneMap = new WeakMap<HTMLElement, DropZoneHandlers>();
@@ -74,7 +74,7 @@ function findMatchingZone(
     if (!zone) break;
     const handlers = zoneMap.get(zone);
     if (handlers?.onOver) {
-      const res = handlers.onOver(payload, pos);
+      const res = handlers.onOver(payload, pos, zone);
       if (res !== false) return zone;
     }
     cur = zone.parentElement;
@@ -124,7 +124,7 @@ export function beginLuminaDrag(
     const nextZone = findMatchingZone(payload, pos);
     if (activeZone && activeZone !== nextZone) {
       zoneMap.get(activeZone)?.onLeave?.();
-      if (nextZone) zoneMap.get(nextZone)?.onOver?.(payload, pos);
+      if (nextZone) zoneMap.get(nextZone)?.onOver?.(payload, pos, nextZone);
     }
     activeZone = nextZone;
   };
@@ -201,7 +201,7 @@ export function beginLuminaDrag(
         zoneMap.get(targetZone)?.onDrop?.(payload, {
           clientX: ev.clientX,
           clientY: ev.clientY,
-        });
+        }, targetZone);
       }
     }
     leaveActive();

@@ -33,7 +33,7 @@
   let editingSong = $state<PresentationItem | null>(null);
   let editingDeck = $state<PresentationItem | null>(null);
   let transitionModal = $state<{ item: PresentationItem | null; open: boolean }>({ item: null, open: false });
-  let contextMenu = $state<{ item: PresentationItem; x: number; y: number } | null>(null);
+  let contextMenu = $state<{ item: PresentationItem; x: number; y: number; bulkIds?: string[] } | null>(null);
   let inspectingMedia = $state<MediaAsset | null>(null);
   let previewVideoSeek = $state<{ itemId: string; seconds: number } | null>(null);
   let rightColW = $state(loadStoredNum("lumina.opRightW", 356, 280, 540));
@@ -198,7 +198,7 @@
         globalBgMediaId={snapshot.globalBgMediaId} audioTrackId={snapshot.audioDeck.trackId}
         onPreviewItem={(id) => void runAction(api.selectPreviewItem(id, 0))}
         onGoLiveItem={(id) => void runAction(api.goLive(id, 0))}
-        onContextItem={(item, x, y) => (contextMenu = { item, x, y })}
+        onContextItem={(item, x, y, bulkIds) => (contextMenu = { item, x, y, bulkIds })}
         onMoveSchedule={(entryId, delta) => void runAction(api.moveScheduleItem(entryId, delta))}
         onRemoveSchedule={(entryId) => void runAction(api.removeFromSchedule(entryId))}
         onAddToSchedule={(itemId) => void runAction(api.addToSchedule(itemId))}
@@ -210,7 +210,7 @@
         onSetBgPresetForItem={(preset) => { if (previewItem) void runAction(api.setBackgroundPreset(preset, previewItem.id), "Applied shader background to song"); }}
         onSetBgPresetGlobal={(preset) => void runAction(api.setBackgroundPreset(preset, null), preset ? "Updated global shader background" : "Cleared global shader background")}
         onUpsertCustomBg={(bg) => void runAction(api.upsertCustomBackground(bg), `Saved "${bg.name}" to Background Studio`)}
-        onDeleteCustomBg={(id) => void runAction(api.deleteCustomBackground(id), "Deleted custom background")}
+        onDeleteCustomBg={(id) => void runAction(api.deleteCustomBackground(id), "Deleted custom background")} onDeleteCustomBgsMany={(ids) => void runAction(api.deleteCustomBackgroundsMany(ids), `Deleted ${ids.length} custom background(s)`)}
         onSaveBgWithStyle={(bg, tpl) => void tryUi(async () => { await runAction(api.upsertCustomBackground(bg)); await runAction(api.upsertTemplate(tpl), `Saved "${bg.name}" + Style`); })}
         onSaveSchedule={() => void handleSaveSchedule()} onExportBundle={() => void handleExportBundle()} onOpenSchedule={() => void handleOpenSchedule()} onClearSchedule={(keepSections) => void runAction(api.clearSchedule(Boolean(keepSections)), keepSections ? "Cleared items from schedule" : "Schedule cleared")} onAddTempSchedule={handleAddTemp}
         onAddSection={(title, color) => void runAction(api.addScheduleSection(title, color), `Added section "${title}"`)}
@@ -225,7 +225,7 @@
         onDeleteCollection={(name) => void runAction(api.deleteCollection(name))}
         onImportMedia={handleImport}
         onImportPaths={(paths) => void runAction(api.importMediaFiles(paths, null), `Imported ${paths.length} media file(s)`)}
-        onRemoveMedia={(id) => void runAction(api.removeMedia(id))}
+        onRemoveMedia={(id) => void runAction(api.removeMedia(id))} onRemoveMediaMany={(ids) => void runAction(api.removeMediaMany(ids), `Removed ${ids.length} media item(s)`)}
         onProjectMedia={(mediaId, target) => void runAction(api.projectMediaClip(mediaId, target, null))}
         onCreateImageDeck={(title, mediaIds) => void runAction(api.createImageDeck(title, mediaIds, true), `Deck "${title}" created`)}
         onSetBgForItem={(bgId) => { if (previewItem) void runAction(api.setBackgroundMedia(bgId, previewItem.id)); }}
@@ -238,13 +238,13 @@
         onDeleteMediaCollection={(name) => void runAction(api.deleteMediaCollection(name))}
         onSetActiveTemplate={(tid) => void runAction(api.setActiveTemplate(tid), "Global template updated")}
         onApplyTemplateToPreview={(tid) => { if (previewItem) void runAction(api.applyTemplateToItem(tid, previewItem.id), "Applied template to preview song"); }}
-        onOpenTemplateEditor={(tid) => { initialTemplateId = tid ?? null; showTemplates = true; }}
+        onOpenTemplateEditor={(tid) => { initialTemplateId = tid ?? null; showTemplates = true; }} onDeleteTemplatesMany={(ids) => void runAction(api.deleteTemplatesMany(ids), `Deleted ${ids.length} style(s)`)}
         onInspectMedia={(asset) => (inspectingMedia = asset)}
         onSnapshot={(next) => (snapshot = next)}
         onSelectSlide={(idx) => { if (previewItem) void runAction(api.selectPreviewItem(previewItem.id, idx)); }}
         onGoLiveSlide={(idx, seekSeconds) => { if (previewItem) void runAction(api.goLive(previewItem.id, idx, seekSeconds ?? null)); }}
         onPreviewVideoTime={(itemId, seconds) => (previewVideoSeek = { itemId, seconds })}
-        onDeleteSong={(itemId) => void runAction(api.deleteSong(itemId), "Song deleted")}
+        onDeleteSong={(itemId) => void runAction(api.deleteSong(itemId), "Song deleted")} onDeleteSongsMany={(ids) => void runAction(api.deleteSongsMany(ids), `Deleted ${ids.length} item(s)`)}
         onClearItemBg={(itemId) => void runAction(api.setBackgroundMedia(null, itemId))}
         onClearItemAudio={(itemId) => void runAction(api.setItemAudio(itemId, null), "Unlinked audio track")}
         onSetSlideBg={(itemId, idx, mediaId) => void runAction(api.setBackgroundMedia(mediaId, itemId, idx), mediaId ? "Slide background updated" : "Slide background cleared")}

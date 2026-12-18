@@ -154,6 +154,7 @@ export function resolveScreenLayout(screen: OutputScreen): ScreenLayout {
     lowerThirdAutoFit: base.lowerThirdAutoFit ?? true,
     lowerThirdMaxHeightPct: base.lowerThirdMaxHeightPct ?? 24,
     lowerThirdCompactLines: base.lowerThirdCompactLines ?? false,
+    lowerThirdCleanSubtitle: base.lowerThirdCleanSubtitle ?? true,
   };
 }
 

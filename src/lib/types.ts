@@ -257,6 +257,7 @@ export interface ProjectionSnapshot {
   stageControl: StageControlState;
   screens: OutputScreen[];
   webServer: WebServerStatus;
+  mediaPort?: number;
   copyMediaOnImport: boolean;
   autoOpenOutputOnLive: boolean;
   blackoutMutesAudio: boolean;

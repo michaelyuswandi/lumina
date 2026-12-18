@@ -1,12 +1,12 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import { mediaUrl, thumbUrl } from "../../lib/ipc";
+  import { isImageAsset, isVideoAsset, mediaUrl, thumbUrl, versionedMediaUrl } from "../../lib/ipc";
   import { isKineticLyricTx } from "../../lib/motionLyrics";
   import { observeResize } from "../../lib/resizePool";
   import { shaderCssPreview } from "../../lib/shaderCatalog";
   import { presetBgStyle, stripSectionTag, type ResolvedRenderStyle } from "../../lib/style";
   import { resolveSlideTransition, specForScope } from "../../lib/transitions";
-  import type { AudioTrackMeta, HtmlNavState, OverrideMode, PresentationItem, ScreenContentMode, Slide, TransitionConfig } from "../../lib/types";
+  import type { AudioTrackMeta, HtmlNavState, MediaAsset, OverrideMode, PresentationItem, ScreenContentMode, Slide, TransitionConfig } from "../../lib/types";
   import type { Component } from "svelte";
   import BrandLogo from "../../components/ui/BrandLogo.svelte";
   import BackgroundDeck from "./BackgroundDeck.svelte";
@@ -16,7 +16,7 @@
   import SlideTransitionStage from "./SlideTransitionStage.svelte";
 
   interface Props {
-    style: ResolvedRenderStyle; text: string; mode?: OverrideMode; logoMediaId?: string | null;
+    style: ResolvedRenderStyle; text: string; mode?: OverrideMode; logoMediaId?: string | null; logoAsset?: MediaAsset | null;
     playVideoBg?: boolean; allow3d?: boolean; item?: PresentationItem | null; slide?: Slide | null;
     transitions?: TransitionConfig | null; mediaMeta?: Record<string, AudioTrackMeta>;
     revealStep?: number; animateMotion?: boolean; canvasWidth?: number; canvasHeight?: number;
@@ -27,7 +27,7 @@
   }
 
   let {
-    style, text, mode = "live", logoMediaId = null, playVideoBg = true, allow3d = false,
+    style, text, mode = "live", logoMediaId = null, logoAsset = null, playVideoBg = true, allow3d = false,
     item = null, slide = null, transitions = null, mediaMeta = {}, revealStep = 999,
     animateMotion = false, canvasWidth = 1280, canvasHeight = 720, contentMode = "full",
     webPort = 4242, htmlNav = null, htmlInteractive = false, htmlMirrorClicks = false,
@@ -52,13 +52,14 @@
     }
   });
 
-  let logoUrl = $derived(mediaUrl(logoMediaId));
+  let logoIsVideo = $derived(isVideoAsset(logoAsset));
+  let logoUrl = $derived(versionedMediaUrl(logoMediaId, logoAsset));
   let bgUrl = $derived(mediaUrl(style.bgAsset?.id));
   let staticBgSrc = $derived.by(() => {
     const a = style.bgAsset;
     if (!a) return null;
     if (a.hasThumbnail) return thumbUrl(a.id);
-    if (a.kind === "bgImage" || a.kind === "logo" || a.mime.startsWith("image/")) return bgUrl;
+    if (isImageAsset(a)) return bgUrl;
     return null;
   });
   let rawCleanText = $derived(stripSectionTag(text));
@@ -130,7 +131,7 @@
     {#if !playVideoBg}
       <div
         class="mini-static bg-preset-{mode === 'logo' ? 'obsidian-gold' : style.bgPreset}"
-        class:hidden={mode === "blackout"}
+        class:hidden={mode === "blackout" || (mode === "logo" && logoIsVideo)}
         style:background={mode === "logo" ? presetBgStyle("obsidian-gold") : style.bgAsset ? undefined : style.bgPreset.startsWith("shader:") ? shaderCssPreview(style.bgPreset) : presetBgStyle(style.bgPreset)}
       >
         {#if staticBgSrc && mode !== "logo"}
@@ -147,7 +148,7 @@
       <BackgroundDeck
         asset={mode === "logo" ? null : style.bgAsset}
         preset={mode === "logo" ? "obsidian-gold" : style.bgPreset}
-        hidden={mode === "blackout"}
+        hidden={mode === "blackout" || (mode === "logo" && logoIsVideo)}
         transitionMs={effectiveBgTxMs}
         transitionKind={bgTxSpec.kind}
         bgFit={style.bgFit}
@@ -174,18 +175,28 @@
       style:transition="opacity {style.transitionMs}ms ease"
     ></div>
 
+    {#if mode === "logo" && logoUrl && logoIsVideo}
+      <div class="logo-video-layer">
+        {#key logoUrl}
+          <video class="logo-video" src={logoUrl} autoplay={playVideoBg} loop muted playsinline preload={playVideoBg ? "auto" : "metadata"} onloadedmetadata={(e) => { e.currentTarget.muted = true; e.currentTarget.volume = 0; if (playVideoBg) void e.currentTarget.play().catch(() => {}); }} onvolumechange={(e) => { if (!e.currentTarget.muted || e.currentTarget.volume !== 0) { e.currentTarget.muted = true; e.currentTarget.volume = 0; } }}><track kind="captions" /></video>
+        {/key}
+      </div>
+    {/if}
+
     <div class="virtual-viewport">
       <div class="virtual-1280" style:width="{canvasWidth}px" style:height="{canvasHeight}px" style:transform="scale({stageScale})">
         {#if mode === "logo"}
-          <div class="center-layer">
-            {#if logoUrl}
-              <img class="logo-img" src={logoUrl} alt="Church Logo" />
-            {:else}
-              <BrandLogo size={108} variant="glyph" className="logo-emblem" />
-              <div class="logo-mark">LUMINA</div>
-              <div class="logo-caption">Worship Presentation</div>
-            {/if}
-          </div>
+          {#if !(logoUrl && logoIsVideo)}
+            <div class="center-layer">
+              {#if logoUrl}
+                <img class="logo-img" src={logoUrl} alt="Church Logo" />
+              {:else}
+                <BrandLogo size={108} variant="glyph" className="logo-emblem" />
+                <div class="logo-mark">LUMINA</div>
+                <div class="logo-caption">Worship Presentation</div>
+              {/if}
+            </div>
+          {/if}
         {:else if mode === "live" || mode === "clearText"}
           {#if mode === "live" && slide?.foregroundMediaId && contentMode !== "bgOnly"}
             <ForegroundMotionLayer
@@ -250,8 +261,10 @@
 </div>
 
 <style>
-  .stage-canvas, .mini-static, .mini-img, .scrim, .virtual-viewport { position: absolute; inset: 0; }
+  .stage-canvas, .mini-static, .mini-img, .scrim, .logo-video-layer, .virtual-viewport { position: absolute; inset: 0; }
   .stage-canvas { overflow: hidden; background: #000000; }
+  .logo-video-layer { z-index: 2; background: #000000; pointer-events: none; }
+  .logo-video { width: 100%; height: 100%; object-fit: contain; display: block; }
 
   .mini-static { transition: opacity 200ms ease; }
   .mini-static.hidden { opacity: 0; }

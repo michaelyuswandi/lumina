@@ -14,7 +14,7 @@ pub(super) const VALID_ENGINES: &[&str] = &[
 ];
 
 pub(super) const VALID_SYMBOLS: &[&str] = &["none", "cross", "three", "arch", "star", "dove", "crown"];
-pub(super) const VALID_MOTIONS: &[&str] = &["none", "snow", "goldDust", "bokeh", "godRays", "embers", "starlight"];
+pub(super) const VALID_MOTIONS: &[&str] = &["none", "snow", "goldDust", "bokeh", "godRays", "embers", "starlight", "angelicRays", "candleGold"];
 pub(super) const SYMBOL_ENGINES: &[&str] = &["paintedHill", "doorway", "shatteredSun", "eclipse", "bethlehemStar"];
 
 pub(super) fn infer_category(engine: &str) -> &'static str {
@@ -52,7 +52,7 @@ pub(super) fn shader_catalog_fields() -> Value {
             "sym": "Overlay symbol (ONLY works on symbolEngines): none, cross, three, arch, star, dove, crown",
             "aud": "1 to enable audio beat-reactive pulse",
             "img": "Media asset ID (only for livingImage)",
-            "mot": "Particle motion overlay for livingImage: none, snow, goldDust, bokeh, godRays, embers, starlight"
+            "mot": "Particle motion overlay for livingImage: none, snow, goldDust, bokeh, godRays, embers, starlight, angelicRays, candleGold"
         },
         "shaderSymbols": VALID_SYMBOLS,
         "symbolEngines": SYMBOL_ENGINES,

@@ -27,7 +27,10 @@ export async function pickMediaFiles(kind: MediaKind | "all"): Promise<string[]>
     bgImage: { name: "Image Backgrounds", extensions: ["png", "jpg", "jpeg", "webp"] },
     clipVideo: { name: "Video Clips", extensions: ["mp4", "mov", "m4v", "webm", "mkv", "wmv"] },
     audio: { name: "Audio Files", extensions: ["mp3", "wav", "m4a", "aac", "ogg", "flac"] },
-    logo: { name: "Church Logo", extensions: ["png", "jpg", "jpeg", "webp", "svg"] },
+    logo: {
+      name: "Church Logo (Image or Video)",
+      extensions: ["png", "jpg", "jpeg", "webp", "svg", "mp4", "mov", "m4v", "webm", "mkv", "wmv"],
+    },
     liveInput: { name: "HTML Web Page", extensions: ["html", "htm"] },
   };
   const selected = await open({ multiple: kind !== "logo", filters: [filterMap[kind]] });

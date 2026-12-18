@@ -43,7 +43,7 @@
   interface DeckSlot { asset: MediaAsset | null; preset: string; }
 
   const isVideoAsset = (a: MediaAsset | null) => Boolean(a && a.kind !== "liveInput" && (a.kind === "bgVideo" || a.kind === "clipVideo" || a.mime.startsWith("video/")));
-  const isImageAsset = (a: MediaAsset | null) => Boolean(a && a.kind !== "liveInput" && (a.kind === "bgImage" || a.kind === "logo" || a.mime.startsWith("image/")));
+  const isImageAsset = (a: MediaAsset | null) => Boolean(a && a.kind !== "liveInput" && !a.mime.startsWith("video/") && (a.kind === "bgImage" || a.kind === "logo" || a.mime.startsWith("image/")));
   const isCamLive = (a: MediaAsset | null) => Boolean(a?.kind === "liveInput" && (a.path.startsWith("live://camera/") || a.path === "live://screen"));
   const isPhoneLive = (a: MediaAsset | null) => Boolean(a?.kind === "liveInput" && isPhoneCamUri(a.path));
   const isHtmlLive = (a: MediaAsset | null) => Boolean(a?.kind === "liveInput" && a.path.startsWith("live://html/"));

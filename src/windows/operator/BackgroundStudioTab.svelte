@@ -1,6 +1,9 @@
 <script lang="ts">
+  import { untrack } from "svelte";
+  import BulkDeleteBar from "../../components/ui/BulkDeleteBar.svelte";
   import GridSizeControl from "../../components/ui/GridSizeControl.svelte";
   import { beginLuminaDrag } from "../../lib/drag";
+  import { applyRangeClick, libSelectionKeys, pruneSelection } from "../../lib/rangeSelect";
   import {
     applyPaletteToPreset, BG_CATEGORIES, defaultShaderConfig, encodeShaderPreset, shaderCssPreview,
     type BgCategoryId, type StudioBgItem,
@@ -24,12 +27,13 @@
     onApplyGlobal: (preset: string | null) => void;
     onUpsertCustomBg: (bg: CustomBackground) => void;
     onDeleteCustomBg: (id: string) => void;
+    onDeleteCustomBgsMany?: (ids: string[]) => void;
     onSaveWithStyle: (bg: CustomBackground, tpl: PresentationTemplate) => void;
   }
 
   let {
     customBackgrounds, globalBgPreset, hasPreviewItem, media = [], onSnapshot,
-    onApplyToSong, onApplyGlobal, onUpsertCustomBg, onDeleteCustomBg, onSaveWithStyle,
+    onApplyToSong, onApplyGlobal, onUpsertCustomBg, onDeleteCustomBg, onDeleteCustomBgsMany, onSaveWithStyle,
   }: Props = $props();
 
   let activeFilter = $state<string>("all");
@@ -40,20 +44,22 @@
   let editingBg = $state<StudioBgItem | null>(null);
   let selectedPal = $state<Record<string, number>>({});
   let thumbs = $state<Record<string, string>>({});
+  let selectedIds = $state<string[]>([]);
+  let anchorId = $state<string | null>(null);
+  let bulkBar = $state<{ triggerDelete: () => void } | null>(null);
+
+  $effect(() => {
+    const next = pruneSelection(untrack(() => selectedIds), customBackgrounds.map((b) => b.id));
+    if (next) selectedIds = next;
+  });
 
   const BG_GRID_MIN: Record<GridSize, number> = { xs: 118, s: 148, m: 184, l: 236 };
   const setGridSize = (sz: GridSize) => { gridSize = sz; saveStoredStr("lumina.bgStudioGridSize", sz); };
 
   let customItems = $derived<StudioBgItem[]>(
     customBackgrounds.map((b) => ({
-      id: b.id,
-      name: b.name,
-      category: (BG_CATEGORIES.some((c) => c.id === b.category) ? b.category : "light") as BgCategoryId,
-      preset: b.preset,
-      isCustom: true,
-      favorite: Boolean(b.favorite),
-      textColor: b.textColor ?? null,
-      scrimOpacity: b.scrimOpacity ?? null,
+      id: b.id, name: b.name, category: (BG_CATEGORIES.some((c) => c.id === b.category) ? b.category : "light") as BgCategoryId,
+      preset: b.preset, isCustom: true, favorite: Boolean(b.favorite), textColor: b.textColor ?? null, scrimOpacity: b.scrimOpacity ?? null,
     })),
   );
 
@@ -119,25 +125,31 @@
   }
 
   function openNew() { editingBg = null; editorOpen = true; }
-  function openNewImageMotion() {
-    editingBg = {
-      id: "",
-      name: "Custom Image + Motion",
-      category: "scenic",
-      preset: encodeShaderPreset(defaultShaderConfig("livingImage")),
-    };
-    editorOpen = true;
+  function openNewImageMotion() { editingBg = { id: "", name: "Custom Image + Motion", category: "scenic", preset: encodeShaderPreset(defaultShaderConfig("livingImage")) }; editorOpen = true; }
+  function openEdit(item: StudioBgItem) { editingBg = { ...item, preset: activePresetFor(item) }; editorOpen = true; }
+  function handleBgClick(bg: StudioBgItem, preset: string, e: MouseEvent) {
+    const customSet = new Set(customItems.map((c) => c.id));
+    const res = applyRangeClick(filtered.map((b) => b.id), selectedIds, anchorId, bg.id, e, (id) => customSet.has(id));
+    selectedIds = res.selected;
+    anchorId = res.anchorId;
+    if (res.handled) return;
+    if (hasPreviewItem) onApplyToSong(preset);
+    else onApplyGlobal(preset);
   }
-  function openEdit(item: StudioBgItem) {
-    editingBg = { ...item, preset: activePresetFor(item) };
-    editorOpen = true;
+  function deleteSelectedCustom() {
+    if (selectedIds.length === 0) return;
+    const ids = [...selectedIds];
+    selectedIds = [];
+    if (onDeleteCustomBgsMany) onDeleteCustomBgsMany(ids);
+    else ids.forEach((id) => onDeleteCustomBg(id));
   }
+  const selectAllCustom = () => { selectedIds = filtered.filter((b) => b.isCustom).map((b) => b.id); };
 </script>
 
 <div class="bg-split">
   <LibraryRail items={railItems} activeId={activeFilter} onSelect={(id) => (activeFilter = id)} />
 
-  <div class="bg-main">
+  <div class="bg-main" use:libSelectionKeys={{ hasSelection: selectedIds.length > 0, onSelectAll: selectAllCustom, onTriggerDelete: () => bulkBar?.triggerDelete() }}>
     <div class="bg-toolbar">
       <input class="search-input" type="search" placeholder="Search 50+ GPU shaders & custom backgrounds..." bind:value={query} />
       <span class="cnt tabular">{filtered.length}</span>
@@ -148,6 +160,8 @@
       <button type="button" class="btn btn-compact" onclick={openNewImageMotion}>+ Image + Motion</button>
       <button type="button" class="btn btn-compact add-btn" onclick={openNew}>+ New Background</button>
     </div>
+
+    <BulkDeleteBar bind:this={bulkBar} count={selectedIds.length} totalCount={filtered.filter((b) => b.isCustom).length} itemLabel="custom selected" onSelectAll={selectAllCustom} onClear={() => (selectedIds = [])} onDelete={deleteSelectedCustom} />
 
     <div class="scroll-area bg-scroll">
       <div class="bg-grid" style:--bg-min="{BG_GRID_MIN[gridSize]}px">
@@ -160,12 +174,13 @@
             <div
               class="bg-card"
               class:is-global={isGlobal}
+              class:is-multi-sel={selectedIds.includes(bg.id)}
               role="button"
               tabindex="0"
               onmouseenter={() => (hoveredId = bg.id)}
               onmouseleave={() => { if (hoveredId === bg.id) hoveredId = null; }}
               onpointerdown={(e) => beginLuminaDrag(e, { kind: "bgPreset", preset }, `BG: ${bg.name}`)}
-              onclick={() => (hasPreviewItem ? onApplyToSong(preset) : onApplyGlobal(preset))}
+              onclick={(e) => handleBgClick(bg, preset, e)}
               ondblclick={() => onApplyGlobal(preset)}
               onkeydown={(e) => { if (e.key === "Enter") onApplyGlobal(preset); }}
             >
@@ -247,6 +262,7 @@
   .bg-item { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
   .bg-card { display: flex; flex-direction: column; border: 1px solid var(--border-strong); border-radius: 7px; overflow: hidden; background: var(--bg-well); cursor: grab; user-select: none; -webkit-user-select: none; touch-action: none; -webkit-user-drag: none; }
   .bg-card:hover { border-color: var(--accent-preview); }
+  .bg-card.is-multi-sel { border-color: var(--accent-preview); box-shadow: 0 0 0 2px var(--accent-preview); }
   .bg-card.is-global { border-color: var(--accent-logo); box-shadow: 0 0 0 1px var(--accent-logo); }
   .card-vis { position: relative; aspect-ratio: 16 / 9; overflow: hidden; }
   .thumb-img { width: 100%; height: 100%; object-fit: cover; display: block; pointer-events: none; }

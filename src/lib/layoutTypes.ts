@@ -60,5 +60,6 @@ export interface ScreenLayout {
   lowerThirdAutoFit?: boolean;
   lowerThirdMaxHeightPct?: number;
   lowerThirdCompactLines?: boolean;
+  lowerThirdCleanSubtitle?: boolean;
   widgets: StageWidget[];
 }

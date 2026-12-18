@@ -133,6 +133,13 @@ pub fn remove_media(
 }
 
 #[tauri::command]
+pub fn remove_media_many(app: AppHandle, state: State<'_, AppState>, media_ids: Vec<String>) -> Result<ProjectionSnapshot, String> {
+    let snap = state.remove_media_many(media_ids)?;
+    emit_snapshot(&app, &snap)?;
+    Ok(snap)
+}
+
+#[tauri::command]
 pub fn set_background_media(
     app: AppHandle,
     state: State<'_, AppState>,
@@ -162,6 +169,13 @@ pub fn upsert_custom_background(app: AppHandle, state: State<'_, AppState>, back
 #[tauri::command]
 pub fn delete_custom_background(app: AppHandle, state: State<'_, AppState>, id: String) -> Result<ProjectionSnapshot, String> {
     let snap = state.delete_custom_background(id)?;
+    emit_snapshot(&app, &snap)?;
+    Ok(snap)
+}
+
+#[tauri::command]
+pub fn delete_custom_backgrounds_many(app: AppHandle, state: State<'_, AppState>, ids: Vec<String>) -> Result<ProjectionSnapshot, String> {
+    let snap = state.delete_custom_backgrounds_many(ids)?;
     emit_snapshot(&app, &snap)?;
     Ok(snap)
 }

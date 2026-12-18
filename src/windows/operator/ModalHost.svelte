@@ -14,7 +14,7 @@
   interface Props {
     snapshot: ProjectionSnapshot;
     displays: DisplayInfo[];
-    contextMenu: { item: PresentationItem; x: number; y: number } | null;
+    contextMenu: { item: PresentationItem; x: number; y: number; bulkIds?: string[] } | null;
     inspectingMedia?: MediaAsset | null;
     showTemplates: boolean;
     initialTemplateId?: string | null;
@@ -59,6 +59,8 @@
     onAddSchedule={() => onRunAction(api.addToSchedule(activeCtx.item.id))}
     onDuplicate={() => onRunAction(api.duplicateSong(activeCtx.item.id), "Song duplicated")}
     onDelete={() => onRunAction(api.deleteSong(activeCtx.item.id), "Song deleted")}
+    bulkCount={activeCtx.bulkIds?.length ?? 0}
+    onDeleteMany={() => { if (activeCtx.bulkIds?.length) onRunAction(api.deleteSongsMany(activeCtx.bulkIds), `Deleted ${activeCtx.bulkIds.length} item(s)`); }}
     {onSnapshot}
   />
 {/if}
