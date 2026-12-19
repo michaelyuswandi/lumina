@@ -96,9 +96,9 @@
 
 <section class="theme-strip">
   <div class="pane-header">
-    <span>Quick Display</span>
+    <span title="Adjustments persist to the active Global Style">Quick Display · Global</span>
     <div class="hdr-acts">
-      <button class="more-btn" onclick={onOpenTemplates}>Templates…</button>
+      <button class="more-btn" onclick={onOpenTemplates}>Styles…</button>
       <button class="more-btn" onclick={onOpenSettings}>More…</button>
     </div>
   </div>

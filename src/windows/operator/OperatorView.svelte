@@ -1,7 +1,8 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { api, applyStatePayload, isTauriRuntime, onMenuAction, onProjectionUpdated, onThumbnailReady } from "../../lib/ipc";
-  import { dispatchOverrideOrToggleLive, dispatchScheduleDrop, runExportBundle, runImportAllMedia, runOpenSchedule, runSaveSchedule } from "../../lib/operatorHelpers";
+  import { dispatchOverrideOrToggleLive, dispatchScheduleDrop, runExportBundle, runImportAllMedia, runOpenSchedule, runSaveSchedule, runSaveScheduleAs, styleApplyNotice } from "../../lib/operatorHelpers";
+  import { scheduleLibraryApi, type ActiveScheduleMeta } from "../../lib/scheduleLibraryApi";
   import { presentationApi } from "../../lib/presentationApi";
   import { syncNdiScreens } from "../../lib/ndiRenderer";
   import { pickAndAddTempToSchedule } from "../../lib/pdf";
@@ -28,14 +29,13 @@
   let statusNotice = $state<string | null>(null);
   let showSongModal = $state(false); let showDeckEditor = $state(false); let showTemplates = $state(false);
   let initialTemplateId = $state<string | null>(null);
-  let showSettings = $state(false); let showQuickSearch = $state(false); let showAiPanel = $state(false);
+  let showSettings = $state(false); let showQuickSearch = $state(false); let showScheduleLibrary = $state(false); let showAiPanel = $state(false);
+  let activeSchMeta = $state<ActiveScheduleMeta>({ id: null, name: null, filePath: null });
   let settingsTab = $state<SettingsTab>("display");
-  let editingSong = $state<PresentationItem | null>(null);
-  let editingDeck = $state<PresentationItem | null>(null);
+  let editingSong = $state<PresentationItem | null>(null); let editingDeck = $state<PresentationItem | null>(null);
   let transitionModal = $state<{ item: PresentationItem | null; open: boolean }>({ item: null, open: false });
   let contextMenu = $state<{ item: PresentationItem; x: number; y: number; bulkIds?: string[] } | null>(null);
-  let inspectingMedia = $state<MediaAsset | null>(null);
-  let previewVideoSeek = $state<{ itemId: string; seconds: number } | null>(null);
+  let inspectingMedia = $state<MediaAsset | null>(null); let previewVideoSeek = $state<{ itemId: string; seconds: number } | null>(null);
   let rightColW = $state(loadStoredNum("lumina.opRightW", 356, 280, 540));
   const storedTab = loadStoredStr("lumina.libTab", "songs");
   let activeLibTab = $state<LibTab>(LIB_TAB_IDS.includes(storedTab as LibTab) ? (storedTab as LibTab) : "songs");
@@ -75,60 +75,59 @@
   };
 
   const handleImport = () => void tryUi(() => runImportAllMedia(runAction));
-  const handleSaveSchedule = () => void tryUi(() => runSaveSchedule((m) => (statusNotice = m)));
-  const handleExportBundle = () => void tryUi(() => runExportBundle((m) => (statusNotice = m)));
-  const handleOpenSchedule = () => void tryUi(() => runOpenSchedule((s) => (snapshot = s), (m) => (statusNotice = m), runAction));
+  const applySchPath = (p: string | null) => { if (p) { activeSchMeta = { ...activeSchMeta, filePath: p }; void scheduleLibraryApi.setActiveFilePath(p).catch(() => {}); } };
+  const handleSaveSchedule = () => void tryUi(async () => applySchPath(await runSaveSchedule((m) => (statusNotice = m), activeSchMeta.filePath)));
+  const handleSaveScheduleAs = () => void tryUi(async () => applySchPath(await runSaveScheduleAs((m) => (statusNotice = m))));
+  const handleExportBundle = () => void tryUi(async () => { await runExportBundle((m) => (statusNotice = m)); });
+  const handleOpenSchedule = () => void tryUi(async () => applySchPath(await runOpenSchedule((s) => (snapshot = s), (m) => (statusNotice = m), runAction)));
+  const handleNewSchedule = () => void tryUi(async () => {
+    const res = await scheduleLibraryApi.newBlank();
+    activeSchMeta = res.active; snapshot = res.snapshot; statusNotice = "New blank schedule ready";
+  });
   const handleAddTemp = (kind: "pdf" | "video" | "image") => void tryUi(async () => {
     const res = await pickAndAddTempToSchedule(kind, (msg) => (statusNotice = msg));
     if (res) { snapshot = res.snapshot; statusNotice = res.notice; }
   });
   const loadDisplays = () => void tryUi(async () => { displays = await api.getDisplays(); });
 
+  const applyStyle = (tid: string, itemId: string, label: string) => {
+    const target = findSnapshotItem(snapshot, itemId);
+    void runAction(api.applyTemplateToItem(tid, itemId), styleApplyNotice(target, label));
+  };
+  const closeTopModal = () => {
+    if (transitionModal.open) transitionModal = { item: null, open: false };
+    else if (showScheduleLibrary) showScheduleLibrary = false;
+    else if (showQuickSearch) showQuickSearch = false;
+    else if (showTemplates || showSettings) { showTemplates = false; showSettings = false; }
+    else if (showDeckEditor) showDeckEditor = false;
+    else showSongModal = false;
+  };
+  const handleMenuAction = (action: string) => {
+    if (action === "open_settings" || action === "open_display_settings") openSettings("display");
+    else if (action === "open_schedule") void handleOpenSchedule();
+    else if (action === "save_schedule") void handleSaveSchedule();
+    else if (action === "toggle_output") void runAction(api.toggleOutputWindow(!snapshot?.outputOpen, null));
+    else if (action === "toggle_stage") void runAction(api.toggleStageWindow(!snapshot?.stageOpen, null));
+  };
   function onWindowKeydown(e: KeyboardEvent) {
-    handleOperatorKeydown(
-      e,
-      showSongModal || showDeckEditor || showTemplates || showSettings || showQuickSearch || transitionModal.open,
-      snapshot,
-      () => {
-        if (transitionModal.open) transitionModal = { item: null, open: false };
-        else if (showQuickSearch) showQuickSearch = false;
-        else if (showTemplates || showSettings) { showTemplates = false; showSettings = false; }
-        else if (showDeckEditor) showDeckEditor = false;
-        else showSongModal = false;
-      },
-      (p) => void runAction(p),
-      () => void runAction(api.goLive(null, null, activePreviewSeek)),
-      () => setLibOpen(!libOpen),
-      jumpLibTab,
-      { onOpenSettings: () => openSettings("display"), onOpenSchedule: () => void handleOpenSchedule(), onSaveSchedule: () => void handleSaveSchedule(), onQuickSearch: () => (showQuickSearch = !showQuickSearch) },
-    );
+    const modalOpen = showSongModal || showDeckEditor || showTemplates || showSettings || showQuickSearch || showScheduleLibrary || transitionModal.open;
+    handleOperatorKeydown(e, modalOpen, snapshot, closeTopModal, (p) => void runAction(p), () => void runAction(api.goLive(null, null, activePreviewSeek)), () => setLibOpen(!libOpen), jumpLibTab,
+      { onOpenSettings: () => openSettings("display"), onOpenSchedule: () => void handleOpenSchedule(), onSaveSchedule: () => void handleSaveSchedule(), onQuickSearch: () => (showQuickSearch = !showQuickSearch) });
   }
-
   onMount(() => {
-    let unlisten: (() => void) | undefined;
-    let unlistenMenu: (() => void) | undefined;
-    let unlistenThumb: (() => void) | undefined;
+    let unlisten: (() => void) | undefined; let unlistenMenu: (() => void) | undefined; let unlistenThumb: (() => void) | undefined;
     void (async () => {
       await runAction(api.getSnapshot());
-      if (snapshot?.dbError) {
-        statusNotice = `Database error (changes won't be saved): ${snapshot.dbError}`;
-      }
+      if (snapshot?.dbError) statusNotice = `Database error (changes won't be saved): ${snapshot.dbError}`;
       void loadDisplays();
+      void scheduleLibraryApi.getLibrary().then((st) => (activeSchMeta = st.active)).catch(() => {});
       try {
         unlisten = await onProjectionUpdated((next) => { actionSeq += 1; snapshot = next; }, () => snapshot);
         unlistenThumb = await onThumbnailReady((mediaId) => {
           if (snapshot) snapshot = { ...snapshot, media: snapshot.media.map((m) => (m.id === mediaId ? { ...m, hasThumbnail: true } : m)) };
         });
-        unlistenMenu = await onMenuAction((action) => {
-          if (action === "open_settings" || action === "open_display_settings") openSettings("display");
-          else if (action === "open_schedule") void handleOpenSchedule();
-          else if (action === "save_schedule") void handleSaveSchedule();
-          else if (action === "toggle_output") void runAction(api.toggleOutputWindow(!snapshot?.outputOpen, null));
-          else if (action === "toggle_stage") void runAction(api.toggleStageWindow(!snapshot?.stageOpen, null));
-        });
-      } catch (err) {
-        statusNotice = `Event error: ${err instanceof Error ? err.message : String(err)}`;
-      }
+        unlistenMenu = await onMenuAction(handleMenuAction);
+      } catch (err) { statusNotice = `Event error: ${err instanceof Error ? err.message : String(err)}`; }
     })();
     return () => { unlisten?.(); unlistenMenu?.(); unlistenThumb?.(); };
   });
@@ -145,13 +144,13 @@
       <WinMenuBar outputOpen={snapshot.outputOpen} stageOpen={snapshot.stageOpen} overrideMode={snapshot.overrideMode} {libOpen} onNewSong={() => { editingSong = null; showSongModal = true; }} onNewDeck={() => { editingDeck = null; showDeckEditor = true; }} onOpenSchedule={handleOpenSchedule} onSaveSchedule={handleSaveSchedule} onExportBundle={handleExportBundle} onToggleOutput={() => void runAction(api.toggleOutputWindow(!snapshot?.outputOpen, null))} onToggleStage={() => void runAction(api.toggleStageWindow(!snapshot?.stageOpen, null))} onSetOverride={(mode: OverrideMode) => dispatchOverrideOrToggleLive(mode, snapshot, runAction)} onToggleLibrary={() => setLibOpen(!libOpen)} onOpenSettings={openSettings} onShowAbout={() => (statusNotice = "Lumina v0.1.6 — Church Presentation Engine")} />
     {/if}
     <TopBar
-      {activeDisplay} outputOpen={snapshot.outputOpen} stageOpen={snapshot.stageOpen} screens={snapshot.screens} webServer={snapshot.webServer} inEditor={showSongModal || showDeckEditor} aiOpen={showAiPanel}
+      {activeDisplay} outputOpen={snapshot.outputOpen} screens={snapshot.screens} webServer={snapshot.webServer} inEditor={showSongModal || showDeckEditor} aiOpen={showAiPanel}
       propsList={snapshot.props ?? []} activeProps={snapshot.activeProps ?? []}
       remoteConfig={snapshot.remoteConfig ?? { enabled: false, liveLocked: false, clickerPin: "1122", assistantPin: "3344", fullPin: "7788" }} remoteSessions={snapshot.remoteSessions ?? []}
       luxoraConfig={snapshot.luxoraConfig}
       liveStepLabel={snapshot.live.item ? `${snapshot.live.slideIndex + 1}/${snapshot.live.item.slides.length}` : null} overrideMode={snapshot.overrideMode} stageControl={snapshot.stageControl}
       onSnapshot={(next) => (snapshot = next)}
-      onToggleOutput={() => void runAction(api.toggleOutputWindow(!snapshot?.outputOpen, null))} onToggleStage={() => void runAction(api.toggleStageWindow(!snapshot?.stageOpen, null))} onToggleAi={() => (showAiPanel = !showAiPanel)}
+      onToggleAi={() => (showAiPanel = !showAiPanel)}
       onToggleScreen={(id, en) => void runAction(api.toggleScreen(id, en))} onUpdateRemoteConfig={(cfg) => void runAction(api.updateRemoteConfig(cfg))} onKickRemote={(sid) => void runAction(api.kickRemoteSession(sid))}
       onUpdateStageControl={(opts) => void runAction(api.updateStageControl(opts))} onStepLive={(delta) => void runAction(api.stepLiveSlide(delta))}
       onSetOverride={(mode: OverrideMode) => dispatchOverrideOrToggleLive(mode, snapshot, runAction)} onOpenDisplaySettings={() => openSettings("display")} onOpenLuxoraSettings={() => openSettings("luxora")} onOpenSettings={() => openSettings("display")}
@@ -206,13 +205,13 @@
         onDropBgToItem={(mediaId, itemId) => void runAction(api.setBackgroundMedia(mediaId, itemId), "Updated song background")}
         onDropBgPresetToItem={(preset, itemId) => void runAction(api.setBackgroundPreset(preset, itemId), "Updated song shader background")}
         onDropAudioToItem={(mediaId, itemId) => void runAction(api.setItemAudio(itemId, mediaId), "Linked audio track to song")}
-        onDropTemplateToItem={(tid, itemId) => void runAction(api.applyTemplateToItem(tid, itemId), "Applied template to song")}
+        onDropTemplateToItem={(tid, itemId) => applyStyle(tid, itemId, "Applied style to item")}
         onSetBgPresetForItem={(preset) => { if (previewItem) void runAction(api.setBackgroundPreset(preset, previewItem.id), "Applied shader background to song"); }}
         onSetBgPresetGlobal={(preset) => void runAction(api.setBackgroundPreset(preset, null), preset ? "Updated global shader background" : "Cleared global shader background")}
         onUpsertCustomBg={(bg) => void runAction(api.upsertCustomBackground(bg), `Saved "${bg.name}" to Background Studio`)}
         onDeleteCustomBg={(id) => void runAction(api.deleteCustomBackground(id), "Deleted custom background")} onDeleteCustomBgsMany={(ids) => void runAction(api.deleteCustomBackgroundsMany(ids), `Deleted ${ids.length} custom background(s)`)}
         onSaveBgWithStyle={(bg, tpl) => void tryUi(async () => { await runAction(api.upsertCustomBackground(bg)); await runAction(api.upsertTemplate(tpl), `Saved "${bg.name}" + Style`); })}
-        onSaveSchedule={() => void handleSaveSchedule()} onExportBundle={() => void handleExportBundle()} onOpenSchedule={() => void handleOpenSchedule()} onClearSchedule={(keepSections) => void runAction(api.clearSchedule(Boolean(keepSections)), keepSections ? "Cleared items from schedule" : "Schedule cleared")} onAddTempSchedule={handleAddTemp}
+        onSaveSchedule={() => void handleSaveSchedule()} onSaveScheduleAs={() => void handleSaveScheduleAs()} onOpenScheduleLibrary={() => (showScheduleLibrary = true)} onNewSchedule={handleNewSchedule} activeScheduleLabel={activeSchMeta.name || (activeSchMeta.filePath ? (activeSchMeta.filePath.split(/[\\/]/).pop() ?? null) : null)} onOpenSchedule={() => void handleOpenSchedule()} onClearSchedule={(keepSections) => void runAction(api.clearSchedule(Boolean(keepSections)), keepSections ? "Cleared items from schedule" : "Schedule cleared")} onAddTempSchedule={handleAddTemp}
         onAddSection={(title, color) => void runAction(api.addScheduleSection(title, color), `Added section "${title}"`)}
         onUpdateSection={(entryId, title, color) => void runAction(api.updateScheduleSection(entryId, title, color ?? null))}
         onOpenQuickSearch={() => (showQuickSearch = true)}
@@ -236,8 +235,8 @@
         onSetMediaCollections={(id, cols) => void runAction(api.setMediaCollections(id, cols))}
         onCreateMediaCollection={(name) => void runAction(api.createMediaCollection(name))}
         onDeleteMediaCollection={(name) => void runAction(api.deleteMediaCollection(name))}
-        onSetActiveTemplate={(tid) => void runAction(api.setActiveTemplate(tid), "Global template updated")}
-        onApplyTemplateToPreview={(tid) => { if (previewItem) void runAction(api.applyTemplateToItem(tid, previewItem.id), "Applied template to preview song"); }}
+        onSetActiveTemplate={(tid) => void runAction(api.setActiveTemplate(tid), "Global style updated")}
+        onApplyTemplateToPreview={(tid) => { if (previewItem) applyStyle(tid, previewItem.id, "Applied style to preview item"); }}
         onOpenTemplateEditor={(tid) => { initialTemplateId = tid ?? null; showTemplates = true; }} onDeleteTemplatesMany={(ids) => void runAction(api.deleteTemplatesMany(ids), `Deleted ${ids.length} style(s)`)}
         onInspectMedia={(asset) => (inspectingMedia = asset)}
         onSnapshot={(next) => (snapshot = next)}
@@ -265,7 +264,7 @@
         onSnapshot={(next) => (snapshot = next)}
         onSetPreviewBg={(mediaId) => { if (previewItem) void runAction(api.setBackgroundMedia(mediaId, previewItem.id), "Updated song background"); }}
         onSetPreviewBgPreset={(preset) => { if (previewItem) void runAction(api.setBackgroundPreset(preset, previewItem.id), "Applied shader background to song"); }}
-        onSetPreviewTemplate={(tid) => { if (previewItem) void runAction(api.applyTemplateToItem(tid, previewItem.id), "Applied template to song"); }}
+        onSetPreviewTemplate={(tid) => { if (previewItem) applyStyle(tid, previewItem.id, "Applied style to preview item"); }}
         onControlVideo={(opts) => void runAction(api.controlVideo(opts))}
         onExecuteMacro={(id) => void runAction(api.executeActionMacro(id), "Action pad executed")}
         onSaveMacros={(macros) => void runAction(api.saveActionMacros(macros), "Action pads saved")}
@@ -286,9 +285,9 @@
   </div>
 
   <ModalHost
-    {snapshot} {displays} {contextMenu} {inspectingMedia} {showTemplates} {initialTemplateId} {showSettings} {settingsTab} {showQuickSearch} transitionTarget={transitionModal}
+    {snapshot} {displays} {contextMenu} {inspectingMedia} {showTemplates} {initialTemplateId} {showSettings} {settingsTab} {showQuickSearch} {showScheduleLibrary} transitionTarget={transitionModal}
     onCloseContext={() => (contextMenu = null)} onCloseInspecting={() => (inspectingMedia = null)} onOpenEdit={openItemEditor}
-    onCloseTemplates={() => { showTemplates = false; initialTemplateId = null; }} onCloseSettings={() => (showSettings = false)} onCloseQuickSearch={() => (showQuickSearch = false)} onCloseTransitions={() => (transitionModal = { item: null, open: false })}
+    onCloseTemplates={() => { showTemplates = false; initialTemplateId = null; }} onCloseSettings={() => (showSettings = false)} onCloseQuickSearch={() => (showQuickSearch = false)} onCloseScheduleLibrary={() => (showScheduleLibrary = false)} onActiveScheduleMeta={(m) => (activeSchMeta = m)} onCloseTransitions={() => (transitionModal = { item: null, open: false })}
     onRefreshDisplays={() => void loadDisplays()} onRunAction={(p, msg) => void runAction(p, msg)} onSnapshot={(next, msg) => { snapshot = next; if (msg) statusNotice = msg; }}
   />
   <AiAgentPanel open={showAiPanel} onClose={() => (showAiPanel = false)} onOpenSettings={() => openSettings("mcp")} />

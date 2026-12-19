@@ -26,6 +26,8 @@ pub struct LuxoraConfig {
     pub sync_drama_timecode: bool,
     #[serde(default)]
     pub sync_blackout: bool,
+    #[serde(default)]
+    pub pinned_scene_ids: Vec<String>,
 }
 
 impl Default for LuxoraConfig {
@@ -41,6 +43,7 @@ impl Default for LuxoraConfig {
             auto_trigger_macros: true,
             sync_drama_timecode: true,
             sync_blackout: false,
+            pinned_scene_ids: Vec::new(),
         }
     }
 }

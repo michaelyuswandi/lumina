@@ -139,6 +139,7 @@ pub(super) fn handle_upsert_lower_third(
         routing: PropRouting {
             show_on_projector: args.get("showOnProjector").and_then(Value::as_bool).unwrap_or(true),
             show_on_stream: args.get("showOnStream").and_then(Value::as_bool).unwrap_or(true),
+            show_on_stage: args.get("showOnStage").and_then(Value::as_bool).unwrap_or(false),
             screen_ids: Vec::new(),
         },
         override_policy: PropOverridePolicy::default(),

@@ -76,9 +76,7 @@
     {#if allowClear}<option value="">No Lighting Cue</option>{/if}
     <option value="triggerScene">Trigger Scene</option>
     <option value="releaseToStandby">Standby / Release</option>
-    <option value="setDramaAtmosphere">Drama Atmosphere</option>
     <option value="controlChaser">Chaser ON / OFF</option>
-    <option value="setWaveFx">Wave FX</option>
     <option value="loadShowfile">Load Showfile</option>
   </select>
 

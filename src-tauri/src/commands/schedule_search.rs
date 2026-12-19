@@ -9,8 +9,9 @@ pub fn smart_search_items(
     state: State<'_, AppState>,
     query: String,
     limit: Option<usize>,
+    scope: Option<String>,
 ) -> Result<Vec<SongMatchCandidate>, String> {
-    state.smart_search_items(&query, limit.unwrap_or(14))
+    state.smart_search_items(&query, limit.unwrap_or(14), scope.as_deref().unwrap_or("all"))
 }
 
 #[tauri::command]

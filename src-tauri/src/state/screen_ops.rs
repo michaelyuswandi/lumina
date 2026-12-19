@@ -201,6 +201,8 @@ impl AppState {
         &self,
         blackout_mutes_audio: Option<bool>,
         audio_fade_ms: Option<u32>,
+        override_fade_ms: Option<u32>,
+        clear_text_fade_ms: Option<u32>,
     ) -> Result<ProjectionSnapshot, String> {
         let mut data = self.inner.write().map_err(|_| "State lock poisoned".to_string())?;
         if let Some(mute) = blackout_mutes_audio {
@@ -214,6 +216,20 @@ impl AppState {
             data.audio_fade_ms = clamped;
             if let Some(db) = &self.db {
                 let _ = db.save_kv("audio_fade_ms", &clamped.to_string());
+            }
+        }
+        if let Some(ms) = override_fade_ms {
+            let clamped = ms.clamp(0, 3000);
+            data.override_fade_ms = clamped;
+            if let Some(db) = &self.db {
+                let _ = db.save_kv("override_fade_ms", &clamped.to_string());
+            }
+        }
+        if let Some(ms) = clear_text_fade_ms {
+            let clamped = ms.clamp(0, 2000);
+            data.clear_text_fade_ms = clamped;
+            if let Some(db) = &self.db {
+                let _ = db.save_kv("clear_text_fade_ms", &clamped.to_string());
             }
         }
         Ok(build_snapshot(&data))

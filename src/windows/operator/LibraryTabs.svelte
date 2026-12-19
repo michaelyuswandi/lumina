@@ -2,25 +2,25 @@
   import Icon from "../../components/ui/Icon.svelte";
   import type { IconName } from "../../components/ui/IconPaths";
   import { dropZone } from "../../lib/drag";
+  import { api } from "../../lib/ipc";
   import { fmtMod } from "../../lib/shortcuts";
+  import { BUILT_IN_BACKGROUNDS } from "../../lib/shaderPresets";
   import type { LibTab } from "../../lib/split";
   import type { CustomBackground, MediaAsset, PresentationItem, PresentationTemplate, ProjectionSnapshot, SlideTheme } from "../../lib/types";
   import BackgroundStudioTab from "./BackgroundStudioTab.svelte";
   import BiblePanel from "./BiblePanel.svelte";
   import DecksTabPanel from "./DecksTabPanel.svelte";
   import MediaTabPanel from "./MediaTabPanel.svelte";
-  import PropsPanel from "./props/PropsPanel.svelte";
   import SongsTabPanel from "./SongsTabPanel.svelte";
   import TemplatesTabPanel from "./TemplatesTabPanel.svelte";
 
-  const LIB_TABS: ReadonlyArray<{ id: LibTab; label: string; icon: IconName; shortcut: string }> = [
+  const LIB_TABS: ReadonlyArray<{ id: LibTab; label: string; icon: IconName; shortcut: string; sepBefore?: boolean }> = [
     { id: "songs", label: "Songs", icon: "music", shortcut: fmtMod("1") },
-    { id: "decks", label: "Decks", icon: "layers", shortcut: fmtMod("2") },
-    { id: "bible", label: "Bible", icon: "book-open", shortcut: fmtMod("3") },
+    { id: "bible", label: "Bible", icon: "book-open", shortcut: fmtMod("2") },
+    { id: "decks", label: "Decks", icon: "layers", shortcut: fmtMod("3") },
     { id: "media", label: "Media", icon: "image", shortcut: fmtMod("4") },
     { id: "backgrounds", label: "BG Studio", icon: "sun", shortcut: fmtMod("5") },
-    { id: "props", label: "Props", icon: "sparkles", shortcut: fmtMod("6") },
-    { id: "templates", label: "Styles", icon: "palette", shortcut: fmtMod("7") },
+    { id: "templates", label: "Styles", icon: "palette", shortcut: fmtMod("6"), sepBefore: true },
   ];
 
   interface Props {
@@ -77,6 +77,13 @@
   }: Props = $props();
 
   let springTimer: ReturnType<typeof setTimeout> | null = null;
+  let bibleBadge = $state("");
+  $effect(() => {
+    activeTab;
+    void api.getBibleStatus().then((st) => {
+      bibleBadge = st.versions.length === 1 ? st.versions[0] : st.versions.length > 1 ? `${st.versions.length}v` : "";
+    }).catch(() => {});
+  });
   let allSongs = $derived(library.filter((item) => item.kind !== "video" && item.kind !== "image" && item.kind !== "scripture" && item.kind !== "presentation" && item.kind !== "announcement" && item.kind !== "live"));
   let allDecks = $derived(library.filter((item) => item.kind === "presentation" || item.kind === "image" || item.kind === "announcement"));
   let nonLogoMediaCount = $derived(media.filter((m) => m.kind !== "logo").length);
@@ -84,10 +91,10 @@
 
   function badgeFor(tab: LibTab): string {
     if (tab === "songs") return fmtBadge(allSongs.length);
+    if (tab === "bible") return bibleBadge;
     if (tab === "decks") return fmtBadge(allDecks.length);
     if (tab === "media") return fmtBadge(nonLogoMediaCount);
-    if (tab === "backgrounds") return fmtBadge(50 + (snapshot?.customBackgrounds?.length ?? 0));
-    if (tab === "props") return fmtBadge(snapshot?.activeProps?.length ?? 0);
+    if (tab === "backgrounds") return fmtBadge(BUILT_IN_BACKGROUNDS.length + (snapshot?.customBackgrounds?.length ?? 0));
     if (tab === "templates") return fmtBadge(templates.length);
     return "";
   }
@@ -101,6 +108,7 @@
         <button
           type="button"
           class="tab-btn"
+          class:sep-before={t.sepBefore}
           class:active={libOpen && activeTab === t.id}
           title="{t.label} ({t.shortcut})"
           onclick={() => onSelectTab(t.id)}
@@ -125,7 +133,7 @@
     </div>
 
     <div class="tab-bar-right">
-      <span class="lib-hint">{fmtMod("1")}–7</span>
+      <span class="lib-hint">{fmtMod("1")}–6</span>
       <button
         type="button"
         class="chev-btn"
@@ -166,8 +174,6 @@
         {onDeleteCustomBgsMany}
         onSaveWithStyle={onSaveBgWithStyle}
       />
-    {:else if activeTab === "props" && snapshot}
-      <PropsPanel {snapshot} {onSnapshot} />
     {:else if activeTab === "templates"}
       <TemplatesTabPanel
         {templates} {media} {theme} {activeTemplateId} hasPreviewItem={Boolean(previewItemId)}
@@ -193,6 +199,7 @@
   .tabs-scroll { display: flex; align-items: stretch; flex: 1; min-width: 0; overflow-x: auto; scrollbar-width: none; }
   .tabs-scroll::-webkit-scrollbar { display: none; }
   .tab-btn { display: inline-flex; align-items: center; justify-content: center; gap: 5px; height: 30px; padding: 0 13px; border: none; border-right: 1px solid var(--border-hairline); border-bottom: 2px solid transparent; background: transparent; color: var(--text-secondary); font-size: 11px; font-weight: 600; cursor: pointer; white-space: nowrap; flex-shrink: 0; }
+  .tab-btn.sep-before { border-left: 2px solid var(--border-strong); margin-left: 4px; }
   .tab-btn:hover { color: var(--text-primary); background: var(--bg-row-hover); }
   .tab-btn.active { background: var(--bg-control); color: var(--text-primary); border-bottom-color: var(--accent-preview); }
   .tab-lbl { white-space: nowrap; }

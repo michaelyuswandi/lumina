@@ -248,7 +248,7 @@
           <label class="stg-switch"><input type="checkbox" checked={cfg.autoTriggerMacros} onchange={(e) => void saveConfig({ ...cfg, autoTriggerMacros: e.currentTarget.checked })} /><span class="stg-track"></span></label>
         </div>
         <div class="stg-row">
-          <div class="stg-info"><div class="stg-title">Sync Drama Video / Audio Timecode</div></div>
+          <div class="stg-info"><div class="stg-title">Sync Timeline Video / Audio Timecode</div></div>
           <label class="stg-switch"><input type="checkbox" checked={cfg.syncDramaTimecode} onchange={(e) => void saveConfig({ ...cfg, syncDramaTimecode: e.currentTarget.checked })} /><span class="stg-track"></span></label>
         </div>
         <div class="stg-row">

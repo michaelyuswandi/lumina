@@ -18,6 +18,7 @@ pub mod presentation;
 pub mod presentation_export;
 pub mod projection;
 pub mod props;
+pub mod schedule_library;
 pub mod schedule_search;
 pub mod screens;
 pub mod settings;

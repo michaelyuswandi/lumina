@@ -164,6 +164,8 @@ pub(super) fn handle_upsert_prop(
                 .unwrap_or_else(|| existing.as_ref().map(|p| p.routing.show_on_projector).unwrap_or(true)),
             show_on_stream: args.get("showOnStream").and_then(Value::as_bool)
                 .unwrap_or_else(|| existing.as_ref().map(|p| p.routing.show_on_stream).unwrap_or(true)),
+            show_on_stage: args.get("showOnStage").and_then(Value::as_bool)
+                .unwrap_or_else(|| existing.as_ref().map(|p| p.routing.show_on_stage).unwrap_or(false)),
             screen_ids: existing.as_ref().map(|p| p.routing.screen_ids.clone()).unwrap_or_default(),
         },
         override_policy: existing.map(|p| p.override_policy).unwrap_or_default(),

@@ -5,7 +5,9 @@
   import { DEFAULT_TRANSITION_CONFIG, workspaceScopeForItem } from "../../lib/transitions";
   import type { DisplayInfo, MediaAsset, PresentationItem, ProjectionSnapshot, StatePayload } from "../../lib/types";
   import MediaInspectorModal from "./MediaInspectorModal.svelte";
+  import ScheduleLibraryModal from "./ScheduleLibraryModal.svelte";
   import ScheduleQuickSearchModal from "./ScheduleQuickSearchModal.svelte";
+  import type { ActiveScheduleMeta } from "../../lib/scheduleLibraryApi";
   import SongContextMenu from "./SongContextMenu.svelte";
   import TemplateModal from "./TemplateModal.svelte";
   import TransitionPicker from "./TransitionPicker.svelte";
@@ -21,6 +23,7 @@
     showSettings: boolean;
     settingsTab: SettingsTab;
     showQuickSearch?: boolean;
+    showScheduleLibrary?: boolean;
     transitionTarget?: { item: PresentationItem | null; open: boolean };
     onCloseContext: () => void;
     onCloseInspecting?: () => void;
@@ -28,6 +31,8 @@
     onCloseTemplates: () => void;
     onCloseSettings: () => void;
     onCloseQuickSearch?: () => void;
+    onCloseScheduleLibrary?: () => void;
+    onActiveScheduleMeta?: (meta: ActiveScheduleMeta) => void;
     onCloseTransitions: () => void;
     onRefreshDisplays: () => void;
     onRunAction: (promise: Promise<StatePayload>, notice?: string) => void;
@@ -36,8 +41,8 @@
 
   let {
     snapshot, displays, contextMenu, inspectingMedia = null, showTemplates, initialTemplateId = null,
-    showSettings, settingsTab, showQuickSearch = false, transitionTarget = { item: null, open: false },
-    onCloseContext, onCloseInspecting, onOpenEdit, onCloseTemplates, onCloseSettings, onCloseQuickSearch, onCloseTransitions,
+    showSettings, settingsTab, showQuickSearch = false, showScheduleLibrary = false, transitionTarget = { item: null, open: false },
+    onCloseContext, onCloseInspecting, onOpenEdit, onCloseTemplates, onCloseSettings, onCloseQuickSearch, onCloseScheduleLibrary, onActiveScheduleMeta, onCloseTransitions,
     onRefreshDisplays, onRunAction, onSnapshot,
   }: Props = $props();
 </script>
@@ -70,9 +75,9 @@
     {snapshot}
     {initialTemplateId}
     onClose={onCloseTemplates}
-    onSaveTemplate={(tpl) => onRunAction(api.upsertTemplate(tpl), `Template "${tpl.name}" saved`)}
-    onDeleteTemplate={(id) => onRunAction(api.deleteTemplate(id), "Template deleted")}
-    onSetActive={(id) => onRunAction(api.setActiveTemplate(id), "Global template updated")}
+    onSaveTemplate={(tpl) => onRunAction(api.upsertTemplate(tpl), `Style "${tpl.name}" saved`)}
+    onDeleteTemplate={(id) => onRunAction(api.deleteTemplate(id), "Style deleted")}
+    onSetActive={(id) => onRunAction(api.setActiveTemplate(id), "Global style updated")}
   />
 {/if}
 
@@ -134,5 +139,14 @@
     onClose={() => onCloseQuickSearch?.()}
     {onRunAction}
     {onSnapshot}
+  />
+{/if}
+
+{#if showScheduleLibrary}
+  <ScheduleLibraryModal
+    currentItemCount={snapshot.schedule.filter((s) => !s.sectionHeader).length}
+    {onSnapshot}
+    onActiveMetaChange={onActiveScheduleMeta}
+    onClose={() => onCloseScheduleLibrary?.()}
   />
 {/if}

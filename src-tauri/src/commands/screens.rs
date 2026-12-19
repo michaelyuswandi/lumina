@@ -149,8 +149,10 @@ pub fn set_live_safety_prefs(
     state: State<'_, AppState>,
     blackout_mutes_audio: Option<bool>,
     audio_fade_ms: Option<u32>,
+    override_fade_ms: Option<u32>,
+    clear_text_fade_ms: Option<u32>,
 ) -> Result<ProjectionSnapshot, String> {
-    let snap = state.set_live_safety_prefs(blackout_mutes_audio, audio_fade_ms)?;
+    let snap = state.set_live_safety_prefs(blackout_mutes_audio, audio_fade_ms, override_fade_ms, clear_text_fade_ms)?;
     emit_snapshot(&app, &snap)?;
     Ok(snap)
 }

@@ -262,6 +262,8 @@ export interface ProjectionSnapshot {
   autoOpenOutputOnLive: boolean;
   blackoutMutesAudio: boolean;
   audioFadeMs: number;
+  overrideFadeMs?: number;
+  clearTextFadeMs?: number;
   dbError?: string | null;
   remoteConfig?: RemoteConfig;
   remoteSessions?: RemoteSessionInfo[];

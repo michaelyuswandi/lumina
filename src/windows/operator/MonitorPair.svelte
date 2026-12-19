@@ -199,7 +199,7 @@
           {:else if liveView === "stage" && stageScreen}
             <div class="mini-embed"><StageView {snapshot} screen={stageScreen} /></div>
           {:else if !(isLiveVideo && liveClipUrl && snapshot.overrideMode === "live")}
-            <StageCanvas style={liveStyle} text={liveSlide?.lines ?? ""} mode={snapshot.overrideMode} logoMediaId={snapshot.logoMediaId} logoAsset={findLogoAsset(snapshot.media, snapshot.logoMediaId)} item={liveItem} slide={liveSlide} transitions={snapshot.transitions ?? null} mediaMeta={snapshot.audioMeta ?? {}} revealStep={liveStep} animateMotion={true} allow3d={true} shaderMaxWidth={960} shaderFps={30} {webPort} htmlNav={snapshot.htmlNav ?? null} />
+            <StageCanvas style={liveStyle} text={liveSlide?.lines ?? ""} mode={snapshot.overrideMode} logoMediaId={snapshot.logoMediaId} logoAsset={findLogoAsset(snapshot.media, snapshot.logoMediaId)} item={liveItem} slide={liveSlide} transitions={snapshot.transitions ?? null} mediaMeta={snapshot.audioMeta ?? {}} revealStep={liveStep} animateMotion={true} allow3d={true} shaderMaxWidth={960} shaderFps={30} {webPort} htmlNav={snapshot.htmlNav ?? null} overrideFadeMs={snapshot.overrideFadeMs ?? 600} clearTextFadeMs={snapshot.clearTextFadeMs ?? 300} />
           {/if}
           {#if liveHtmlAsset && snapshot.htmlNav?.browserWindow && snapshot.overrideMode === "live"}
             <span class="override-pill">BROWSER WINDOW ACTIVE</span>

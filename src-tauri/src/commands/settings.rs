@@ -81,6 +81,30 @@ pub fn backup_database(state: State<'_, AppState>, dest_path: String) -> Result<
 }
 
 #[tauri::command]
+pub fn export_full_backup(
+    state: State<'_, AppState>,
+    dest_path: String,
+) -> Result<crate::state::backup_ops::FullBackupReport, String> {
+    state.export_full_backup(&dest_path)
+}
+
+#[tauri::command]
+pub fn auto_backup_before_update(state: State<'_, AppState>) -> Result<String, String> {
+    state.auto_backup_before_update()
+}
+
+#[tauri::command]
+pub fn restore_database(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    src_path: String,
+) -> Result<crate::state::backup_ops::RestoreDbReport, String> {
+    let rep = state.restore_database(&src_path)?;
+    emit_snapshot(&app, &rep.snapshot)?;
+    Ok(rep)
+}
+
+#[tauri::command]
 pub fn clear_sample_songs(
     app: AppHandle,
     state: State<'_, AppState>,

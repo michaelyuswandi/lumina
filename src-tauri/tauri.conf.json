@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "Lumina",
-  "version": "0.1.7",
+  "version": "0.1.8",
   "identifier": "app.lumina.worship",
   "build": {
     "beforeDevCommand": "pnpm dev",
@@ -31,6 +31,7 @@
   "bundle": {
     "active": true,
     "targets": "all",
+    "createUpdaterArtifacts": true,
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",
@@ -62,6 +63,14 @@
           "gstreamer1.0-libav"
         ]
       }
+    }
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDRBRjI1NTRFNTIxRTYzRkIKUldUN1l4NVNUbFh5U21MaWE0c2cwRGcvUnBzSSt2YWVpQ0lCU3ZrUk9qR1U5Q1Z2TElNNGk1bG4K",
+      "endpoints": [
+        "https://github.com/michaelyuswandi/lumina/releases/latest/download/latest.json"
+      ]
     }
   }
 }

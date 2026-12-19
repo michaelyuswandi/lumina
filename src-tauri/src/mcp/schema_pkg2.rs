@@ -34,6 +34,7 @@ pub fn pkg2_tool_definitions(allow_live_control: bool) -> Vec<Value> {
                 "mutexGroup": { "type": ["string", "null"] },
                 "showOnProjector": { "type": "boolean" },
                 "showOnStream": { "type": "boolean" },
+                "showOnStage": { "type": "boolean" },
                 "enterTransition": { "type": "object" },
                 "exitTransition": { "type": ["object", "null"] }
             }),

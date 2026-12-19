@@ -17,7 +17,7 @@ export function isPropVisibleOnScreen(
   } else {
     if (screen.role === "main" && !routing.showOnProjector) return false;
     if (screen.role === "obs" && !routing.showOnStream) return false;
-    if (screen.role !== "main" && screen.role !== "obs") return false;
+    if ((screen.role === "singer" || screen.role === "backstage") && !routing.showOnStage) return false;
   }
 
   if (effectiveMode === "clearText" && overridePolicy.hideOnClearText) return false;
@@ -52,10 +52,13 @@ export function formatPropRoutingSummary(prop: PropItem, screens: OutputScreen[]
     const names = screens.filter((s) => routing.screenIds.includes(s.id)).map((s) => s.name);
     return names.length > 0 ? names.join(", ") : `${routing.screenIds.length} screen(s)`;
   }
-  if (routing.showOnProjector && routing.showOnStream) return "Projector & Stream";
-  if (routing.showOnProjector) return "Projector Only";
-  if (routing.showOnStream) return "Stream Only";
-  return "No Output";
+  const parts: string[] = [];
+  if (routing.showOnProjector) parts.push("Projector");
+  if (routing.showOnStream) parts.push("Stream");
+  if (routing.showOnStage) parts.push("Stage");
+  if (parts.length === 0) return "No Output";
+  if (parts.length === 1) return `${parts[0]} Only`;
+  return parts.join(" & ");
 }
 
 export function formatPropRemainingSec(

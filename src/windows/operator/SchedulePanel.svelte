@@ -3,12 +3,16 @@
   import { beginLuminaDrag, dropZone, type DropPosition, type LuminaDragPayload } from "../../lib/drag";
   import { formatLuxoraCueLabel } from "../../lib/luxoraApi";
   import { acceptsScheduleDrop, resolveScheduleRowDrop } from "../../lib/operatorHelpers";
+  import { loadStoredStr, saveStoredStr } from "../../lib/split";
   import { resolveScheduleItem } from "../../lib/style";
-  import type { LuxoraCue, PresentationItem, ScheduleEntry } from "../../lib/types";
+  import type { LuxoraCue, MediaAsset, PresentationItem, ScheduleEntry } from "../../lib/types";
+  import ScheduleHeader, { type ScheduleViewMode } from "./ScheduleHeader.svelte";
+  import ScheduleRowThumb from "./ScheduleRowThumb.svelte";
 
   interface Props {
     schedule: ScheduleEntry[];
     library: PresentationItem[];
+    media?: MediaAsset[];
     previewItemId: string | null;
     liveItemId: string | null;
     luxoraEnabled?: boolean;
@@ -24,8 +28,11 @@
     onDropAudioToItem: (mediaId: string, itemId: string) => void;
     onDropTemplateToItem: (templateId: string, itemId: string) => void;
     onSaveSchedule: () => void;
-    onExportBundle: () => void;
+    onSaveScheduleAs?: () => void;
+    onOpenScheduleLibrary?: () => void;
+    onNewSchedule?: () => void;
     onOpenSchedule: () => void;
+    activeScheduleLabel?: string | null;
     onClearSchedule: (keepSections?: boolean) => void;
     onAddTempSchedule: (kind: "pdf" | "video" | "image") => void;
     onAddSection: (title: string, color: string) => void;
@@ -36,11 +43,12 @@
   }
 
   let {
-    schedule, library, previewItemId, liveItemId,
+    schedule, library, media = [], previewItemId, liveItemId,
     luxoraEnabled = false, luxoraCues = {},
     onPreviewItem, onGoLiveItem, onContextItem, onMoveSchedule, onRemoveSchedule,
     onDropToSchedule, onDropBgToItem, onDropBgPresetToItem, onDropAudioToItem, onDropTemplateToItem,
-    onSaveSchedule, onExportBundle, onOpenSchedule, onClearSchedule, onAddTempSchedule, onAddSection, onUpdateSection, onOpenQuickSearch,
+    onSaveSchedule, onSaveScheduleAs, onOpenScheduleLibrary, onNewSchedule, onOpenSchedule, activeScheduleLabel = null,
+    onClearSchedule, onAddTempSchedule, onAddSection, onUpdateSection, onOpenQuickSearch,
     onAutoMatch, onOpenIndexer,
   }: Props = $props();
 
@@ -49,8 +57,6 @@
   let dropTargetItemId = $state<string | null>(null);
   let dropTargetLabel = $state<string>("Set Song BG");
   let dropActive = $state(false);
-  let openMenu = $state<"add" | "save" | "clear" | null>(null);
-  let confirmClearMode = $state<"items" | "all" | null>(null);
   let confirmLiveDelId = $state<string | null>(null);
   let showNewSec = $state(false);
   let secTitle = $state("");
@@ -59,12 +65,10 @@
   let editingSecTitle = $state("");
   let swipedId = $state<string | null>(null);
   let swipePx = $state(0);
+  let viewMode = $state<ScheduleViewMode>(loadStoredStr("lumina.scheduleView", "list") === "thumb" ? "thumb" : "list");
   const SEC_COLORS = ["#3b82f6", "#d97706", "#16a34a", "#dc2626", "#a855f7"];
 
-  function triggerClear(mode: "items" | "all") {
-    if (confirmClearMode !== mode) { confirmClearMode = mode; return; }
-    confirmClearMode = null; openMenu = null; onClearSchedule(mode === "items");
-  }
+  function setView(m: ScheduleViewMode) { viewMode = m; saveStoredStr("lumina.scheduleView", m); }
   function safeRemove(entryId: string, isLive: boolean) {
     if (isLive && confirmLiveDelId !== entryId) { confirmLiveDelId = entryId; setTimeout(() => { if (confirmLiveDelId === entryId) confirmLiveDelId = null; }, 2500); return; }
     confirmLiveDelId = null; onRemoveSchedule(entryId);
@@ -95,7 +99,6 @@
       },
     };
   }
-
   function onRowWheel(e: WheelEvent, entryId: string) {
     if (Math.abs(e.deltaX) <= Math.abs(e.deltaY) * 1.2 || Math.abs(e.deltaX) < 3) return;
     e.preventDefault();
@@ -121,43 +124,24 @@
     if (acceptsScheduleDrop(p)) onDropToSchedule(p, targetIdx);
   },
 }}>
-  <div class="pane-header">
-    <span class="sch-hdr-title">Schedule <span class="cnt tabular">{schedule.filter((s) => !s.sectionHeader).length}</span></span>
-    <div class="sch-actions">
-      {#if onAutoMatch}<button class="btn-mini" title="Auto-BG per Lagu di Schedule (0 Quota) · Shift: Buka Indexer" onclick={(e) => (e.shiftKey ? onOpenIndexer?.() : onAutoMatch())}><Icon name="sparkles" size={10} /> BG</button>{/if}
-      <button class="btn-mini" title="Quick Search & Paste Song List (⌘K)" onclick={onOpenQuickSearch}><Icon name="search" size={10} /> Quick</button>
-      <div class="add-wrap">
-        <button class="btn-mini btn-pdf" title="Add section header or temporary media" onclick={() => (openMenu = openMenu === "add" ? null : "add")}><Icon name="plus" size={10} /> Add</button>
-        {#if openMenu === "add"}
-          <div class="add-menu" role="menu">
-            <button class="add-opt" onclick={() => { openMenu = null; showNewSec = true; secTitle = ""; }}>Section Header…</button>
-            <button class="add-opt" onclick={() => { openMenu = null; onAddTempSchedule("pdf"); }}>PDF Slides (.pdf)</button>
-            <button class="add-opt" onclick={() => { openMenu = null; onAddTempSchedule("video"); }}>Guest Video (.mp4/.mov)</button>
-            <button class="add-opt" onclick={() => { openMenu = null; onAddTempSchedule("image"); }}>Image(s) / Deck</button>
-          </div>
-        {/if}
-      </div>
-      <button class="btn-mini" title="Open Service Bundle (.lumina) or Schedule (.json)" onclick={() => { openMenu = null; onOpenSchedule(); }}><Icon name="folder-open" size={10} /></button>
-      <div class="add-wrap">
-        <button class="btn-mini" title="Export Portable Bundle or Save JSON" onclick={() => (openMenu = openMenu === "save" ? null : "save")}><Icon name="save" size={10} /></button>
-        {#if openMenu === "save"}
-          <div class="add-menu add-menu-r" role="menu">
-            <button class="add-opt" onclick={() => { openMenu = null; onExportBundle(); }}>Export Bundle (.lumina)</button>
-            <button class="add-opt" onclick={() => { openMenu = null; onSaveSchedule(); }}>Save JSON Only (.json)</button>
-          </div>
-        {/if}
-      </div>
-      <div class="add-wrap">
-        <button class="btn-mini" title="Clear Schedule" disabled={schedule.length === 0} onclick={() => { openMenu = openMenu === "clear" ? null : "clear"; confirmClearMode = null; }}><Icon name="trash" size={10} /></button>
-        {#if openMenu === "clear"}
-          <div class="add-menu add-menu-r" role="menu">
-            <button class="add-opt" class:danger-opt={confirmClearMode === "items"} onclick={() => triggerClear("items")}>{confirmClearMode === "items" ? "Click again: Clear Songs Only" : "Clear Songs / Items Only"}</button>
-            <button class="add-opt danger-opt" onclick={() => triggerClear("all")}>{confirmClearMode === "all" ? "Click again: Clear Everything" : "Clear Entire Schedule"}</button>
-          </div>
-        {/if}
-      </div>
-    </div>
-  </div>
+  <ScheduleHeader
+    itemCount={schedule.filter((s) => !s.sectionHeader).length}
+    scheduleLen={schedule.length}
+    {activeScheduleLabel}
+    {viewMode}
+    onSetView={setView}
+    {onOpenQuickSearch}
+    onStartNewSection={() => { showNewSec = true; secTitle = ""; }}
+    {onAddTempSchedule}
+    {onNewSchedule}
+    {onOpenScheduleLibrary}
+    {onAutoMatch}
+    {onOpenIndexer}
+    {onOpenSchedule}
+    {onSaveSchedule}
+    {onSaveScheduleAs}
+    {onClearSchedule}
+  />
 
   {#if showNewSec}
     <div class="sec-form">
@@ -219,6 +203,7 @@
             >
               <span class="grip-dots" title="Hold & drag to reorder">⋮⋮</span>
               <span class="idx tabular">{schedule.slice(0, idx + 1).filter((s) => !s.sectionHeader).length}</span>
+              {#if viewMode === "thumb"}<ScheduleRowThumb {item} {media} />{/if}
               <div class="meta">
                 <div class="title">{item.title}{#if item.audioMediaId} <span class="aud-tag" title="Linked Audio"><Icon name="music" size={9} /></span>{/if}{#if entry.inlineItem} <span class="temp-tag">TEMP</span>{/if}{#if rowCue} <span class="lux-tag" title="Luxora Lighting Cue">{formatLuxoraCueLabel(rowCue)}</span>{/if}</div>
                 <div class="sub">{dropTargetItemId === item.id ? dropTargetLabel : entry.inlineItem ? (item.kind === "video" ? "temp video" : `temp slides • ${item.slides.length} sl`) : item.kind === "video" ? "video" : item.kind === "live" ? "live input" : `${item.kind} • ${item.slides.length} sl`}</div>
@@ -241,18 +226,8 @@
 <style>
   .schedule-half { display: flex; flex: 1; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden; }
   .schedule-half.drag-over { background: rgba(59, 130, 246, 0.06); }
-  .sch-hdr-title { display: inline-flex; align-items: center; gap: 4px; font-size: 10.5px; white-space: nowrap; }
-  .cnt { font-size: 9.5px; padding: 0 4px; border-radius: 3px; background: var(--bg-control); border: 1px solid var(--border-hairline); color: var(--text-primary); }
-  .sch-actions { display: flex; gap: 3px; flex-shrink: 0; }
   .btn-mini { display: inline-flex; align-items: center; justify-content: center; gap: 3px; height: 20px; padding: 0 6px; border: 1px solid var(--border-strong); border-radius: 4px; background: var(--bg-well); color: var(--text-secondary); font-size: 10px; cursor: pointer; white-space: nowrap; }
   .btn-mini:hover { color: var(--text-primary); background: var(--bg-control); }
-  .btn-pdf { border-color: var(--badge-blue-border); background: var(--badge-blue-bg); color: var(--badge-blue-fg); }
-  .add-wrap { position: relative; }
-  .add-menu { position: absolute; top: 22px; left: 0; z-index: 40; min-width: 164px; padding: 4px; border-radius: 6px; background: var(--bg-panel); border: 1px solid var(--border-strong); box-shadow: 0 10px 28px rgba(0,0,0,0.28); display: flex; flex-direction: column; gap: 2px; }
-  .add-menu-r { left: auto; right: 0; }
-  .add-opt { padding: 5px 8px; border: none; border-radius: 4px; background: transparent; color: var(--text-primary); font-size: 11.5px; text-align: left; cursor: pointer; }
-  .add-opt:hover { background: var(--bg-row-selected); }
-  .danger-opt { color: #fca5a5; }
   .live-warn { color: #fca5a5 !important; background: rgba(220, 38, 38, 0.25) !important; }
   .aud-tag { display: inline-flex; align-items: center; padding: 1px 4px; border-radius: 3px; background: var(--badge-blue-bg); color: var(--badge-blue-fg); vertical-align: middle; }
   .temp-tag { font-size: 9px; font-weight: 700; padding: 1px 4px; border-radius: 3px; background: var(--badge-amber-bg); color: var(--badge-amber-fg); vertical-align: middle; }

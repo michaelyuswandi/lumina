@@ -32,7 +32,7 @@
     onDeleteScreen: (screenId: string) => void;
     onSetWebPort: (port: number) => void;
     onResetScreens: () => void;
-    onSetLiveSafety: (opts: { blackoutMutesAudio?: boolean; audioFadeMs?: number }) => void;
+    onSetLiveSafety: (opts: { blackoutMutesAudio?: boolean; audioFadeMs?: number; overrideFadeMs?: number; clearTextFadeMs?: number }) => void;
   }
 
   let {

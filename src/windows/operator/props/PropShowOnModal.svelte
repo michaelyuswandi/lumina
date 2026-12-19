@@ -13,7 +13,7 @@
 
   let { prop, screens, onSave, onClose }: Props = $props();
 
-  let routing = $state<PropRouting>({ showOnProjector: true, showOnStream: true, screenIds: [] });
+  let routing = $state<PropRouting>({ showOnProjector: true, showOnStream: true, showOnStage: false, screenIds: [] });
   let useSpecificScreens = $state(false);
 
   $effect(() => {
@@ -64,6 +64,14 @@
           <div class="t-sub">Display on livestream browser source &amp; NDI feeds</div>
         </div>
         <input type="checkbox" bind:checked={routing.showOnStream} disabled={useSpecificScreens} />
+      </label>
+
+      <label class="toggle-row">
+        <div>
+          <div class="t-title">Stage / Confidence Monitor</div>
+          <div class="t-sub">Opt-in for countdowns or alerts needed on stage</div>
+        </div>
+        <input type="checkbox" bind:checked={routing.showOnStage} disabled={useSpecificScreens} />
       </label>
 
       <div class="sep-line"></div>

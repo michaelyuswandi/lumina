@@ -200,10 +200,10 @@
       <button
         class="btn btn-compact"
         class:active-loop={Boolean(activeMeta?.luxoraTimelineSync)}
-        title="Sync audio track timecode to Luxora Drama Timeline"
+        title="Sync audio track timecode to Luxora Timeline"
         onclick={() => onSaveTrackMeta(track.id, { ...(activeMeta ?? {}), luxoraTimelineSync: !activeMeta?.luxoraTimelineSync })}
       >
-        Drama
+        Timeline
       </button>
     {/if}
     <button class="btn btn-compact" class:active-loop={showQueue || deck.repeatAll} title="Open Playlists & Queue" onclick={() => (showQueue = !showQueue)}>

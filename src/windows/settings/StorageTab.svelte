@@ -1,7 +1,8 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { revealItemInDir } from "@tauri-apps/plugin-opener";
-  import { api, pickBackupDbPath } from "../../lib/ipc";
+  import { api, pickBackupDbPath, pickExportBundlePath, pickOpenSchedulePath } from "../../lib/ipc";
+  import { pickFullBackupZipPath, pickRestoreDbPath } from "../../lib/pickers";
   import type { ProjectionSnapshot, StorageStats } from "../../lib/types";
 
   interface Props {
@@ -14,6 +15,8 @@
 
   let stats = $state<StorageStats | null>(null);
   let confirmClearAll = $state(false);
+  let confirmRestore = $state(false);
+  let busyBackup = $state(false);
   let statusMsg = $state<string | null>(null);
   let errorMsg = $state<string | null>(null);
 
@@ -33,6 +36,61 @@
       if (!dest) return;
       await api.backupDatabase(dest);
       statusMsg = `Database backed up to ${dest}`;
+    } catch (err) { errorMsg = err instanceof Error ? err.message : String(err); }
+  }
+
+  async function handleFullBackup() {
+    errorMsg = null; statusMsg = null; busyBackup = true;
+    try {
+      const dest = await pickFullBackupZipPath();
+      if (!dest) return;
+      statusMsg = "Packaging full backup (database + managed media)…";
+      const rep = await api.exportFullBackup(dest);
+      statusMsg = `Full backup saved: DB ${formatBytes(rep.dbBytes)} + ${rep.mediaFiles} media file(s) (${formatBytes(rep.totalBytes)} total).`;
+    } catch (err) { errorMsg = err instanceof Error ? err.message : String(err); }
+    finally { busyBackup = false; }
+  }
+
+  async function handleRestoreDb() {
+    errorMsg = null; statusMsg = null; confirmRestore = false;
+    try {
+      const src = await pickRestoreDbPath();
+      if (!src) return;
+      const rep = await api.restoreDatabase(src);
+      await refresh();
+      statusMsg = `Database restored. Previous copy saved to ${rep.backupPath}`;
+      onUpdated(rep.snapshot, "Database restored from backup");
+    } catch (err) { errorMsg = err instanceof Error ? err.message : String(err); }
+  }
+
+  async function handleExportBundle() {
+    errorMsg = null; statusMsg = null;
+    try {
+      const dest = await pickExportBundlePath();
+      if (!dest) return;
+      statusMsg = "Packaging portable service bundle…";
+      const rep = await api.exportServiceBundle(dest);
+      const mb = (rep.totalBytes / (1024 * 1024)).toFixed(1);
+      statusMsg = `Bundle exported: ${rep.itemsCount} item(s), ${rep.mediaCount} media (${mb} MB).`;
+    } catch (err) { errorMsg = err instanceof Error ? err.message : String(err); }
+  }
+
+  async function handleImportBundle() {
+    errorMsg = null; statusMsg = null;
+    try {
+      const src = await pickOpenSchedulePath();
+      if (!src) return;
+      if (src.toLowerCase().endsWith(".lumina")) {
+        const rep = await api.importServiceBundle(src);
+        await refresh();
+        statusMsg = `Imported bundle: ${rep.itemsImported} item(s), ${rep.mediaImported} media.`;
+        onUpdated(rep.snapshot, "Imported service bundle");
+      } else {
+        const snap = await api.loadScheduleFile(src);
+        await refresh();
+        statusMsg = "Loaded schedule JSON.";
+        onUpdated(snap, "Schedule loaded");
+      }
     } catch (err) { errorMsg = err instanceof Error ? err.message : String(err); }
   }
 
@@ -144,9 +202,39 @@
       </div>
       <div class="stg-row">
         <div class="stg-info">
-          <div class="stg-title">Export Backup</div>
+          <div class="stg-title">Export Active Schedule Bundle (.lumina)</div>
+          <div class="stg-sub">Packs only the current schedule and its referenced songs, styles, and media for sending one service to another PC (4 GB ZIP limit).</div>
         </div>
-        <button class="btn" onclick={() => void handleBackup()}>Export .db</button>
+        <button class="btn" onclick={() => void handleExportBundle()}>Export Bundle…</button>
+      </div>
+      <div class="stg-row">
+        <div class="stg-info">
+          <div class="stg-title">Import Bundle / Schedule (.lumina / .json)</div>
+          <div class="stg-sub">Load a service bundle or a schedule JSON file into the current workspace.</div>
+        </div>
+        <button class="btn" onclick={() => void handleImportBundle()}>Import…</button>
+      </div>
+      <div class="stg-row">
+        <div class="stg-info">
+          <div class="stg-title">Full Backup (Database + Media, .zip)</div>
+          <div class="stg-sub">Backs up all songs, saved schedules, Bible, Styles, Props, Settings, and managed media files{stats ? ` (~${formatBytes(stats.dbSizeBytes + stats.mediaSizeBytes)})` : ""}.</div>
+        </div>
+        <button class="btn stg-primary" disabled={busyBackup} onclick={() => void handleFullBackup()}>{busyBackup ? "Packing…" : "Backup All…"}</button>
+      </div>
+      <div class="stg-row">
+        <div class="stg-info">
+          <div class="stg-title">Database Backup &amp; Restore (.db)</div>
+          <div class="stg-sub">Fast snapshot of all songs, schedules, Bible, Styles, Props, and Settings (excludes video/image files). Restore saves a .db.bak copy first.</div>
+        </div>
+        <div class="stg-ctrl">
+          <button class="btn" onclick={() => void handleBackup()}>Backup .db</button>
+          {#if confirmRestore}
+            <button class="btn" onclick={() => (confirmRestore = false)}>Cancel</button>
+            <button class="btn stg-danger" onclick={() => void handleRestoreDb()}>Choose .db…</button>
+          {:else}
+            <button class="btn" onclick={() => (confirmRestore = true)}>Restore .db</button>
+          {/if}
+        </div>
       </div>
       {#if stats && stats.sampleCount > 0}
         <div class="stg-row">

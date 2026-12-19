@@ -44,6 +44,10 @@ pub struct LiveProjectionUpdate {
     pub auto_open_output_on_live: bool,
     pub blackout_mutes_audio: bool,
     pub audio_fade_ms: u32,
+    #[serde(default)]
+    pub override_fade_ms: u32,
+    #[serde(default)]
+    pub clear_text_fade_ms: u32,
     pub remote_locked: bool,
     pub referenced_media: Vec<MediaAsset>,
     #[serde(default)]
@@ -140,6 +144,8 @@ pub(super) fn build_live_update(data: &EngineData) -> LiveProjectionUpdate {
         auto_open_output_on_live: data.auto_open_output_on_live,
         blackout_mutes_audio: data.blackout_mutes_audio,
         audio_fade_ms: data.audio_fade_ms,
+        override_fade_ms: data.override_fade_ms,
+        clear_text_fade_ms: data.clear_text_fade_ms,
         remote_locked: data.remote_config.live_locked,
         referenced_media: collect_referenced_media(data),
         transitions: data.transitions.clone(),
@@ -207,6 +213,8 @@ pub(super) fn build_output_snapshot(data: &EngineData) -> ProjectionSnapshot {
         auto_open_output_on_live: data.auto_open_output_on_live,
         blackout_mutes_audio: data.blackout_mutes_audio,
         audio_fade_ms: data.audio_fade_ms,
+        override_fade_ms: data.override_fade_ms,
+        clear_text_fade_ms: data.clear_text_fade_ms,
         db_error: data.db_error.clone(),
         remote_config: RemoteConfig {
             enabled: data.remote_config.enabled,

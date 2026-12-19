@@ -155,24 +155,17 @@
     })();
     return () => { cancelled = true; };
   });
+  let overrideFadeMs = $derived(snapshot.overrideFadeMs ?? 600);
+  let clearTextFadeMs = $derived(snapshot.clearTextFadeMs ?? 300);
+  let obsLogoTx = $derived(overrideFadeMs > 0 ? `opacity ${overrideFadeMs}ms cubic-bezier(0.22, 1, 0.36, 1)` : "none");
+  let obsTextTx = $derived(clearTextFadeMs > 0 ? `opacity ${clearTextFadeMs}ms ease` : "none");
 </script>
 
 <div bind:this={hostEl} class="obs-stage" style:background={bgCss}>
-  {#if mode === "blackout"}
-    <!-- Clean empty frame during Blackout -->
-  {:else if mode === "logo" && screen.obsShowMedia && logoUrl}
-    <div class="obs-full-media" class:has-bg={logoIsVideo}>
-      {#if logoIsVideo}
-        {#key logoUrl}
-          <video class="obs-full-video" src={logoUrl} autoplay loop muted playsinline preload="auto" onloadedmetadata={(e) => { e.currentTarget.muted = true; e.currentTarget.volume = 0; }} onvolumechange={(e) => { if (!e.currentTarget.muted || e.currentTarget.volume !== 0) { e.currentTarget.muted = true; e.currentTarget.volume = 0; } }}><track kind="captions" /></video>
-        {/key}
-      {:else}
-        <img class="obs-logo" src={logoUrl} alt="Church Logo" />
-      {/if}
-    </div>
-  {:else if !sentToStream}
+  <div class="obs-fade-wrap" style:opacity={mode === "blackout" || mode === "logo" ? 0 : 1} style:transition={obsLogoTx}>
+  {#if !sentToStream}
     <!-- Slide marked Room Only: keep clean transparent/chroma/black frame on stream -->
-  {:else if mode === "live" && isVideoClip && clipUrl}
+  {:else if isVideoClip && clipUrl}
     {#key clipUrl}
       <video
         bind:this={clipEl} class="obs-full-video" src={clipUrl} autoplay muted playsinline preload="auto"
@@ -180,7 +173,7 @@
         oncanplay={(e) => { if (snapshot.videoTransport.playing && mode === "live") void e.currentTarget.play().catch(() => {}); }}
       ><track kind="captions" /></video>
     {/key}
-  {:else if mode === "live" && isPresentationMedia}
+  {:else if isPresentationMedia}
     <div class="obs-full-media" class:has-bg={Boolean(fullBgUrl || explicitSlideBg)} style:background={explicitSlideBg ? presetBgStyle(explicitSlideBg) : undefined}>
       {#if fullBgUrl && bgIsVideo}
         <video class="obs-full-video" src={fullBgUrl} autoplay loop={liveSlide?.videoSettings?.loopVideo ?? true} muted playsinline preload="auto" onloadedmetadata={(e) => { const v = e.currentTarget; const vs = liveSlide?.videoSettings; v.playbackRate = vs?.playbackRate ?? resolved.bgPlaybackRate ?? 1; if (vs?.startSec && vs.startSec > 0) v.currentTime = vs.startSec; }} ontimeupdate={(e) => handlePresVideoTime(e.currentTarget)}></video>
@@ -205,10 +198,12 @@
         </div>
       {/if}
     </div>
-  {:else if mode === "live" && liveSlide?.foregroundMediaId}
-    <ForegroundMotionLayer mediaId={liveSlide.foregroundMediaId} blendMode={liveSlide.foregroundBlendMode} loop={liveSlide.foregroundLoop} slideKey={`${liveItem?.id ?? ""}|${liveSlide.id}|${liveSlide.foregroundMediaId}`} animate={true} hidden={false} />
-  {:else if mode === "live" && displayText}
-    <div class="obs-overlay-center">
+  {:else if liveSlide?.foregroundMediaId}
+    <div class="obs-text-fade" style:opacity={mode === "live" ? 1 : 0} style:transition={obsTextTx}>
+      <ForegroundMotionLayer mediaId={liveSlide.foregroundMediaId} blendMode={liveSlide.foregroundBlendMode} loop={liveSlide.foregroundLoop} slideKey={`${liveItem?.id ?? ""}|${liveSlide.id}|${liveSlide.foregroundMediaId}`} animate={true} hidden={mode !== "live"} />
+    </div>
+  {:else if displayText}
+    <div class="obs-overlay-center obs-text-fade" style:opacity={mode === "live" ? 1 : 0} style:transition={obsTextTx}>
       <div class="obs-virtual-1280" style:transform="scale({overlayScale})">
         <div
           class="obs-text-zone"
@@ -239,6 +234,19 @@
       </div>
     </div>
   {/if}
+  </div>
+
+  {#if screen.obsShowMedia && logoUrl}
+    <div class="obs-full-media obs-logo-fade" class:has-bg={logoIsVideo} class:is-on={mode === "logo"} style:transition={obsLogoTx}>
+      {#if logoIsVideo}
+        {#key logoUrl}
+          <video class="obs-full-video" src={logoUrl} autoplay loop muted playsinline preload="auto" onloadedmetadata={(e) => { e.currentTarget.muted = true; e.currentTarget.volume = 0; }} onvolumechange={(e) => { if (!e.currentTarget.muted || e.currentTarget.volume !== 0) { e.currentTarget.muted = true; e.currentTarget.volume = 0; } }}><track kind="captions" /></video>
+        {/key}
+      {:else}
+        <img class="obs-logo" src={logoUrl} alt="Church Logo" />
+      {/if}
+    </div>
+  {/if}
 
   <PropsOverlayLayer {snapshot} {screen} zIndex={25} />
 
@@ -257,7 +265,10 @@
 
 <style>
   .obs-stage { position: relative; width: 100vw; height: 100vh; overflow: hidden; user-select: none; }
-  .obs-full-media, .obs-full-video, .obs-scrim { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .obs-full-media, .obs-full-video, .obs-scrim, .obs-fade-wrap, .obs-text-fade { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .obs-fade-wrap, .obs-text-fade, .obs-logo-fade { pointer-events: none; will-change: opacity; }
+  .obs-logo-fade { opacity: 0; z-index: 20; }
+  .obs-logo-fade.is-on { opacity: 1; }
   .obs-full-media { display: flex; align-items: center; justify-content: center; background: transparent; }
   .obs-full-media.has-bg { background: #000000; }
   .obs-full-video { background: #000000; }

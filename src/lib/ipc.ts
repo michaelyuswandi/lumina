@@ -178,6 +178,11 @@ export const api = {
     invoke<ImportResult>("import_txt_files", { paths, mode }),
   getStorageStats: () => invoke<StorageStats>("get_storage_stats"),
   backupDatabase: (destPath: string) => invoke<void>("backup_database", { destPath }),
+  exportFullBackup: (destPath: string) =>
+    invoke<{ dbBytes: number; mediaFiles: number; mediaBytes: number; totalBytes: number }>("export_full_backup", { destPath }),
+  restoreDatabase: (srcPath: string) =>
+    invoke<{ backupPath: string; snapshot: ProjectionSnapshot }>("restore_database", { srcPath }),
+  autoBackupBeforeUpdate: () => invoke<string>("auto_backup_before_update"),
   clearSampleSongs: () => invoke<ProjectionSnapshot>("clear_sample_songs"),
   clearAllSongs: () => invoke<ProjectionSnapshot>("clear_all_songs"),
   setCopyMediaOnImport: (enabled: boolean) =>
@@ -227,7 +232,7 @@ export const api = {
   getPhoneCamStatus: () => invoke<PhoneCamStatus>("get_phone_cam_status"),
   pushNdiFrame: (screenId: string, width: number, height: number, rgba: Uint8Array) =>
     invoke<void>("push_ndi_frame", rgba, { headers: { "x-screen-id": screenId, "x-width": String(width), "x-height": String(height) } }),
-  setLiveSafetyPrefs: (opts: { blackoutMutesAudio?: boolean; audioFadeMs?: number }) =>
+  setLiveSafetyPrefs: (opts: { blackoutMutesAudio?: boolean; audioFadeMs?: number; overrideFadeMs?: number; clearTextFadeMs?: number }) =>
     invoke<ProjectionSnapshot>("set_live_safety_prefs", opts),
   manageAudioQueue: (
     action: "add" | "remove" | "clear" | "next" | "prev" | "playIndex" | "toggleRepeatAll",

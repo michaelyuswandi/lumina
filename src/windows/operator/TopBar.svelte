@@ -1,9 +1,11 @@
 <script lang="ts">
+  import { onMount } from "svelte";
   import BrandLogo from "../../components/ui/BrandLogo.svelte";
   import Icon from "../../components/ui/Icon.svelte";
   import { luxoraApi, subscribeLuxoraStatus } from "../../lib/luxoraApi";
   import { fmtMod, fmtShiftMod } from "../../lib/shortcuts";
   import { applyUiTheme, getUiThemePref, resolveEffectiveTheme, subscribeUiTheme } from "../../lib/uiTheme";
+  import { checkForUpdates, subscribeUpdater } from "../../lib/updater";
   import type { ActivePropState, DisplayInfo, LuxoraConfig, LuxoraStatus, OutputScreen, OverrideMode, ProjectionSnapshot, PropItem, RemoteConfig, RemoteSessionInfo, StageControlState, WebServerStatus } from "../../lib/types";
   import LuxoraPopover from "./LuxoraPopover.svelte";
   import PropsPopover from "./PropsPopover.svelte";
@@ -14,7 +16,6 @@
   interface Props {
     activeDisplay: DisplayInfo | null;
     outputOpen: boolean;
-    stageOpen: boolean;
     screens: OutputScreen[];
     webServer: WebServerStatus;
     remoteConfig: RemoteConfig;
@@ -28,8 +29,6 @@
     overrideMode: OverrideMode;
     stageControl: StageControlState;
     onSnapshot?: (snap: ProjectionSnapshot) => void;
-    onToggleOutput: () => void;
-    onToggleStage: () => void;
     onToggleAi?: () => void;
     onToggleScreen: (screenId: string, enabled: boolean) => void;
     onUpdateRemoteConfig: (cfg: RemoteConfig) => void;
@@ -48,9 +47,9 @@
   }
 
   let {
-    activeDisplay, outputOpen, stageOpen, screens, webServer, remoteConfig, remoteSessions,
+    activeDisplay, outputOpen, screens, webServer, remoteConfig, remoteSessions,
     luxoraConfig, propsList = [], activeProps = [], inEditor, aiOpen = false, liveStepLabel, overrideMode, stageControl,
-    onSnapshot, onToggleOutput, onToggleStage, onToggleAi, onToggleScreen, onUpdateRemoteConfig,
+    onSnapshot, onToggleAi, onToggleScreen, onUpdateRemoteConfig,
     onKickRemote, onUpdateStageControl, onStepLive, onSetOverride, onOpenDisplaySettings, onOpenLuxoraSettings, onOpenSettings,
   }: Props = $props();
 
@@ -58,6 +57,14 @@
   let showScreensPopover = $state(false);
   let showRemotePopover = $state(false);
   let showPropsPopover = $state(false);
+  let updateAvailableVer = $state<string | null>(null);
+  onMount(() => {
+    const unsubUpd = subscribeUpdater((s) => {
+      updateAvailableVer = s.status === "available" ? s.availableVersion : null;
+    });
+    const t = setTimeout(() => void checkForUpdates(true), 4500);
+    return () => { unsubUpd(); clearTimeout(t); };
+  });
   let showLuxoraPopover = $state(false);
   let luxAnchorLeft = $state(260);
   let luxStatus = $state<LuxoraStatus | null>(null);
@@ -100,19 +107,9 @@
 
     <span class="sep"></span>
 
-    <button class="btn output-btn" class:active={outputOpen} title="Open/Close Audience Output Screen" onclick={onToggleOutput}>
-      <Icon name="monitor" size={12} />
-      <span>{outputOpen ? "Output: ON" : "Output"}</span>
-    </button>
-
-    <button class="btn output-btn" class:active={stageOpen} title="Open/Close Stage Confidence Monitor" onclick={onToggleStage}>
-      <Icon name="tv" size={12} />
-      <span>{stageOpen ? "Stage: ON" : "Stage"}</span>
-    </button>
-
-    <button class="btn output-btn btn-compact tabular" class:active={activeScreenCount > 0} title="Screens ({activeScreenCount}/{screens.length}) — Manage All Physical & Web/OBS Screens" aria-label="Screens" onclick={() => (showScreensPopover = !showScreensPopover)}>
+    <button class="btn output-btn btn-compact tabular" class:active={activeScreenCount > 0} title="Screens ({activeScreenCount}/{screens.length}) — Manage Main, Stage, Backstage, OBS & NDI Outputs" aria-label="Screens" onclick={() => (showScreensPopover = !showScreensPopover)}>
       <Icon name="layers" size={12} />
-      <span>{activeScreenCount}/{screens.length}</span>
+      <span>Screens {activeScreenCount}/{screens.length}</span>
     </button>
 
     <button
@@ -193,8 +190,9 @@
     <button class="btn gear-btn" title={isLightUi ? "Switch to Dark Theme" : "Switch to Light Theme"} aria-label="Toggle Theme" onclick={toggleQuickTheme}>
       <Icon name={isLightUi ? "moon" : "sun"} size={14} />
     </button>
-    <button class="btn gear-btn" title="Settings ({settingsHotkeyHint})" aria-label="Settings" onclick={onOpenSettings}>
+    <button class="btn gear-btn" title={updateAvailableVer ? `Settings — Update v${updateAvailableVer} available (${settingsHotkeyHint})` : `Settings (${settingsHotkeyHint})`} aria-label="Settings" onclick={onOpenSettings}>
       <Icon name="settings" size={14} />
+      {#if updateAvailableVer}<span class="upd-dot" aria-hidden="true"></span>{/if}
     </button>
   </div>
 </header>
@@ -237,7 +235,8 @@
   .seg-btn { height: 24px; padding: 0 7px; border: none; border-right: 1px solid var(--border-hairline); background: transparent; color: var(--text-secondary); font-size: 11px; font-weight: 500; cursor: pointer; }
   .seg-btn:last-child { border-right: none; }
   .seg-lbl { display: inline-flex; align-items: center; padding: 0 7px; font-size: 10.5px; color: var(--text-secondary); border-right: 1px solid var(--border-hairline); }
-  .gear-btn { width: 26px; padding: 0; justify-content: center; }
+  .gear-btn { position: relative; width: 26px; padding: 0; justify-content: center; }
+  .upd-dot { position: absolute; top: 3px; right: 3px; width: 6px; height: 6px; border-radius: 50%; background: #22c55e; box-shadow: 0 0 0 1.5px var(--bg-panel); }
   .stage-alert-on { border-color: var(--badge-amber-border); background: var(--badge-amber-bg); color: var(--badge-amber-fg); }
   .props-on { border-color: var(--badge-live-border); background: var(--badge-live-bg); color: var(--badge-live-fg); }
   .output-btn.active { background: var(--badge-blue-bg); border-color: var(--badge-blue-border); color: var(--badge-blue-fg); }

@@ -2,6 +2,7 @@
   import { onMount } from "svelte";
   import { resolveScreenLayout } from "../../lib/stagePresets";
   import type { OutputScreen, ProjectionSnapshot } from "../../lib/types";
+  import PropsOverlayLayer from "../output/PropsOverlayLayer.svelte";
   import StageWidgetContent from "./StageWidgetContent.svelte";
 
   interface Props {
@@ -72,6 +73,7 @@
       </div>
     </div>
   </div>
+  <PropsOverlayLayer {snapshot} {screen} zIndex={30} />
 </main>
 
 <style>

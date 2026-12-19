@@ -123,6 +123,23 @@ export async function pickBackupDbPath(): Promise<string | null> {
   });
 }
 
+export async function pickRestoreDbPath(): Promise<string | null> {
+  const res = await open({
+    title: "Restore Lumina Database (.db)",
+    multiple: false,
+    filters: [{ name: "SQLite Database Backup", extensions: ["db", "sqlite", "bak"] }],
+  });
+  return typeof res === "string" ? res : null;
+}
+
+export async function pickFullBackupZipPath(): Promise<string | null> {
+  return save({
+    title: "Export Full Backup (Database + Media)",
+    defaultPath: "lumina-full-backup.zip",
+    filters: [{ name: "ZIP Full Backup", extensions: ["zip"] }],
+  });
+}
+
 export async function pickBibleFile(): Promise<string | null> {
   const res = await open({
     title: "Import Bible File (XML / XML.GZ / JSON / TXT)",

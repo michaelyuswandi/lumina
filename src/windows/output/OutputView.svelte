@@ -1,11 +1,12 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import { api, findLogoAsset, isTauriRuntime, mediaUrl, onProjectionUpdated } from "../../lib/ipc";
+  import { api, findLogoAsset, isTauriRuntime, isVideoAsset, mediaUrl, onProjectionUpdated } from "../../lib/ipc";
   import { computeFadeEnvelope, computeMediaFraming } from "../../lib/mediaFraming";
   import { resolveScreenLayout } from "../../lib/stagePresets";
   import { resolveItemStyle } from "../../lib/style";
   import type { OutputScreen, ProjectionSnapshot, SliceRegion } from "../../lib/types";
   import { emitVideoClock, listenVideoClock, snapVideoDrift } from "../../lib/videoClock";
+  import OverrideOverlay from "./OverrideOverlay.svelte";
   import PropsOverlayLayer from "./PropsOverlayLayer.svelte";
   import StageCanvas from "./StageCanvas.svelte";
 
@@ -116,7 +117,8 @@
 </script>
 
 {#snippet renderStageContent(animateAudio: boolean)}
-  {#if isVideoClip && clipUrl && mode === "live" && contentMode !== "lyricsBg"}
+  {#if isVideoClip && clipUrl && contentMode !== "lyricsBg"}
+    {@const la = snapshot ? findLogoAsset(snapshot.media, snapshot.logoMediaId) : null}
     {#key clipUrl}
     <video
       bind:this={clipVideoEl}
@@ -175,6 +177,7 @@
     {#if clipFraming.overlayBackground && !clipError}
       <div class="clip-overlay" style:background={clipFraming.overlayBackground} style:opacity={clipFraming.overlayOpacity}></div>
     {/if}
+    <OverrideOverlay {mode} logoUrl={la ? mediaUrl(la.id) : null} logoIsVideo={isVideoAsset(la)} overrideFadeMs={snapshot?.overrideFadeMs ?? 600} />
   {:else if resolvedStyle && snapshot}
     <StageCanvas
       style={resolvedStyle}
@@ -192,9 +195,8 @@
       webPort={snapshot.webServer?.port ?? 4242}
       htmlNav={snapshot.htmlNav ?? null}
       {canvasWidth}
-      {canvasHeight}
-      {contentMode}
-      pauseWhenHidden={false}
+      {canvasHeight} {contentMode} pauseWhenHidden={false}
+      overrideFadeMs={snapshot.overrideFadeMs ?? 600} clearTextFadeMs={snapshot.clearTextFadeMs ?? 300}
     />
   {/if}
 {/snippet}

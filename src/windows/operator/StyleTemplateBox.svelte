@@ -66,7 +66,7 @@
 <div class="section-box">
   {#if !isSlideScope}
     <div class="ctrl-row">
-      <span class="lbl">Template</span>
+      <span class="lbl">Style</span>
       <div class="inline-grow">
         <select
           class="sel"
@@ -90,7 +90,7 @@
       value={backgroundMediaId ?? ""}
       onchange={(e) => onChangeBackground(e.currentTarget.value || null)}
     >
-      <option value="">{isSlideScope ? "Inherit Song / Template" : "Inherit Template / Global"}</option>
+      <option value="">{isSlideScope ? "Inherit Song / Style" : "Inherit Style / Global"}</option>
       {#each bgMedia as m (m.id)}
         <option value={m.id}>{m.name} ({m.kind === "bgVideo" ? "Video" : "Img"})</option>
       {/each}
@@ -112,7 +112,7 @@
           }}
         >
           {#if isSlideScope}
-            <option value="">Inherit Song / Template</option>
+            <option value="">Inherit Song / Style</option>
           {/if}
           <option value="slate-amber">Slate Amber</option>
           <option value="deep-ocean">Deep Ocean</option>

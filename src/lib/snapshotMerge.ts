@@ -62,6 +62,8 @@ export function mergeLiveUpdate(
     autoOpenOutputOnLive: patch.autoOpenOutputOnLive,
     blackoutMutesAudio: patch.blackoutMutesAudio,
     audioFadeMs: patch.audioFadeMs,
+    overrideFadeMs: patch.overrideFadeMs ?? prev.overrideFadeMs,
+    clearTextFadeMs: patch.clearTextFadeMs ?? prev.clearTextFadeMs,
     remoteConfig: prev.remoteConfig ? { ...prev.remoteConfig, liveLocked: patch.remoteLocked ?? prev.remoteConfig.liveLocked } : prev.remoteConfig,
     media: mergeReferencedMedia(prev.media, patch.referencedMedia),
     transitions: patch.transitions ?? prev.transitions,

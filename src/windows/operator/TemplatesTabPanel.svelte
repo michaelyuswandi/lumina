@@ -13,6 +13,7 @@
 
   type LibViewMode = "list" | "grid";
   type StyleFilter = "all" | "standard" | "lower" | "motion";
+  type PreviewSample = "song" | "verse";
 
   interface Props {
     templates: PresentationTemplate[];
@@ -32,6 +33,7 @@
   }: Props = $props();
 
   let filter = $state<StyleFilter>("all");
+  let previewSample = $state<PreviewSample>(localStorage.getItem("lumina.tplSample") === "verse" ? "verse" : "song");
   let viewMode = $state<LibViewMode>(localStorage.getItem("lumina.tplView") === "list" ? "list" : "grid");
   let gridSize = $state<GridSize>(loadGridSize("lumina.tplGridSize", "m"));
   const TPL_GRID_MIN: Record<GridSize, number> = { xs: 112, s: 142, m: 175, l: 235 };
@@ -45,7 +47,20 @@
   });
 
   function setView(m: LibViewMode) { viewMode = m; localStorage.setItem("lumina.tplView", m); }
+  function setSample(s: PreviewSample) { previewSample = s; localStorage.setItem("lumina.tplSample", s); }
   function setGridSize(sz: GridSize) { gridSize = sz; saveStoredStr("lumina.tplGridSize", sz); }
+
+  let sampleText = $derived(
+    previewSample === "verse"
+      ? "Sebab begitu besar kasih Allah\nakan dunia ini (Yoh 3:16)"
+      : "Besar Setia-Mu\nAllah Bapaku",
+  );
+  function bgTagFor(tpl: PresentationTemplate): { label: string; title: string; isBg: boolean } {
+    if (tpl.backgroundMediaId) return { label: "MEDIA", title: "Includes custom image/video background", isBg: true };
+    if (tpl.backgroundPreset?.startsWith("shader:")) return { label: "SHADER", title: "Includes shader background preset", isBg: true };
+    if (tpl.backgroundPreset?.startsWith("grad:") || tpl.backgroundPreset?.startsWith("#")) return { label: "BG", title: "Includes custom color/gradient background", isBg: true };
+    return { label: "TEXT", title: "Typography & layout (uses global or song background)", isBg: false };
+  }
 
   let railItems = $derived<RailFilterItem[]>([
     { id: "all", label: "All Styles", icon: "palette", count: templates.length },
@@ -121,7 +136,11 @@
     }}
   >
     <div class="tpl-toolbar">
-      <span class="hint">Drag style onto any song, schedule item, or click to apply</span>
+      <span class="hint" title="Decks with custom slide elements bypass Style motion, scrim, and transition settings">Applies to Songs &amp; Bible · Decks use own design</span>
+      <div class="seg" role="group" aria-label="Style preview sample">
+        <button class="seg-btn" class:active={previewSample === "song"} title="Preview with song lyric" onclick={() => setSample("song")}>Song</button>
+        <button class="seg-btn" class:active={previewSample === "verse"} title="Preview with Bible verse" onclick={() => setSample("verse")}>Verse</button>
+      </div>
       <div class="seg">
         <button class="seg-btn" class:active={viewMode === "grid"} onclick={() => setView("grid")}>Grid</button>
         <button class="seg-btn" class:active={viewMode === "list"} onclick={() => setView("list")}>List</button>
@@ -147,30 +166,32 @@
           {#each filteredTemplates as tpl (tpl.id)}
             {@const isActive = tpl.id === activeTemplateId}
             {@const style = toPreviewStyle(tpl)}
+            {@const bgTag = bgTagFor(tpl)}
             <div
               class="tpl-card"
               class:is-global={isActive}
               class:is-multi-sel={selectedIds.includes(tpl.id)}
               role="button"
               tabindex="0"
-              onpointerdown={(e) => beginLuminaDrag(e, { kind: "template", templateId: tpl.id }, `Template: ${tpl.name}`)}
+              onpointerdown={(e) => beginLuminaDrag(e, { kind: "template", templateId: tpl.id }, `Style: ${tpl.name}`)}
               onclick={(e) => handleTplClick(tpl.id, e)}
               ondblclick={() => onSetActive(tpl.id)}
               onkeydown={(e) => { if (e.key === "Enter") onSetActive(tpl.id); }}
             >
               <div class="card-stage">
-                <StageCanvas {style} text={"Besar Setia-Mu\nAllah Bapaku"} playVideoBg={false} />
+                <StageCanvas {style} text={sampleText} playVideoBg={false} />
                 <div class="card-overlay">
                   {#if isActive}<span class="global-badge">GLOBAL</span>{/if}
                   <div class="card-btns">
-                    {#if hasPreviewItem}<button class="ov-btn" title="Apply to Previewed Song" onclick={(e) => { e.stopPropagation(); onApplyToPreview(tpl.id); }}>Apply</button>{/if}
+                    {#if hasPreviewItem}<button class="ov-btn" title="Apply to Previewed Item" onclick={(e) => { e.stopPropagation(); onApplyToPreview(tpl.id); }}>Apply</button>{/if}
                     {#if !isActive}<button class="ov-btn" title="Set Global Default" onclick={(e) => { e.stopPropagation(); onSetActive(tpl.id); }}>Global</button>{/if}
-                    <button class="ov-btn" title="Edit Template" onclick={(e) => { e.stopPropagation(); onOpenEditor(tpl.id); }}>Edit</button>
+                    <button class="ov-btn" title="Edit Style" onclick={(e) => { e.stopPropagation(); onOpenEditor(tpl.id); }}>Edit</button>
                   </div>
                 </div>
               </div>
               <div class="card-foot">
                 <span class="name">{tpl.name}</span>
+                <span class="bg-tag" class:is-bg={bgTag.isBg} title={bgTag.title}>{bgTag.label}</span>
                 <span class="spec tabular">{tpl.fontSizePx}px</span>
               </div>
             </div>
@@ -181,20 +202,21 @@
           {#each filteredTemplates as tpl (tpl.id)}
             {@const isActive = tpl.id === activeTemplateId}
             {@const style = toPreviewStyle(tpl)}
+            {@const bgTag = bgTagFor(tpl)}
             <div
               class="row"
               class:is-global={isActive}
               class:is-multi-sel={selectedIds.includes(tpl.id)}
               role="button"
               tabindex="0"
-              onpointerdown={(e) => beginLuminaDrag(e, { kind: "template", templateId: tpl.id }, `Template: ${tpl.name}`)}
+              onpointerdown={(e) => beginLuminaDrag(e, { kind: "template", templateId: tpl.id }, `Style: ${tpl.name}`)}
               onclick={(e) => handleTplClick(tpl.id, e)}
               ondblclick={() => onSetActive(tpl.id)}
               onkeydown={(e) => { if (e.key === "Enter") onSetActive(tpl.id); }}
             >
               <div class="mini-stage"><StageCanvas {style} text="Aa" playVideoBg={false} /></div>
               <div class="meta">
-                <div class="title">{tpl.name}{#if isActive}<span class="global-badge">GLOBAL</span>{/if}</div>
+                <div class="title">{tpl.name}{#if isActive}<span class="global-badge">GLOBAL</span>{/if}<span class="bg-tag" class:is-bg={bgTag.isBg} title={bgTag.title}>{bgTag.label}</span></div>
                 <div class="sub">{tpl.fontFamily} • {tpl.fontSizePx}px • {tpl.textAlign}</div>
               </div>
               {#if hasPreviewItem}<button class="btn-mini" onclick={(e) => { e.stopPropagation(); onApplyToPreview(tpl.id); }}>Apply</button>{/if}
@@ -241,4 +263,6 @@
   .title { display: flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .sub { font-size: 10px; color: var(--text-secondary); }
   .global-badge { font-family: var(--font-mono); font-size: 8.5px; font-weight: 700; padding: 1px 4px; border-radius: 3px; background: rgba(16, 185, 129, 0.24); color: #a7f3d0; }
+  .bg-tag { font-family: var(--font-mono); font-size: 8px; font-weight: 700; padding: 1px 4px; border-radius: 3px; background: var(--bg-control); color: var(--text-muted); border: 1px solid var(--border-hairline); flex-shrink: 0; }
+  .bg-tag.is-bg { background: var(--badge-blue-bg); color: var(--badge-blue-fg); border-color: var(--badge-blue-border); }
 </style>

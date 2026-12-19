@@ -15,6 +15,62 @@ impl Database {
         Ok(())
     }
 
+    pub fn restore_from(&self, src: &Path) -> Result<std::path::PathBuf, String> {
+        if !src.is_file() {
+            return Err("Selected backup file does not exist.".into());
+        }
+        {
+            let chk = rusqlite::Connection::open_with_flags(
+                src,
+                rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY,
+            )
+            .map_err(|e| format!("Invalid SQLite file: {e}"))?;
+            let ok: String = chk
+                .query_row("PRAGMA quick_check", [], |r| r.get(0))
+                .map_err(|e| format!("Database integrity check failed: {e}"))?;
+            if ok != "ok" {
+                return Err(format!("Backup database failed integrity check: {ok}"));
+            }
+            let has_items: i64 = chk
+                .query_row(
+                    "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='items'",
+                    [],
+                    |r| r.get(0),
+                )
+                .map_err(|e| format!("Invalid Lumina schema: {e}"))?;
+            if has_items == 0 {
+                return Err("Selected file is not a valid Lumina database backup.".into());
+            }
+        }
+        let bak_path = self.path.with_extension("db.bak");
+        let _ = self.backup_to(&bak_path);
+        let wal = self.path.with_extension("db-wal");
+        let shm = self.path.with_extension("db-shm");
+        {
+            let mut guard = self.conn.lock().map_err(|_| "DB lock poisoned".to_string())?;
+            let tmp = rusqlite::Connection::open_in_memory().map_err(|e| e.to_string())?;
+            let old = std::mem::replace(&mut *guard, tmp);
+            drop(old);
+            let _ = std::fs::remove_file(&wal);
+            let _ = std::fs::remove_file(&shm);
+            if let Err(e) = std::fs::copy(src, &self.path) {
+                if bak_path.is_file() {
+                    let _ = std::fs::copy(&bak_path, &self.path);
+                }
+                if let Ok(reopen) = rusqlite::Connection::open(&self.path) {
+                    *guard = reopen;
+                }
+                return Err(format!("Failed replacing database: {e}"));
+            }
+            let fresh = rusqlite::Connection::open(&self.path)
+                .map_err(|e| format!("Failed opening restored database: {e}"))?;
+            *guard = fresh;
+        }
+        self.migrate()?;
+        self.migrate_bible()?;
+        Ok(bak_path)
+    }
+
     pub fn load_templates(&self) -> Result<Vec<PresentationTemplate>, String> {
         let conn = self.conn.lock().map_err(|_| "DB lock poisoned".to_string())?;
         let mut stmt = conn

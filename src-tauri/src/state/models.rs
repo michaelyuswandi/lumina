@@ -77,9 +77,9 @@ fn default_true() -> bool {
     true
 }
 
-fn default_audio_fade_ms() -> u32 {
-    1400
-}
+fn default_audio_fade_ms() -> u32 { 1400 }
+fn default_override_fade_ms() -> u32 { 600 }
+fn default_clear_text_fade_ms() -> u32 { 300 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -202,6 +202,10 @@ pub struct ProjectionSnapshot {
     pub blackout_mutes_audio: bool,
     #[serde(default = "default_audio_fade_ms")]
     pub audio_fade_ms: u32,
+    #[serde(default = "default_override_fade_ms")]
+    pub override_fade_ms: u32,
+    #[serde(default = "default_clear_text_fade_ms")]
+    pub clear_text_fade_ms: u32,
     pub selected_stage_display_name: Option<String>,
     pub stage_placement: OutputPlacement,
     pub stage_control: StageControlState,

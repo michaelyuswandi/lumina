@@ -230,9 +230,9 @@ fn temp_video_image_schedule_and_cache_clean_work() {
         .unwrap();
     assert!(state_audio.audio_deck.playing);
 
-    let prefs = state.set_live_safety_prefs(Some(true), Some(2200)).unwrap();
+    let prefs = state.set_live_safety_prefs(Some(true), Some(2200), Some(800), Some(400)).unwrap();
     assert!(prefs.blackout_mutes_audio);
-    assert_eq!(prefs.audio_fade_ms, 2200);
+    assert_eq!((prefs.audio_fade_ms, prefs.override_fade_ms, prefs.clear_text_fade_ms), (2200, 800, 400));
 
     let blacked = state.set_override(super::models::OverrideMode::Blackout).unwrap();
     assert!(!blacked.audio_deck.playing);

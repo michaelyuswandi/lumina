@@ -20,23 +20,30 @@ jobs:
             artifact: lumina-macos-arm64
             paths: |
               src-tauri/target/aarch64-apple-darwin/release/bundle/dmg/*.dmg
+              src-tauri/target/aarch64-apple-darwin/release/bundle/macos/*.app.tar.gz
+              src-tauri/target/aarch64-apple-darwin/release/bundle/macos/*.app.tar.gz.sig
           - platform: macos-latest
             target: x86_64-apple-darwin
             artifact: lumina-macos-x64
             paths: |
               src-tauri/target/x86_64-apple-darwin/release/bundle/dmg/*.dmg
+              src-tauri/target/x86_64-apple-darwin/release/bundle/macos/*.app.tar.gz
+              src-tauri/target/x86_64-apple-darwin/release/bundle/macos/*.app.tar.gz.sig
           - platform: windows-latest
             target: x86_64-pc-windows-msvc
             artifact: lumina-windows-x64
             paths: |
               src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis/*.exe
+              src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis/*.exe.sig
               src-tauri/target/x86_64-pc-windows-msvc/release/bundle/msi/*.msi
+              src-tauri/target/x86_64-pc-windows-msvc/release/bundle/msi/*.msi.sig
           - platform: ubuntu-22.04
             target: x86_64-unknown-linux-gnu
             artifact: lumina-linux-x64
             paths: |
               src-tauri/target/x86_64-unknown-linux-gnu/release/bundle/deb/*.deb
               src-tauri/target/x86_64-unknown-linux-gnu/release/bundle/appimage/*.AppImage
+              src-tauri/target/x86_64-unknown-linux-gnu/release/bundle/appimage/*.AppImage.sig
 
     runs-on: ${{ matrix.platform }}
     steps:
@@ -93,6 +100,9 @@ jobs:
         run: cargo test --manifest-path src-tauri/Cargo.toml
 
       - name: Build Lumina (${{ matrix.target }})
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         run: pnpm tauri build --target ${{ matrix.target }}
 
       - name: Upload installer artifacts
@@ -110,3 +120,56 @@ jobs:
           draft: true
           generate_release_notes: true
           files: ${{ matrix.paths }}
+
+  publish-updater-manifest:
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download all platform artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+
+      - name: Generate latest.json manifest
+        env:
+          TAG_NAME: ${{ github.ref_name }}
+          REPO: ${{ github.repository }}
+        run: |
+          node -e '
+            const fs = require("fs");
+            const path = require("path");
+            const tag = process.env.TAG_NAME;
+            const ver = tag.replace(/^v/, "");
+            const base = `https://github.com/${process.env.REPO}/releases/download/${tag}`;
+            const walk = (d) => fs.existsSync(d) ? fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => e.isDirectory() ? walk(path.join(d, e.name)) : [path.join(d, e.name)]) : [];
+            const pick = (dir, re) => {
+              const files = walk(dir);
+              const sig = files.find((f) => re.test(f) && f.endsWith(".sig"));
+              if (!sig) return null;
+              const bin = sig.slice(0, -4);
+              if (!fs.existsSync(bin)) return null;
+              return { url: `${base}/${encodeURIComponent(path.basename(bin))}`, signature: fs.readFileSync(sig, "utf8").trim() };
+            };
+            const platforms = {};
+            const map = {
+              "darwin-aarch64": ["artifacts/lumina-macos-arm64", /\.app\.tar\.gz\.sig$/],
+              "darwin-x86_64": ["artifacts/lumina-macos-x64", /\.app\.tar\.gz\.sig$/],
+              "windows-x86_64": ["artifacts/lumina-windows-x64", /(-setup\.exe|\.exe)\.sig$/],
+              "linux-x86_64": ["artifacts/lumina-linux-x64", /\.AppImage\.sig$/],
+            };
+            for (const [k, [d, re]] of Object.entries(map)) {
+              const entry = pick(d, re);
+              if (entry) platforms[k] = entry;
+            }
+            const manifest = { version: ver, notes: `Lumina ${tag} — see GitHub Release notes for details.`, pub_date: new Date().toISOString(), platforms };
+            fs.writeFileSync("latest.json", JSON.stringify(manifest, null, 2));
+            console.log(JSON.stringify(Object.keys(platforms)));
+          '
+
+      - name: Upload latest.json to GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          name: Lumina ${{ github.ref_name }}
+          draft: true
+          files: latest.json

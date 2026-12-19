@@ -47,7 +47,7 @@
     if (s.kind === "setOverride") return `Mode: ${s.mode}`;
     if (s.kind === "audio") return `Audio: ${s.action}`;
     if (s.kind === "video") return `Video: ${s.action}`;
-    if (s.kind === "setTemplate") return "Set Template";
+    if (s.kind === "setTemplate") return "Set Style";
     if (s.kind === "stageTimer") return `Timer: ${s.action}`;
     if (s.kind === "stageAlert") return s.active ? "Show Alert" : "Clear Alert";
     if (s.kind === "setProp") return s.active ? "Prop: ON" : "Prop: OFF";
@@ -122,7 +122,7 @@
           <option value="stageAlert">Stage Alert</option>
           <option value="setProp">Prop ON / OFF</option>
           <option value="clearAllProps">Clear All Props</option>
-          <option value="setTemplate">Active Template</option>
+          <option value="setTemplate">Active Style</option>
           <option value="previewSection">Jump to Schedule Section</option>
           <option value="goLiveItem">Go Live Specific Item</option>
           {#if luxoraEnabled}

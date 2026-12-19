@@ -24,6 +24,8 @@ pub struct PropRouting {
     #[serde(default = "default_true")]
     pub show_on_stream: bool,
     #[serde(default)]
+    pub show_on_stage: bool,
+    #[serde(default)]
     pub screen_ids: Vec<String>,
 }
 
@@ -32,6 +34,7 @@ impl Default for PropRouting {
         Self {
             show_on_projector: true,
             show_on_stream: true,
+            show_on_stage: false,
             screen_ids: Vec::new(),
         }
     }
@@ -144,6 +147,7 @@ pub fn default_props() -> Vec<PropItem> {
             routing: PropRouting {
                 show_on_projector: false,
                 show_on_stream: true,
+                show_on_stage: false,
                 screen_ids: Vec::new(),
             },
             override_policy: PropOverridePolicy {

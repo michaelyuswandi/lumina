@@ -17,6 +17,7 @@ export interface LuxoraConfig {
   autoTriggerMacros: boolean;
   syncDramaTimecode: boolean;
   syncBlackout: boolean;
+  pinnedSceneIds?: string[];
 }
 
 export interface LuxoraCue {
@@ -99,4 +100,5 @@ export const DEFAULT_LUXORA_CONFIG: LuxoraConfig = {
   autoTriggerMacros: true,
   syncDramaTimecode: true,
   syncBlackout: false,
+  pinnedSceneIds: [],
 };

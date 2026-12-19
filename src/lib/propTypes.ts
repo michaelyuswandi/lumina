@@ -3,6 +3,7 @@ import type { SlideElement, TransitionSpec } from "./presentationTypes";
 export interface PropRouting {
   showOnProjector: boolean;
   showOnStream: boolean;
+  showOnStage?: boolean;
   screenIds: string[];
 }
 
@@ -51,7 +52,7 @@ export function createBlankProp(name = "New Prop"): PropItem {
     autoClearSec: null,
     mutexGroup: null,
     zOrder: 0,
-    routing: { showOnProjector: true, showOnStream: true, screenIds: [] },
+    routing: { showOnProjector: true, showOnStream: true, showOnStage: false, screenIds: [] },
     overridePolicy: { hideOnClearText: false, hideOnLogo: true, hideOnBlackout: true },
     hotkey: null,
     updatedAtMs: 0,

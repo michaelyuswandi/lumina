@@ -48,7 +48,10 @@
     onDeleteCustomBgsMany: (ids: string[]) => void;
     onSaveBgWithStyle: (bg: CustomBackground, tpl: PresentationTemplate) => void;
     onSaveSchedule: () => void;
-    onExportBundle: () => void;
+    onSaveScheduleAs?: () => void;
+    onOpenScheduleLibrary?: () => void;
+    onNewSchedule?: () => void;
+    activeScheduleLabel?: string | null;
     onOpenSchedule: () => void;
     onClearSchedule: (keepSections?: boolean) => void;
     onAddTempSchedule: (kind: "pdf" | "video" | "image") => void;
@@ -101,7 +104,7 @@
     schedule, library, media, templates, theme, activeTemplateId, collections, mediaCollections,
     previewItemId, liveItemId, globalBgMediaId, audioTrackId,
     onPreviewItem, onGoLiveItem, onContextItem, onMoveSchedule, onRemoveSchedule, onAddToSchedule,
-    onDropToSchedule, onDropBgToItem, onDropBgPresetToItem, onDropAudioToItem, onDropTemplateToItem, onSetBgPresetForItem, onSetBgPresetGlobal, onUpsertCustomBg, onDeleteCustomBg, onDeleteCustomBgsMany, onSaveBgWithStyle, onSaveSchedule, onExportBundle, onOpenSchedule, onClearSchedule, onAddTempSchedule, onAddSection, onUpdateSection, onOpenQuickSearch,
+    onDropToSchedule, onDropBgToItem, onDropBgPresetToItem, onDropAudioToItem, onDropTemplateToItem, onSetBgPresetForItem, onSetBgPresetGlobal, onUpsertCustomBg, onDeleteCustomBg, onDeleteCustomBgsMany, onSaveBgWithStyle, onSaveSchedule, onSaveScheduleAs, onOpenScheduleLibrary, onNewSchedule, activeScheduleLabel = null, onOpenSchedule, onClearSchedule, onAddTempSchedule, onAddSection, onUpdateSection, onOpenQuickSearch,
     onNewSong, onEditSong, onNewDeck, onEditDeck, onToggleFavorite, onCreateCollection, onDeleteCollection, onImportMedia,
     onImportPaths, onRemoveMedia, onRemoveMediaMany, onProjectMedia, onCreateImageDeck, onSetBgForItem, onSetBgGlobal,
     onLoadAudio, onQueueAudio, onToggleMediaFavorite, onSetMediaCollections, onCreateMediaCollection,
@@ -148,12 +151,12 @@
   <div class="top-split" style:grid-template-columns="{leftColW}px 7px minmax(260px, 1fr)">
     <section class="pane schedule-pane">
       <SchedulePanel
-        {schedule} {library} {previewItemId} {liveItemId}
+        {schedule} {library} {media} {previewItemId} {liveItemId}
         luxoraEnabled={Boolean(snapshot.luxoraConfig?.enabled)}
         luxoraCues={snapshot.luxoraCues}
         onPreviewItem={handleSchedulePreview} {onGoLiveItem} {onContextItem} {onMoveSchedule} {onRemoveSchedule}
         {onDropToSchedule} {onDropBgToItem} {onDropBgPresetToItem} {onDropAudioToItem} {onDropTemplateToItem}
-        {onSaveSchedule} {onExportBundle} {onOpenSchedule} {onClearSchedule} {onAddTempSchedule} {onAddSection} {onUpdateSection} {onOpenQuickSearch}
+        {onSaveSchedule} {onSaveScheduleAs} {onOpenScheduleLibrary} {onNewSchedule} {activeScheduleLabel} {onOpenSchedule} {onClearSchedule} {onAddTempSchedule} {onAddSection} {onUpdateSection} {onOpenQuickSearch}
         onAutoMatch={handleAutoMatch} onOpenIndexer={() => (indexModalTab = "song")}
       />
     </section>

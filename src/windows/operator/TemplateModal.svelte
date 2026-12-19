@@ -73,7 +73,7 @@
     const next: PresentationTemplate = {
       ...base,
       id: "",
-      name: fromCurrent && draft ? `${draft.name} Copy` : "New Template",
+      name: fromCurrent && draft ? `${draft.name} Copy` : "New Style",
     };
     pendingNewPrevIds = new Set(snapshot.templates.map((t) => t.id));
     onSaveTemplate(next);
@@ -106,7 +106,7 @@
   >
     <header class="head">
       <div class="head-left">
-        <span>Presentation Templates Studio</span>
+        <span>Presentation Styles Studio</span>
         {#if isDirty}<span class="dirty-pill">Unsaved</span>{/if}
       </div>
       <button class="btn-icon" onclick={onClose} aria-label="Close">×</button>

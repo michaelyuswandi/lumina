@@ -61,6 +61,7 @@ use commands::projection::{
     set_override_mode, step_live_slide, update_schedule_section, update_theme,
 };
 use commands::props::{clear_all_props, delete_prop, delete_props_many, duplicate_prop, reorder_props, set_schedule_prop_cues, toggle_prop, update_prop_routing, upsert_prop};
+use commands::schedule_library::{delete_saved_schedule, duplicate_saved_schedule, get_schedule_library, load_saved_schedule, new_blank_schedule, rename_saved_schedule, save_schedule_to_library, set_active_schedule_file_path};
 use commands::schedule_search::{add_many_to_schedule, match_schedule_list, smart_search_items};
 use commands::screens::{
     delete_screen, ensure_live_server, ensure_phone_cam_server, get_ndi_status,
@@ -69,9 +70,10 @@ use commands::screens::{
     toggle_screen, update_remote_config, upsert_screen,
 };
 use commands::settings::{
-    backup_database, clear_all_songs, clear_sample_songs, consolidate_external_media,
-    get_storage_stats, import_ew_folder, import_openlp_db, import_song_files, import_txt_files,
-    scan_ew_folder, scan_openlp_db, set_copy_media_on_import,
+    auto_backup_before_update, backup_database, clear_all_songs, clear_sample_songs,
+    consolidate_external_media, export_full_backup, get_storage_stats, import_ew_folder,
+    import_openlp_db, import_song_files, import_txt_files, restore_database, scan_ew_folder,
+    scan_openlp_db, set_copy_media_on_import,
 };
 use commands::template::{
     apply_template_to_item, create_collection, delete_collection, delete_template,
@@ -87,7 +89,9 @@ pub fn run() {
     #[allow(unused_mut)]
     let mut builder = tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
-        .plugin(tauri_plugin_opener::init());
+        .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_process::init())
+        .plugin(tauri_plugin_updater::Builder::new().build());
     #[cfg(target_os = "macos")]
     {
         builder = builder
@@ -187,13 +191,12 @@ pub fn run() {
             clear_schedule,
             save_schedule_file,
             load_schedule_file,
-            export_service_bundle,
-            import_service_bundle,
+            export_service_bundle, import_service_bundle,
+            get_schedule_library, set_active_schedule_file_path, save_schedule_to_library, load_saved_schedule,
+            rename_saved_schedule, duplicate_saved_schedule, delete_saved_schedule, new_blank_schedule,
             add_schedule_section,
             update_schedule_section,
-            execute_action_macro,
-            save_action_macros,
-            reset_action_macros,
+            execute_action_macro, save_action_macros, reset_action_macros,
             jump_live_section,
             import_media_files,
             add_live_input,
@@ -248,14 +251,8 @@ pub fn run() {
             backup_database,
             clear_sample_songs,
             clear_all_songs,
-            set_copy_media_on_import,
-            consolidate_external_media,
-            search_songs,
-            get_bible_status,
-            list_bible_books,
-            search_bible,
-            import_bible_file,
-            project_bible_verses,
+            set_copy_media_on_import, consolidate_external_media, export_full_backup, restore_database, auto_backup_before_update,
+            search_songs, get_bible_status, list_bible_books, search_bible, import_bible_file, project_bible_verses,
             toggle_screen,
             upsert_screen, calibrate_screen,
             delete_screen,

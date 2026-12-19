@@ -2,12 +2,13 @@
   import { fmtMod } from "../../lib/shortcuts";
   import type { ProjectionSnapshot } from "../../lib/types";
   import { applyUiScale, getUiScale, UI_SCALE_OPTIONS } from "../../lib/uiTheme";
+  import UpdateSection from "./UpdateSection.svelte";
 
   interface Props {
     snapshot: ProjectionSnapshot;
     onSetAutoOpenOutput: (enabled: boolean) => void;
     onSetWebPort: (port: number) => void;
-    onSetLiveSafety: (opts: { blackoutMutesAudio?: boolean; audioFadeMs?: number }) => void;
+    onSetLiveSafety: (opts: { blackoutMutesAudio?: boolean; audioFadeMs?: number; overrideFadeMs?: number; clearTextFadeMs?: number }) => void;
   }
 
   let { snapshot, onSetAutoOpenOutput, onSetWebPort, onSetLiveSafety }: Props = $props();
@@ -78,6 +79,41 @@
           <span class="stg-track"></span>
         </label>
       </div>
+
+      <div class="stg-row">
+        <div class="stg-info">
+          <div class="stg-title">Blackout / Logo Fade</div>
+          <div class="stg-sub">Smoothness when switching to or from Blackout (Esc) and Logo (F3).</div>
+        </div>
+        <select
+          class="stg-select tabular"
+          value={snapshot.overrideFadeMs ?? 600}
+          onchange={(e) => onSetLiveSafety({ overrideFadeMs: Number(e.currentTarget.value) })}
+        >
+          <option value={0}>Cut (0ms)</option>
+          <option value={300}>Fast (0.3s)</option>
+          <option value={600}>Smooth (0.6s)</option>
+          <option value={1000}>Slow (1.0s)</option>
+          <option value={1500}>Worship (1.5s)</option>
+        </select>
+      </div>
+
+      <div class="stg-row">
+        <div class="stg-info">
+          <div class="stg-title">Clear Text Fade</div>
+          <div class="stg-sub">Fade duration for hiding or showing lyrics while keeping the background live (F2).</div>
+        </div>
+        <select
+          class="stg-select tabular"
+          value={snapshot.clearTextFadeMs ?? 300}
+          onchange={(e) => onSetLiveSafety({ clearTextFadeMs: Number(e.currentTarget.value) })}
+        >
+          <option value={0}>Cut (0ms)</option>
+          <option value={300}>Fast (0.3s)</option>
+          <option value={600}>Smooth (0.6s)</option>
+          <option value={1000}>Slow (1.0s)</option>
+        </select>
+      </div>
     </div>
   </div>
 
@@ -124,6 +160,8 @@
       </div>
     </div>
   </div>
+
+  <UpdateSection outputOpen={snapshot.outputOpen} />
 </div>
 
 <style>

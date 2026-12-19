@@ -30,8 +30,7 @@ pub(super) struct HydratedData {
     pub web_port: u16,
     pub copy_media_on_import: bool,
     pub auto_open_output_on_live: bool,
-    pub blackout_mutes_audio: bool,
-    pub audio_fade_ms: u32,
+    pub blackout_mutes_audio: bool, pub audio_fade_ms: u32, pub override_fade_ms: u32, pub clear_text_fade_ms: u32,
     pub remote_config: RemoteConfig,
     pub action_macros: Vec<ActionMacro>,
     pub transitions: TransitionConfig,
@@ -78,8 +77,7 @@ pub(super) fn hydrate_from_db(db: Option<&Database>) -> HydratedData {
             web_port: 4242,
             copy_media_on_import: true,
             auto_open_output_on_live: true,
-            blackout_mutes_audio: false,
-            audio_fade_ms: 1400,
+            blackout_mutes_audio: false, audio_fade_ms: 1400, override_fade_ms: 600, clear_text_fade_ms: 300,
             remote_config: RemoteConfig::default(),
             action_macros: default_action_macros(),
             transitions: TransitionConfig::default(),
@@ -181,13 +179,9 @@ pub(super) fn hydrate_from_db(db: Option<&Database>) -> HydratedData {
         .filter(|&p| p >= 1024)
         .unwrap_or(4242);
 
-    let audio_fade_ms = db
-        .load_kv("audio_fade_ms")
-        .ok()
-        .flatten()
-        .and_then(|s| s.parse::<u32>().ok())
-        .map(|ms| ms.clamp(300, 5000))
-        .unwrap_or(1400);
+    let audio_fade_ms = db.load_kv("audio_fade_ms").ok().flatten().and_then(|s| s.parse::<u32>().ok()).map(|ms| ms.clamp(300, 5000)).unwrap_or(1400);
+    let override_fade_ms = db.load_kv("override_fade_ms").ok().flatten().and_then(|s| s.parse::<u32>().ok()).map(|ms| ms.clamp(0, 3000)).unwrap_or(600);
+    let clear_text_fade_ms = db.load_kv("clear_text_fade_ms").ok().flatten().and_then(|s| s.parse::<u32>().ok()).map(|ms| ms.clamp(0, 2000)).unwrap_or(300);
 
     let remote_config = db
         .load_kv("remote_config")
@@ -290,7 +284,7 @@ pub(super) fn hydrate_from_db(db: Option<&Database>) -> HydratedData {
         copy_media_on_import: load_bool_kv(db, "copy_media_on_import", true),
         auto_open_output_on_live: load_bool_kv(db, "auto_open_output_on_live", true),
         blackout_mutes_audio: load_bool_kv(db, "blackout_mutes_audio", false),
-        audio_fade_ms, remote_config, action_macros, transitions, audio_deck, audio_playlists, audio_meta, props,
+        audio_fade_ms, override_fade_ms, clear_text_fade_ms, remote_config, action_macros, transitions, audio_deck, audio_playlists, audio_meta, props,
         luxora_config, luxora_cues, custom_backgrounds, media_tags, song_tags,
     }
 }

@@ -1,6 +1,7 @@
 pub mod agent_undo;
 pub mod audio_models;
 pub mod audio_ops;
+pub mod backup_ops;
 pub mod batch_delete_ops;
 pub mod bg_index_ops;
 pub mod bg_ops;
@@ -38,6 +39,7 @@ pub mod prop_models;
 pub mod prop_ops;
 pub mod remote_models;
 pub mod remote_ops;
+pub mod schedule_library_ops;
 pub mod screen_models;
 pub mod screen_ops;
 pub mod seed;

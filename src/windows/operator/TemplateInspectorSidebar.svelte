@@ -43,7 +43,7 @@
   <div class="inspector-scroll">
     <div class="sec">
       <div class="sec-title">Typography</div>
-      <label class="f"><span>Template Name</span><input type="text" bind:value={draft.name} /></label>
+      <label class="f"><span>Style Name</span><input type="text" bind:value={draft.name} /></label>
 
       <label class="f">
         <span>Font Family &amp; Weight</span>
@@ -180,7 +180,7 @@
       {/if}
     </div>
     <button class="btn save-btn" class:dirty={isDirty} onclick={onSave}>
-      {isDirty ? "Save Changes" : "Save Template"}
+      {isDirty ? "Save Changes" : "Save Style"}
     </button>
   </footer>
 </aside>

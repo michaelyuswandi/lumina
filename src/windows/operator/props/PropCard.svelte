@@ -1,6 +1,8 @@
 <script lang="ts">
+  import { onMount } from "svelte";
   import { formatPropRemainingSec, formatPropRoutingSummary } from "../../../lib/propRouting";
   import type { ActivePropState, PropItem } from "../../../lib/propTypes";
+  import { observeResize } from "../../../lib/resizePool";
   import type { OutputScreen, ProjectionSnapshot } from "../../../lib/types";
   import SlideElementsLayer from "../../output/SlideElementsLayer.svelte";
 
@@ -35,6 +37,19 @@
   let isLive = $derived(Boolean(activeState));
   let remLabel = $derived(formatPropRemainingSec(activeState?.expiresAtEpochMs, nowMs));
   let routingSummary = $derived(formatPropRoutingSummary(prop, screens));
+  let thumbEl = $state<HTMLDivElement | null>(null);
+  let thumbScale = $state(0.13);
+
+  onMount(() => {
+    if (!thumbEl) return;
+    const sync = () => {
+      if (!thumbEl) return;
+      const w = thumbEl.clientWidth;
+      if (w > 0) thumbScale = w / 1280;
+    };
+    sync();
+    return observeResize(thumbEl, sync);
+  });
 </script>
 
 <div
@@ -47,8 +62,8 @@
   oncontextmenu={(e) => { e.preventDefault(); onEdit(); }}
   onkeydown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onToggle(new MouseEvent("click")); } }}
 >
-  <div class="prop-thumb">
-    <div class="prop-stage">
+  <div bind:this={thumbEl} class="prop-thumb">
+    <div class="prop-stage" style:transform="translate(-50%, -50%) scale({thumbScale})">
       <SlideElementsLayer
         elements={prop.elements}
         revealStep={999}

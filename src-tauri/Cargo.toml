@@ -1,6 +1,6 @@
 [package]
 name = "sli"
-version = "0.1.7"
+version = "0.1.8"
 description = "Lumina — Modern Church Presentation Engine"
 authors = ["SLI Contributors"]
 license = "GPL-3.0-only"
@@ -22,6 +22,8 @@ tauri-build = { version = "=2.7.6", features = [] }
 tauri = { version = "=2.12.7", features = [] }
 tauri-plugin-dialog = "2.8.4"
 tauri-plugin-opener = "2.7.3"
+tauri-plugin-process = "2"
+tauri-plugin-updater = "2"
 rusqlite = { version = "0.43.0", features = ["bundled"] }
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.154"

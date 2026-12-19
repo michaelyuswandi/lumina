@@ -8,10 +8,10 @@
   import { resolveSlideTransition, specForScope } from "../../lib/transitions";
   import type { AudioTrackMeta, HtmlNavState, MediaAsset, OverrideMode, PresentationItem, ScreenContentMode, Slide, TransitionConfig } from "../../lib/types";
   import type { Component } from "svelte";
-  import BrandLogo from "../../components/ui/BrandLogo.svelte";
   import BackgroundDeck from "./BackgroundDeck.svelte";
   import ForegroundMotionLayer from "./ForegroundMotionLayer.svelte";
   import KineticTextLayer from "./KineticTextLayer.svelte";
+  import OverrideOverlay from "./OverrideOverlay.svelte";
   import SlideElementsLayer from "./SlideElementsLayer.svelte";
   import SlideTransitionStage from "./SlideTransitionStage.svelte";
 
@@ -23,6 +23,7 @@
     contentMode?: ScreenContentMode; webPort?: number; htmlNav?: HtmlNavState | null;
     htmlInteractive?: boolean; htmlMirrorClicks?: boolean;
     shaderMaxWidth?: number; shaderFps?: number; pauseWhenHidden?: boolean;
+    overrideFadeMs?: number; clearTextFadeMs?: number;
     onHtmlMirrorClick?: (xPct: number, yPct: number) => void;
   }
 
@@ -31,7 +32,8 @@
     item = null, slide = null, transitions = null, mediaMeta = {}, revealStep = 999,
     animateMotion = false, canvasWidth = 1280, canvasHeight = 720, contentMode = "full",
     webPort = 4242, htmlNav = null, htmlInteractive = false, htmlMirrorClicks = false,
-    shaderMaxWidth = 1280, shaderFps = 60, pauseWhenHidden = true, onHtmlMirrorClick = undefined,
+    shaderMaxWidth = 1280, shaderFps = 60, pauseWhenHidden = true,
+    overrideFadeMs = 600, clearTextFadeMs = 300, onHtmlMirrorClick = undefined,
   }: Props = $props();
 
   let stageEl = $state<HTMLDivElement | null>(null);
@@ -124,17 +126,16 @@
       foregroundMediaId={slide?.foregroundMediaId ?? null} foregroundBlendMode={slide?.foregroundBlendMode ?? null}
       foregroundLoop={slide?.foregroundLoop ?? null}
       enterSpec={resolvedTx.enter} exitSpec={resolvedTx.exit} videoSettings={slide?.videoSettings ?? null}
-      {mediaMeta} {stageScale} {canvasWidth} {canvasHeight} hidden={mode === "blackout"}
+      {mediaMeta} {stageScale} {canvasWidth} {canvasHeight} hidden={false}
       animate={animateMotion} {webPort} {htmlNav} {htmlInteractive} {htmlMirrorClicks} {pauseWhenHidden} {onHtmlMirrorClick}
     />
   {:else}
     {#if !playVideoBg}
       <div
-        class="mini-static bg-preset-{mode === 'logo' ? 'obsidian-gold' : style.bgPreset}"
-        class:hidden={mode === "blackout" || (mode === "logo" && logoIsVideo)}
-        style:background={mode === "logo" ? presetBgStyle("obsidian-gold") : style.bgAsset ? undefined : style.bgPreset.startsWith("shader:") ? shaderCssPreview(style.bgPreset) : presetBgStyle(style.bgPreset)}
+        class="mini-static bg-preset-{style.bgPreset}"
+        style:background={style.bgAsset ? undefined : style.bgPreset.startsWith("shader:") ? shaderCssPreview(style.bgPreset) : presetBgStyle(style.bgPreset)}
       >
-        {#if staticBgSrc && mode !== "logo"}
+        {#if staticBgSrc}
           <img
             class="mini-img"
             src={staticBgSrc}
@@ -146,9 +147,9 @@
       </div>
     {:else}
       <BackgroundDeck
-        asset={mode === "logo" ? null : style.bgAsset}
-        preset={mode === "logo" ? "obsidian-gold" : style.bgPreset}
-        hidden={mode === "blackout" || (mode === "logo" && logoIsVideo)}
+        asset={style.bgAsset}
+        preset={style.bgPreset}
+        hidden={false}
         transitionMs={effectiveBgTxMs}
         transitionKind={bgTxSpec.kind}
         bgFit={style.bgFit}
@@ -171,44 +172,27 @@
 
     <div
       class="scrim"
-      style:opacity={mode === "blackout" || mode === "logo" ? 0 : style.scrimOpacity}
+      style:opacity={style.scrimOpacity}
       style:transition="opacity {style.transitionMs}ms ease"
     ></div>
 
-    {#if mode === "logo" && logoUrl && logoIsVideo}
-      <div class="logo-video-layer">
-        {#key logoUrl}
-          <video class="logo-video" src={logoUrl} autoplay={playVideoBg} loop muted playsinline preload={playVideoBg ? "auto" : "metadata"} onloadedmetadata={(e) => { e.currentTarget.muted = true; e.currentTarget.volume = 0; if (playVideoBg) void e.currentTarget.play().catch(() => {}); }} onvolumechange={(e) => { if (!e.currentTarget.muted || e.currentTarget.volume !== 0) { e.currentTarget.muted = true; e.currentTarget.volume = 0; } }}><track kind="captions" /></video>
-        {/key}
-      </div>
-    {/if}
-
-    <div class="virtual-viewport">
+    <div
+      class="virtual-viewport"
+      style:opacity={mode === "live" ? 1 : 0}
+      style:transition={clearTextFadeMs > 0 ? `opacity ${clearTextFadeMs}ms ease` : "none"}
+    >
       <div class="virtual-1280" style:width="{canvasWidth}px" style:height="{canvasHeight}px" style:transform="scale({stageScale})">
-        {#if mode === "logo"}
-          {#if !(logoUrl && logoIsVideo)}
-            <div class="center-layer">
-              {#if logoUrl}
-                <img class="logo-img" src={logoUrl} alt="Church Logo" />
-              {:else}
-                <BrandLogo size={108} variant="glyph" className="logo-emblem" />
-                <div class="logo-mark">LUMINA</div>
-                <div class="logo-caption">Worship Presentation</div>
-              {/if}
-            </div>
-          {/if}
-        {:else if mode === "live" || mode === "clearText"}
-          {#if mode === "live" && slide?.foregroundMediaId && contentMode !== "bgOnly"}
+          {#if slide?.foregroundMediaId && contentMode !== "bgOnly"}
             <ForegroundMotionLayer
               mediaId={slide.foregroundMediaId}
               blendMode={slide.foregroundBlendMode}
               loop={slide.foregroundLoop}
               slideKey={slideStageKey}
               animate={animateMotion}
-              hidden={false}
+              hidden={mode !== "live"}
             />
           {/if}
-          {#if mode === "live" && slideElements.length > 0}
+          {#if slideElements.length > 0}
             <SlideElementsLayer elements={slideElements} {revealStep} slideKey={slideStageKey} animate={false} />
           {/if}
           {#if allow3d && style.renderMode === "stage3d" && !webglFallback && LazyStage3D}
@@ -254,33 +238,26 @@
               </div>
             </div>
           {/if}
-        {/if}
       </div>
     </div>
   {/if}
+  <OverrideOverlay {mode} {logoUrl} {logoIsVideo} {playVideoBg} {overrideFadeMs} />
 </div>
 
 <style>
-  .stage-canvas, .mini-static, .mini-img, .scrim, .logo-video-layer, .virtual-viewport { position: absolute; inset: 0; }
+  .stage-canvas, .mini-static, .mini-img, .scrim, .virtual-viewport { position: absolute; inset: 0; }
   .stage-canvas { overflow: hidden; background: #000000; }
-  .logo-video-layer { z-index: 2; background: #000000; pointer-events: none; }
-  .logo-video { width: 100%; height: 100%; object-fit: contain; display: block; }
 
   .mini-static { transition: opacity 200ms ease; }
-  .mini-static.hidden { opacity: 0; }
   .mini-img { width: 100%; height: 100%; object-fit: cover; }
 
   .scrim { background: radial-gradient(circle at center, rgba(0, 0, 0, 0.45) 0%, #000000 100%); pointer-events: none; }
-  .virtual-viewport { display: flex; align-items: center; justify-content: center; pointer-events: none; }
+  .virtual-viewport { display: flex; align-items: center; justify-content: center; pointer-events: none; will-change: opacity; }
   .virtual-1280 { width: 1280px; height: 720px; flex-shrink: 0; transform-origin: center center; position: relative; }
-  .center-layer, .text-layer { position: absolute; inset: 0; display: flex; flex-direction: column; }
-  .center-layer { align-items: center; justify-content: center; padding: 6%; }
+  .text-layer { position: absolute; inset: 0; display: flex; flex-direction: column; }
   .v-center { justify-content: center; } .v-top { justify-content: flex-start; } .v-lower { justify-content: flex-end; }
   .h-left { align-items: flex-start; } .h-center { align-items: center; } .h-right { align-items: flex-end; }
   .lyric-box { max-width: 100%; white-space: pre-line; letter-spacing: -0.01em; paint-order: stroke fill; }
   .lyric-box.lower-bar { width: 100%; padding: 22px 38px; border-radius: 10px; background: rgba(10, 11, 15, 0.78); border: 1px solid rgba(255, 255, 255, 0.16); }
-  .logo-img { max-width: 68%; max-height: 68%; object-fit: contain; }
   :global(.logo-emblem) { margin-bottom: 10px; filter: drop-shadow(0 8px 24px rgba(245, 158, 11, 0.2)); }
-  .logo-mark { font-family: var(--font-display); font-size: 84px; font-weight: 700; letter-spacing: 0.2em; color: #fff; }
-  .logo-caption { margin-top: 10px; font-size: 19px; letter-spacing: 0.14em; text-transform: uppercase; color: rgba(255, 255, 255, 0.72); }
 </style>

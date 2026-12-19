@@ -7,10 +7,11 @@
   import type { ActionMacro, LuxoraStatus, ProjectionSnapshot, SlideTheme } from "../../lib/types";
   import ActionPadsPanel from "./ActionPadsPanel.svelte";
   import LightingPanel from "./LightingPanel.svelte";
+  import PropsPanel from "./props/PropsPanel.svelte";
   import SplitHandle from "./SplitHandle.svelte";
   import ThemeStrip from "./ThemeStrip.svelte";
 
-  type DrawerTab = "actions" | "style" | "lighting";
+  type DrawerTab = "actions" | "props" | "style" | "lighting";
 
   interface Props {
     snapshot: ProjectionSnapshot;
@@ -32,7 +33,7 @@
   function readStoredTab(): DrawerTab {
     try {
       const v = localStorage.getItem("lumina.rightBottomTab");
-      if (v === "style" || v === "lighting") return v;
+      if (v === "props" || v === "style" || v === "lighting") return v;
     } catch {}
     return "actions";
   }
@@ -50,6 +51,7 @@
   let bottomTab = $state<DrawerTab>(readStoredTab());
   let luxStatus = $state<LuxoraStatus | null>(null);
   let luxoraEnabled = $derived(Boolean(snapshot.luxoraConfig?.enabled));
+  let activePropCount = $derived(snapshot.activeProps?.length ?? 0);
 
   let styleOverrideInfo = $derived.by(() => {
     const target = snapshot.live.item ?? findSnapshotItem(snapshot, snapshot.previewItemId);
@@ -57,7 +59,7 @@
     const slideIdx = snapshot.live.item ? snapshot.live.slideIndex : snapshot.previewSlideIndex;
     const slide = target.slides[slideIdx] ?? null;
     const customTpl = target.templateId && target.templateId !== snapshot.activeTemplateId
-      ? (snapshot.templates.find((t) => t.id === target.templateId)?.name ?? "Template khusus")
+      ? (snapshot.templates.find((t) => t.id === target.templateId)?.name ?? "Style khusus")
       : null;
     const songOv = target.styleOverride;
     const slideOv = slide?.styleOverride;
@@ -71,7 +73,7 @@
     return {
       itemId: target.id,
       label: customTpl
-        ? `Mengikuti template: ${customTpl}`
+        ? `Mengikuti style: ${customTpl}`
         : "Lagu/slide aktif memakai override style",
       canResetTemplate: Boolean(customTpl),
     };
@@ -120,9 +122,14 @@
       <Icon name="zap" size={11} />
       <span>Actions</span>
     </button>
-    <button type="button" class="btab" class:active={drawerOpen && bottomTab === "style"} onclick={() => clickTab("style")}>
+    <button type="button" class="btab" class:active={drawerOpen && bottomTab === "props"} title="Live Overlay Props (shown above any slide)" onclick={() => clickTab("props")}>
+      <Icon name="sparkles" size={11} />
+      <span>Props</span>
+      {#if activePropCount > 0}<span class="prop-live tabular">{activePropCount}</span>{/if}
+    </button>
+    <button type="button" class="btab" class:active={drawerOpen && bottomTab === "style"} title="Quick Display (live global style adjustments)" onclick={() => clickTab("style")}>
       <Icon name="palette" size={11} />
-      <span>Quick Style</span>
+      <span>Display</span>
     </button>
     {#if luxoraEnabled}
       <button type="button" class="btab" class:active={drawerOpen && bottomTab === "lighting"} onclick={() => clickTab("lighting")}>
@@ -145,6 +152,8 @@
     <div class="drawer-body scroll-area">
       {#if bottomTab === "actions"}
         <ActionPadsPanel macros={snapshot.actionMacros ?? []} templates={snapshot.templates} schedule={snapshot.schedule} media={snapshot.media} library={snapshot.library} propsList={snapshot.props ?? []} {luxoraEnabled} onExecute={onExecuteMacro} {onSaveMacros} {onResetMacros} />
+      {:else if bottomTab === "props" && onSnapshot}
+        <PropsPanel {snapshot} {onSnapshot} />
       {:else if bottomTab === "lighting" && snapshot.luxoraConfig}
         <LightingPanel config={snapshot.luxoraConfig} status={luxStatus} {onSnapshot} onOpenSettings={onOpenLuxoraSettings} />
       {:else}
@@ -164,10 +173,12 @@
 <style>
   .bottom-drawer { display: flex; flex-direction: column; flex-shrink: 0; min-height: 0; overflow: hidden; background: var(--bg-panel); border-top: 1px solid var(--border-hairline); }
   .bottom-drawer.collapsed { height: auto; }
-  .btab-bar { display: grid; grid-template-columns: 1fr 1fr 28px; background: var(--bg-well); border-bottom: 1px solid var(--border-hairline); flex-shrink: 0; }
+  .btab-bar { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) 28px; background: var(--bg-well); border-bottom: 1px solid var(--border-hairline); flex-shrink: 0; }
   .bottom-drawer.collapsed .btab-bar { border-bottom: none; }
-  .btab-bar.has-lux { grid-template-columns: 1fr 1fr 1fr 28px; }
-  .btab { display: inline-flex; align-items: center; justify-content: center; gap: 5px; height: 27px; min-width: 0; padding: 0 6px; border: none; border-right: 1px solid var(--border-hairline); border-bottom: 2px solid transparent; background: transparent; color: var(--text-secondary); font-size: 11px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+  .btab-bar.has-lux { grid-template-columns: repeat(4, minmax(0, 1fr)) 28px; }
+  .btab { display: inline-flex; align-items: center; justify-content: center; gap: 4px; height: 27px; min-width: 0; padding: 0 4px; border: none; border-right: 1px solid var(--border-hairline); border-bottom: 2px solid transparent; background: transparent; color: var(--text-secondary); font-size: 10.5px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+  .btab > span { overflow: hidden; text-overflow: ellipsis; }
+  .prop-live { font-family: var(--font-mono); font-size: 9px; font-weight: 700; padding: 0 4px; border-radius: 3px; background: rgba(220, 38, 38, 0.28); color: #fecaca; flex-shrink: 0; overflow: visible !important; }
   .btab:hover { color: var(--text-primary); }
   .btab.active { color: var(--text-primary); border-bottom-color: var(--accent-preview); background: rgba(59, 130, 246, 0.06); }
   .chev-btn { display: inline-flex; align-items: center; justify-content: center; height: 27px; padding: 0; border: none; background: transparent; color: var(--text-muted); cursor: pointer; }
