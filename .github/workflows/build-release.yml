@@ -105,6 +105,20 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         run: pnpm tauri build --target ${{ matrix.target }}
 
+      - name: Disambiguate macOS updater tarball name
+        if: startsWith(matrix.platform, 'macos')
+        shell: bash
+        run: |
+          ARCH_LABEL="x64"
+          if [[ "${{ matrix.target }}" == "aarch64-apple-darwin" ]]; then ARCH_LABEL="aarch64"; fi
+          MAC_DIR="src-tauri/target/${{ matrix.target }}/release/bundle/macos"
+          if [[ -f "$MAC_DIR/Lumina.app.tar.gz" ]]; then
+            mv "$MAC_DIR/Lumina.app.tar.gz" "$MAC_DIR/Lumina_${ARCH_LABEL}.app.tar.gz"
+          fi
+          if [[ -f "$MAC_DIR/Lumina.app.tar.gz.sig" ]]; then
+            mv "$MAC_DIR/Lumina.app.tar.gz.sig" "$MAC_DIR/Lumina_${ARCH_LABEL}.app.tar.gz.sig"
+          fi
+
       - name: Upload installer artifacts
         uses: actions/upload-artifact@v4
         with:
