@@ -3,7 +3,7 @@ use tauri::{AppHandle, Manager};
 
 use crate::state::AppState;
 
-use super::{notify_activity, tools_fx, tools_show};
+use super::{notify_activity, tools_fx, tools_luxora, tools_show};
 
 pub fn resource_definitions() -> Vec<Value> {
     vec![
@@ -40,7 +40,7 @@ pub fn resource_definitions() -> Vec<Value> {
         json!({
             "uri": "lumina://luxora",
             "name": "Luxora Lighting Status",
-            "description": "Luxora lighting bridge status, active scene, and available scenes, chasers, and showfiles.",
+            "description": "Luxora lighting bridge status (including bridgeLocked), scenes, chasers, showfiles, timelineCues, and assigned Lumina cue mappings.",
             "mimeType": "application/json"
         }),
     ]
@@ -57,7 +57,15 @@ pub fn read_resource(app: &AppHandle, uri: &str) -> Result<Value, (i64, String)>
         "lumina://templates" => state.mcp_list_templates().map_err(|e| (-32603, e))?,
         "lumina://fx-catalog" => tools_fx::handle_get_fx_catalog(),
         "lumina://macros" => tools_show::handle_list_macros(&state).map_err(|e| (-32603, e))?,
-        "lumina://luxora" => tools_show::handle_get_luxora_status(app, &state).map_err(|e| (-32603, e))?,
+        "lumina://luxora" => {
+            let mut st = tools_luxora::handle_get_luxora_status(app, &state).map_err(|e| (-32603, e))?;
+            if let Ok(cues) = tools_luxora::handle_list_luxora_cues(app, &state, &json!({})) {
+                if let Some(obj) = st.as_object_mut() {
+                    obj.insert("assignedCues".into(), cues.get("cues").cloned().unwrap_or_else(|| json!([])));
+                }
+            }
+            st
+        }
         other => return Err((-32602, format!("Unknown resource URI: {other}"))),
     };
 

@@ -27,6 +27,7 @@
   let color = $state(COLORS[0]);
   let editingId = $state<string | null>(null);
   let editLabel = $state("");
+  let editTime = $state("");
 
   function fmt(sec: number): string {
     const m = Math.floor(sec / 60);
@@ -48,18 +49,39 @@
     }
     editingId = m.id;
     editLabel = m.label;
+    editTime = fmt(m.timeSec);
+  }
+
+  function parseTimeInput(raw: string): number | null {
+    const s = raw.trim();
+    if (!s) return null;
+    if (s.includes(":")) {
+      const [mPart, sPart] = s.split(":", 2);
+      const mins = Number(mPart);
+      const secs = Number(sPart);
+      if (Number.isFinite(mins) && Number.isFinite(secs) && mins >= 0 && secs >= 0) {
+        return Number((mins * 60 + secs).toFixed(1));
+      }
+      return null;
+    }
+    const n = Number(s);
+    return Number.isFinite(n) && n >= 0 ? Number(n.toFixed(1)) : null;
   }
 
   function commitRename(id: string) {
     const clean = editLabel.trim();
-    if (clean) onUpdateMarker(id, { label: clean });
+    const parsedTime = parseTimeInput(editTime);
+    const patch: Partial<AudioCueMarker> = {};
+    if (clean) patch.label = clean;
+    if (parsedTime !== null) patch.timeSec = parsedTime;
+    if (Object.keys(patch).length > 0) onUpdateMarker(id, patch);
     editingId = null;
   }
 </script>
 
 <div class="extras">
   <div class="sec">
-    <div class="sec-h">Bookmarks &amp; Cue Points <span class="hint">(klik untuk lompat, ⋮ untuk edit)</span></div>
+    <div class="sec-h">Bookmarks &amp; Cue Points <span class="hint">(klik untuk lompat, Edit untuk ubah nama/waktu)</span></div>
     <div class="mk-add">
       <input class="mk-in" placeholder="Bookmark label (e.g. Intro, WL Masuk)…" bind:value={label} onkeydown={(e) => { if (e.key === "Enter") add(); }} />
       <div class="cols">
@@ -67,7 +89,7 @@
           <button type="button" class="dot" class:sel={color === c} style:background={c} onclick={() => (color = c)} aria-label="Marker color"></button>
         {/each}
       </div>
-      <button type="button" class="mk-btn" onclick={add}>+ At {fmt(currentTime)}</button>
+      <button type="button" class="mk-btn mk-add-btn" onclick={add}>+ Add Bookmark ({fmt(currentTime)})</button>
     </div>
 
     {#if markers.length > 0}
@@ -83,7 +105,7 @@
               <div class="mk-acts">
                 <button type="button" class="act-b" title="Move to current playhead" onclick={() => onUpdateMarker(m.id, { timeSec: Number(currentTime.toFixed(1)) })}>Here</button>
                 <button type="button" class="act-b" title="Duplicate bookmark" onclick={() => onDuplicateMarker(m.id)}>Dup</button>
-                <button type="button" class="act-b" title="Rename / Recolor" onclick={() => startEdit(m)}>⋮</button>
+                <button type="button" class="act-b" title="Edit bookmark" onclick={() => startEdit(m)}>Edit</button>
                 <button type="button" class="mk-rm" title="Delete bookmark" onclick={() => onRemoveMarker(m.id)}>✕</button>
               </div>
             </div>
@@ -97,19 +119,30 @@
                     else if (e.key === "Escape") editingId = null;
                   }}
                 />
+                <input
+                  class="mk-in sm time-in"
+                  bind:value={editTime}
+                  placeholder="0:00.0"
+                  title="Time (mm:ss.d or seconds)"
+                  onkeydown={(e) => {
+                    if (e.key === "Enter") commitRename(m.id);
+                    else if (e.key === "Escape") editingId = null;
+                  }}
+                />
                 <div class="cols">
                   {#each COLORS as c (c)}
                     <button type="button" class="dot" class:sel={m.color === c} style:background={c} onclick={() => onUpdateMarker(m.id, { color: c })} aria-label="Change color"></button>
                   {/each}
                 </div>
                 <button type="button" class="mk-btn sm" onclick={() => commitRename(m.id)}>Save</button>
+                <button type="button" class="act-b" onclick={() => (editingId = null)}>Cancel</button>
               </div>
             {/if}
           </div>
         {/each}
       </div>
     {:else}
-      <div class="mk-empty">Belum ada bookmark. Geser playhead lalu klik "+ At …".</div>
+      <div class="mk-empty">Belum ada bookmark. Geser playhead lalu klik "+ Add Bookmark".</div>
     {/if}
   </div>
 
@@ -137,10 +170,13 @@
   .mk-add { display: flex; align-items: center; gap: 6px; }
   .mk-in { flex: 1; min-width: 0; height: 24px; padding: 0 7px; border: 1px solid #323744; border-radius: 4px; background: #111318; color: #e2e6ee; font-size: 11px; outline: none; }
   .mk-in.sm { height: 22px; font-size: 10.5px; }
+  .mk-in.time-in { flex: 0 0 64px; font-family: var(--font-mono); text-align: center; }
   .cols { display: flex; gap: 4px; flex-shrink: 0; }
   .dot { width: 12px; height: 12px; border-radius: 50%; border: 1.5px solid transparent; cursor: pointer; padding: 0; }
   .dot.sel { border-color: #fff; transform: scale(1.1); }
   .mk-btn { border: 1px solid #323744; background: #252933; color: #cbd5e1; border-radius: 4px; height: 24px; padding: 0 8px; font-size: 10.5px; cursor: pointer; flex-shrink: 0; }
+  .mk-add-btn { border-color: #2563eb; background: #1d4ed8; color: #eff6ff; font-weight: 600; }
+  .mk-add-btn:hover { filter: brightness(1.08); }
   .mk-btn.sm { height: 22px; padding: 0 7px; font-size: 10px; }
   .mk-list { display: flex; flex-direction: column; gap: 4px; max-height: 180px; overflow-y: auto; }
   .mk-row { display: flex; flex-direction: column; gap: 5px; border: 1px solid #282e3d; border-left: 3px solid #38bdf8; background: #14171f; border-radius: 4px; padding: 4px 6px; }

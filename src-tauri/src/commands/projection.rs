@@ -33,6 +33,9 @@ pub async fn go_live(
     seek_seconds: Option<f64>,
 ) -> Result<LiveProjectionUpdate, String> {
     let live = state.go_live_live_at(item_id, slide_index, seek_seconds)?;
+    if let Some(al) = tauri::Manager::try_state::<crate::auto_lyrics::AutoLyricsHub>(&app) {
+        al.notify_manual_override();
+    }
     let live = crate::commands::display::ensure_output_open_if_auto_live(&app, &state, live);
     crate::commands::luxora::trigger_for_go_live(&app, &state);
     emit_live_update(&app, &live)?;
@@ -47,6 +50,9 @@ pub fn step_live_slide(
     wrap: Option<bool>,
 ) -> Result<LiveProjectionUpdate, String> {
     let live = state.step_live_wrapped_live(delta, wrap.unwrap_or(false))?;
+    if let Some(al) = tauri::Manager::try_state::<crate::auto_lyrics::AutoLyricsHub>(&app) {
+        al.notify_manual_override();
+    }
     crate::commands::luxora::trigger_for_slide_step(&app, &state);
     emit_live_update(&app, &live)?;
     Ok(live)
@@ -133,6 +139,9 @@ pub fn jump_live_section(
     prefix: String,
 ) -> Result<LiveProjectionUpdate, String> {
     let live = state.jump_live_section_live(&prefix)?;
+    if let Some(al) = tauri::Manager::try_state::<crate::auto_lyrics::AutoLyricsHub>(&app) {
+        al.notify_manual_override();
+    }
     crate::commands::luxora::trigger_for_slide_step(&app, &state);
     emit_live_update(&app, &live)?;
     Ok(live)

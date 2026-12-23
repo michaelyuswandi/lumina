@@ -54,6 +54,17 @@ export interface LuxoraShowfileSummary {
   sceneCount: number;
 }
 
+export interface LuxoraTimelineCueSummary {
+  id: string;
+  timeSec: number;
+  code: string;
+  label: string;
+  sceneId: string;
+  cueNote: string;
+  fadeOverrideSec?: number | null;
+  dramaAtmosphere?: string | null;
+}
+
 export interface LuxoraStatus {
   enabled: boolean;
   paused: boolean;
@@ -61,6 +72,7 @@ export interface LuxoraStatus {
   authOk: boolean;
   pinRequired: boolean;
   readOnlyMode: boolean;
+  bridgeLocked?: boolean;
   lastError?: string | null;
   latencyMs?: number | null;
   activeSceneId?: string | null;
@@ -73,6 +85,7 @@ export interface LuxoraStatus {
   scenes: LuxoraSceneSummary[];
   chasers: LuxoraChaserSummary[];
   showfiles?: LuxoraShowfileSummary[];
+  timelineCues?: LuxoraTimelineCueSummary[];
   lastUpdatedMs: number;
 }
 

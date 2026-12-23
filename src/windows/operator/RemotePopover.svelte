@@ -15,13 +15,25 @@
   let { config, sessions, webServer, onUpdateConfig, onKick, onClose }: Props = $props();
   let selectedIp = $state("");
   let copied = $state(false);
+  let pinError = $state<string | null>(null);
   let primaryIp = $derived(
     (selectedIp && webServer.lanIps.includes(selectedIp) ? selectedIp : webServer.lanIps[0]) ?? "127.0.0.1",
   );
   let remoteUrl = $derived(`http://${primaryIp}:${webServer.port}/#/remote`);
   let qr = $derived(qrToSvgPath(remoteUrl));
 
-  const patch = (p: Partial<RemoteConfig>) => onUpdateConfig({ ...config, ...p });
+  const patch = (p: Partial<RemoteConfig>) => {
+    pinError = null;
+    onUpdateConfig({ ...config, ...p });
+  };
+  const patchPin = (key: "clickerPin" | "assistantPin" | "fullPin", raw: string) => {
+    const clean = raw.replace(/[^a-zA-Z0-9]/g, "").slice(0, 8);
+    if (clean.length < 4) {
+      pinError = "PIN harus 4–8 karakter (huruf atau angka).";
+      return;
+    }
+    patch({ [key]: clean });
+  };
   const randPin = () => String(1000 + Math.floor(Math.random() * 9000));
 
   async function copyUrl() {
@@ -63,6 +75,17 @@
       </label>
     </div>
 
+    <div class="row-line">
+      <div>
+        <div class="lbl">Allow Props Control</div>
+        <div class="sub">Let Assistant &amp; Full toggle lower-thirds / props</div>
+      </div>
+      <label class="sw">
+        <input type="checkbox" checked={config.allowPropsControl ?? true} onchange={(e) => patch({ allowPropsControl: e.currentTarget.checked })} />
+        <span class="tr"></span>
+      </label>
+    </div>
+
     {#if config.enabled}
       <div class="url-card">
         <div class="url-qr-wrap">
@@ -91,12 +114,13 @@
         </div>
       </div>
 
+      {#if pinError}<div class="err-msg">{pinError}</div>{/if}
       <div class="pin-grid">
         <div class="pin-box">
           <div class="pin-title">Stage Clicker</div>
           <div class="pin-desc">Next / Prev slide only</div>
           <div class="pin-in">
-            <input class="pin-field tabular" value={config.clickerPin} maxlength="8" onchange={(e) => patch({ clickerPin: e.currentTarget.value })} />
+            <input class="pin-field tabular" value={config.clickerPin} maxlength="8" onchange={(e) => patchPin("clickerPin", e.currentTarget.value)} />
             <button class="btn btn-compact" title="Random PIN" onclick={() => patch({ clickerPin: randPin() })}>↻</button>
           </div>
         </div>
@@ -104,7 +128,7 @@
           <div class="pin-title">Assistant (Op 2)</div>
           <div class="pin-desc">Upload Media, Bible &amp; Schedule</div>
           <div class="pin-in">
-            <input class="pin-field tabular" value={config.assistantPin} maxlength="8" onchange={(e) => patch({ assistantPin: e.currentTarget.value })} />
+            <input class="pin-field tabular" value={config.assistantPin} maxlength="8" onchange={(e) => patchPin("assistantPin", e.currentTarget.value)} />
             <button class="btn btn-compact" title="Random PIN" onclick={() => patch({ assistantPin: randPin() })}>↻</button>
           </div>
         </div>
@@ -112,7 +136,7 @@
           <div class="pin-title">Full Remote</div>
           <div class="pin-desc">Live + Schedule + Media</div>
           <div class="pin-in">
-            <input class="pin-field tabular" value={config.fullPin} maxlength="8" onchange={(e) => patch({ fullPin: e.currentTarget.value })} />
+            <input class="pin-field tabular" value={config.fullPin} maxlength="8" onchange={(e) => patchPin("fullPin", e.currentTarget.value)} />
             <button class="btn btn-compact" title="Random PIN" onclick={() => patch({ fullPin: randPin() })}>↻</button>
           </div>
         </div>

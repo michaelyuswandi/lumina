@@ -35,15 +35,15 @@
   <div class="lux-pop" style:left="min({anchorLeft}px, calc(100vw - 322px))" role="dialog" tabindex="-1" onclick={(e) => e.stopPropagation()} onkeydown={(e) => { if (e.key === "Escape") onClose(); }}>
     <div class="lp-hdr">
       <div class="lp-title">
-        <span class="dot" class:ok={status?.connected && !config.paused} class:paused={config.paused}></span>
+        <span class="dot" class:ok={status?.connected && !config.paused && !status?.bridgeLocked} class:paused={config.paused || Boolean(status?.bridgeLocked)}></span>
         <span>Luxora Bridge</span>
       </div>
       <span class="lp-host mono">{config.host || "No IP"}:{config.port}</span>
     </div>
 
     <div class="lp-status">
-      <div><strong>Status:</strong> {config.paused ? "Paused by Operator" : status?.connected ? (status.authOk ? (status.readOnlyMode ? "Connected (Read-Only)" : "Connected") : "Connected (PIN required)") : "Offline"}</div>
-      {#if status?.readOnlyMode}<div class="lp-warn">Mode Read-Only aktif di Luxora</div>{/if}
+      <div><strong>Status:</strong> {config.paused ? "Paused by Operator" : status?.connected ? (status.authOk ? (status.bridgeLocked ? "Connected (FOH Locked)" : status.readOnlyMode ? "Connected (Read-Only)" : "Connected") : "Connected (PIN required)") : "Offline"}</div>
+      {#if status?.bridgeLocked}<div class="lp-warn">FOH Override aktif — trigger dari Lumina dikunci di Luxora</div>{:else if status?.readOnlyMode}<div class="lp-warn">Mode Read-Only aktif di Luxora</div>{/if}
       {#if status?.activeSceneName}<div><strong>Scene:</strong> {status.activeSceneName}</div>{/if}
       {#if status?.activeCueCode}<div><strong>Timeline Cue:</strong> {status.activeCueCode}{status.nextCueCode ? ` → Next ${status.nextCueCode}` : ""}</div>{/if}
       {#if status?.lastError}<div class="lp-err">{status.lastError}</div>{/if}

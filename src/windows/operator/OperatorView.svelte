@@ -153,7 +153,7 @@
       onToggleAi={() => (showAiPanel = !showAiPanel)}
       onToggleScreen={(id, en) => void runAction(api.toggleScreen(id, en))} onUpdateRemoteConfig={(cfg) => void runAction(api.updateRemoteConfig(cfg))} onKickRemote={(sid) => void runAction(api.kickRemoteSession(sid))}
       onUpdateStageControl={(opts) => void runAction(api.updateStageControl(opts))} onStepLive={(delta) => void runAction(api.stepLiveSlide(delta))}
-      onSetOverride={(mode: OverrideMode) => dispatchOverrideOrToggleLive(mode, snapshot, runAction)} onOpenDisplaySettings={() => openSettings("display")} onOpenLuxoraSettings={() => openSettings("luxora")} onOpenSettings={() => openSettings("display")}
+      onSetOverride={(mode: OverrideMode) => dispatchOverrideOrToggleLive(mode, snapshot, runAction)} onOpenDisplaySettings={() => openSettings("display")} onOpenLuxoraSettings={() => openSettings("luxora")} onOpenAutoLyricsSettings={() => openSettings("autolyrics")} onOpenSettings={() => openSettings("display")}
     />
 
     {#if showSongModal}

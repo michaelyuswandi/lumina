@@ -102,3 +102,21 @@ pub fn handle_bible(stream: &mut TcpStream, app: &AppHandle, auth_token: Option<
     let bytes = serde_json::to_vec(&verses).unwrap_or_default();
     write_simple(stream, 200, "application/json; charset=utf-8", &bytes);
 }
+
+pub fn handle_bible_versions(stream: &mut TcpStream, app: &AppHandle, auth_token: Option<&str>) {
+    let Some(state) = app.try_state::<AppState>() else {
+        write_simple(stream, 500, "text/plain", b"State unavailable");
+        return;
+    };
+    let Some((role, _, _)) = auth_token.and_then(|t| state.validate_remote_token(t)) else {
+        write_simple(stream, 401, "text/plain", b"Unauthorized");
+        return;
+    };
+    if role == RemoteRole::Clicker {
+        write_simple(stream, 403, "text/plain", b"Clicker role cannot list Bible versions");
+        return;
+    }
+    let versions = state.bible_status().map(|s| s.versions).unwrap_or_default();
+    let bytes = serde_json::to_vec(&versions).unwrap_or_default();
+    write_simple(stream, 200, "application/json; charset=utf-8", &bytes);
+}

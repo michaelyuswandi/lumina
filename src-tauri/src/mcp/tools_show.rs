@@ -1,9 +1,7 @@
 use serde_json::{json, Value};
-use tauri::{AppHandle, Manager};
+use tauri::AppHandle;
 
 use crate::commands::{broadcast_live_update, broadcast_snapshot};
-use crate::luxora::models::LuxoraCue;
-use crate::luxora::LuxoraHub;
 use crate::state::models::{OverrideMode, TextAlignMode};
 use crate::state::theme_models::BgFitMode;
 use crate::state::AppState;
@@ -118,39 +116,6 @@ pub(super) fn handle_list_macros(state: &AppState) -> Result<Value, String> {
     Ok(json!({ "count": macros.len(), "macros": macros }))
 }
 
-pub(super) fn handle_get_luxora_status(app: &AppHandle, state: &AppState) -> Result<Value, String> {
-    let Some(hub) = app.try_state::<LuxoraHub>() else {
-        return Err("Luxora hub unavailable".into());
-    };
-    let cfg = state.luxora_config();
-    if cfg.enabled {
-        hub.ensure_started(app, cfg);
-    }
-    serde_json::to_value(hub.status()).map_err(|e| e.to_string())
-}
-
-pub(super) fn handle_set_luxora_cue(
-    app: &AppHandle,
-    state: &AppState,
-    args: &Value,
-) -> Result<Value, String> {
-    let key = req_str(args, "key")?.to_string();
-    let clear = args.get("clear").and_then(Value::as_bool).unwrap_or(false);
-    let cue: Option<LuxoraCue> = if clear {
-        None
-    } else {
-        let raw = args
-            .get("cue")
-            .filter(|v| !v.is_null())
-            .ok_or_else(|| "Missing required object: cue (or set clear=true)".to_string())?;
-        Some(serde_json::from_value::<LuxoraCue>(raw.clone()).map_err(|e| format!("Invalid Luxora cue: {e}"))?)
-    };
-    let snap = state.set_luxora_cue(key.clone(), cue.clone())?;
-    broadcast_snapshot(app, &snap);
-    notify_activity(app, format!("MCP: Updated Luxora cue for \"{key}\""));
-    Ok(json!({ "ok": true, "key": key, "cleared": cue.is_none() }))
-}
-
 pub(super) fn handle_control_stage(
     app: &AppHandle,
     state: &AppState,
@@ -236,27 +201,6 @@ pub(super) fn handle_control_video(
     broadcast_live_update(app, &live);
     notify_activity(app, "MCP: Controlled Video transport");
     Ok(json!({ "ok": true, "videoTransport": live.video_transport }))
-}
-
-pub(super) fn handle_trigger_luxora_cue(
-    app: &AppHandle,
-    state: &AppState,
-    args: &Value,
-    allow_live_control: bool,
-) -> Result<Value, String> {
-    require_live(allow_live_control)?;
-    let Some(hub) = app.try_state::<LuxoraHub>() else {
-        return Err("Luxora hub unavailable".into());
-    };
-    let cfg = state.luxora_config();
-    if !cfg.enabled {
-        return Err("Luxora sync is disabled in Settings".into());
-    }
-    let cue: LuxoraCue = serde_json::from_value(args.clone())
-        .map_err(|e| format!("Invalid Luxora cue parameters: {e}"))?;
-    hub.trigger_cue(app, &cfg, cue.clone());
-    notify_activity(app, format!("MCP: Triggered Luxora cue ({:?})", cue.action));
-    Ok(json!({ "ok": true, "cue": cue }))
 }
 
 pub(super) fn handle_execute_macro(

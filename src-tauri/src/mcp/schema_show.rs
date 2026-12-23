@@ -57,15 +57,26 @@ pub fn show_tool_definitions(allow_live_control: bool) -> Vec<Value> {
         ),
         show_tool(
             "get_luxora_status",
-            "Read Luxora lighting bridge status, active scene, and available scenes, chasers, and showfiles.",
+            "Read Luxora lighting bridge status (including bridgeLocked), active scene, available scenes, chasers, showfiles, timelineCues, and assignedCueCount.",
             json!({}),
             &[],
         ),
         show_tool(
-            "set_luxora_cue",
-            "Assign or clear a Luxora lighting cue for a song/item or slide key (e.g. 'itemId' or 'itemId:0').",
+            "list_luxora_cues",
+            "List all assigned Lumina Luxora lighting cues (item/schedule/section/slide mappings) and the active Luxora timeline cues.",
             json!({
-                "key": { "type": "string", "description": "Cue key: itemId for whole item, or 'itemId:slideIndex' for a specific slide." },
+                "itemId": { "type": "string", "description": "Optional item ID to filter assigned cues (matches item:, sec:, slide:, and schedule entries for that item)." }
+            }),
+            &[],
+        ),
+        show_tool(
+            "set_luxora_cue",
+            "Assign or clear a Luxora lighting cue using resolver key prefixes: 'item:<itemId>', 'sch:<entryId>', 'sec:<itemId>:<section>', or 'slide:<itemId>:<slideId>'.",
+            json!({
+                "key": {
+                    "type": "string",
+                    "description": "Cue key with required prefix. Priority: 'slide:<itemId>:<slideId>' > 'sec:<itemId>:<section>' (e.g. intro, verse, pre-chorus, chorus, bridge, outro, tag, instrumental, or normalized label) > 'sch:<entryId>' > 'item:<itemId>'."
+                },
                 "clear": { "type": "boolean", "description": "If true, removes the assigned Luxora cue for this key." },
                 "cue": {
                     "type": "object",

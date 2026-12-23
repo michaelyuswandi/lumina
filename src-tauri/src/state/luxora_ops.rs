@@ -125,6 +125,10 @@ impl AppState {
         self.inner.read().map(|d| d.luxora_config.clone()).unwrap_or_default()
     }
 
+    pub fn luxora_cues(&self) -> HashMap<String, LuxoraCue> {
+        self.inner.read().map(|d| d.luxora_cues.clone()).unwrap_or_default()
+    }
+
     pub fn update_luxora_config(&self, mut cfg: LuxoraConfig) -> Result<ProjectionSnapshot, String> {
         cfg.host = cfg.host.trim().to_string();
         if cfg.port < 1024 {

@@ -119,6 +119,25 @@ pub struct LuxoraShowfileSummary {
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+pub struct LuxoraTimelineCueSummary {
+    pub id: String,
+    pub time_sec: f32,
+    #[serde(default)]
+    pub code: String,
+    #[serde(default)]
+    pub label: String,
+    #[serde(default)]
+    pub scene_id: String,
+    #[serde(default)]
+    pub cue_note: String,
+    #[serde(default)]
+    pub fade_override_sec: Option<f32>,
+    #[serde(default)]
+    pub drama_atmosphere: Option<String>,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct LuxoraStatus {
     pub enabled: bool,
     pub paused: bool,
@@ -126,6 +145,8 @@ pub struct LuxoraStatus {
     pub auth_ok: bool,
     pub pin_required: bool,
     pub read_only_mode: bool,
+    #[serde(default)]
+    pub bridge_locked: bool,
     pub last_error: Option<String>,
     pub latency_ms: Option<u32>,
     pub active_scene_id: Option<String>,
@@ -139,6 +160,8 @@ pub struct LuxoraStatus {
     pub chasers: Vec<LuxoraChaserSummary>,
     #[serde(default)]
     pub showfiles: Vec<LuxoraShowfileSummary>,
+    #[serde(default)]
+    pub timeline_cues: Vec<LuxoraTimelineCueSummary>,
     pub last_updated_ms: u64,
 }
 

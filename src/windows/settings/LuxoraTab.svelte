@@ -222,10 +222,8 @@
           </div>
         {/if}
 
-        {#if status?.readOnlyMode}
-          <div class="stg-row">
-            <div class="warn-txt">Luxora dalam mode Read-Only — trigger scene dari Lumina sementara diblokir.</div>
-          </div>
+        {#if status?.bridgeLocked || status?.readOnlyMode}
+          <div class="stg-row"><div class="warn-txt">{status.bridgeLocked ? "FOH Override aktif di Luxora — trigger scene & sync dari Lumina sementara dikunci." : "Luxora dalam mode Read-Only — trigger scene dari Lumina sementara diblokir."}</div></div>
         {/if}
 
         {#if msg || status?.lastError}

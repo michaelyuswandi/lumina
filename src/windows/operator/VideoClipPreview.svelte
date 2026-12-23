@@ -1,6 +1,5 @@
 <script lang="ts">
   import Icon from "../../components/ui/Icon.svelte";
-  import { setVideoDramaSync } from "../../lib/luxoraApi";
   import { computeMediaFraming } from "../../lib/mediaFraming";
   import { loadStoredNum, saveStoredNum } from "../../lib/split";
   import { formatTimecode } from "../../lib/timecode";
@@ -12,8 +11,6 @@
     clipUrl: string;
     meta?: AudioTrackMeta;
     previewSeekSeconds?: number | null;
-    luxoraEnabled?: boolean;
-    dramaSync?: { enabled: boolean; autoArmed: boolean };
     onSeekChange: (itemId: string, seconds: number) => void;
     onForwardLive: (seekSeconds: number) => void;
     onAddToSchedule?: (() => void) | null;
@@ -24,8 +21,6 @@
     clipUrl,
     meta = undefined,
     previewSeekSeconds = null,
-    luxoraEnabled = false,
-    dramaSync = { enabled: false, autoArmed: false },
     onSeekChange,
     onForwardLive,
     onAddToSchedule = null,
@@ -174,9 +169,6 @@
       {curTime}
       {durTime}
       {meta}
-      luxoraEnabled={luxoraEnabled && Boolean(item.clipMediaId)}
-      dramaSync={dramaSync.enabled}
-      onToggleDramaSync={() => { if (item.clipMediaId) void setVideoDramaSync(item.clipMediaId, meta, !dramaSync.enabled); }}
       onControlVideo={controlPreview}
     />
   </div>
@@ -189,17 +181,6 @@
       </button>
     </span>
     <div class="clip-actions">
-      {#if luxoraEnabled && item.clipMediaId}
-        <button
-          type="button"
-          class="btn"
-          class:drama-on={dramaSync.enabled}
-          title="Preview is OFF. When enabled, Timeline Sync starts automatically on Go Live."
-          onclick={() => { if (item.clipMediaId) void setVideoDramaSync(item.clipMediaId, meta, !dramaSync.enabled); }}
-        >
-          Timeline: {dramaSync.enabled ? (dramaSync.autoArmed ? "Auto" : "On Live") : "Off"}
-        </button>
-      {/if}
       {#if onAddToSchedule}
         <button type="button" class="btn" title="Add video to Schedule" onclick={onAddToSchedule}>
           <Icon name="plus" size={12} /> Schedule
@@ -237,6 +218,5 @@
   .clip-actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
   .forward-btn { background: var(--badge-live-bg); border-color: var(--badge-live-border); color: var(--badge-live-fg); font-weight: 600; }
   .forward-btn:hover { filter: brightness(1.06); }
-  .drama-on { border-color: var(--accent-preview); background: rgba(59, 130, 246, 0.18); color: #dbeafe; }
   .clip-err { padding: 6px 10px; border-radius: 5px; border: 1px solid var(--badge-live-border); background: var(--badge-live-bg); color: var(--badge-live-fg); font-size: 11.5px; }
 </style>

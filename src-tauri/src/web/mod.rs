@@ -5,6 +5,7 @@ pub mod phone_cam;
 mod phone_cam_http;
 mod phone_cam_page;
 mod remote;
+mod remote_auth;
 mod remote_search;
 mod remote_upload;
 mod tls;

@@ -11,6 +11,7 @@ mod tools;
 mod tools_bg;
 mod tools_extra;
 mod tools_fx;
+mod tools_luxora;
 mod tools_pkg2;
 mod tools_schedule;
 mod tools_show;

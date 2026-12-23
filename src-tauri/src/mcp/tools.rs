@@ -7,7 +7,7 @@ use crate::state::fx_ops::merge_style_override;
 use crate::state::models::{PresentationItem, Slide, SongStyleOverride, TransitionSpec};
 use crate::state::AppState;
 
-use super::{notify_activity, tools_bg, tools_extra, tools_fx, tools_pkg2, tools_schedule, tools_show};
+use super::{notify_activity, tools_bg, tools_extra, tools_fx, tools_luxora, tools_pkg2, tools_schedule, tools_show};
 
 pub(super) fn str_arg<'a>(args: &'a Value, key: &str) -> Option<&'a str> {
     args.get(key)
@@ -231,12 +231,13 @@ pub fn dispatch_tool(
         "update_theme" => tools_show::handle_update_theme(app, &state, args),
         "set_item_audio" => tools_show::handle_set_item_audio(app, &state, args),
         "list_macros" => tools_show::handle_list_macros(&state),
-        "get_luxora_status" => tools_show::handle_get_luxora_status(app, &state),
-        "set_luxora_cue" => tools_show::handle_set_luxora_cue(app, &state, args),
+        "get_luxora_status" => tools_luxora::handle_get_luxora_status(app, &state),
+        "list_luxora_cues" => tools_luxora::handle_list_luxora_cues(app, &state, args),
+        "set_luxora_cue" => tools_luxora::handle_set_luxora_cue(app, &state, args),
         "control_stage" => tools_show::handle_control_stage(app, &state, args, allow_live_control),
         "control_audio" => tools_show::handle_control_audio(app, &state, args, allow_live_control),
         "control_video" => tools_show::handle_control_video(app, &state, args, allow_live_control),
-        "trigger_luxora_cue" => tools_show::handle_trigger_luxora_cue(app, &state, args, allow_live_control),
+        "trigger_luxora_cue" => tools_luxora::handle_trigger_luxora_cue(app, &state, args, allow_live_control),
         "execute_macro" => tools_show::handle_execute_macro(app, &state, args, allow_live_control),
         "control_live" => tools_extra::handle_control_live(app, &state, args, allow_live_control),
         _ => Err(format!("Unknown MCP tool: {name}")),

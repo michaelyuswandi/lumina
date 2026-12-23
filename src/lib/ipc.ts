@@ -266,22 +266,25 @@ export const api = {
   clearEphemeralCache: () => invoke<ProjectionSnapshot>("clear_ephemeral_cache"),
 };
 
+export type ConnectionState = "connecting" | "live" | "reconnecting";
 export function onProjectionUpdated(
   handler: (snapshot: ProjectionSnapshot) => void,
   getCurrent?: () => ProjectionSnapshot | null,
+  onConnectionState?: (state: ConnectionState) => void,
 ): Promise<UnlistenFn> {
-  const applyLive = (patch: LiveProjectionUpdate) => {
-    const cur = getCurrent?.();
-    if (cur) handler(mergeLiveUpdate(cur, patch));
-  };
+  const applyLive = (patch: LiveProjectionUpdate) => { const cur = getCurrent?.(); if (cur) handler(mergeLiveUpdate(cur, patch)); };
   if (!isTauriRuntime) {
+    onConnectionState?.("connecting");
     const es = new EventSource("/api/events");
-    const onSnap = (ev: MessageEvent) => { try { handler(JSON.parse(String(ev.data)) as ProjectionSnapshot); } catch {} };
-    const onLive = (ev: MessageEvent) => { try { applyLive(JSON.parse(String(ev.data)) as LiveProjectionUpdate); } catch {} };
-    es.addEventListener("projection", onSnap);
-    es.addEventListener("live", onLive);
-    return Promise.resolve(() => { es.removeEventListener("projection", onSnap); es.removeEventListener("live", onLive); es.close(); });
+    const onOpen = () => onConnectionState?.("live");
+    const onError = () => onConnectionState?.("reconnecting");
+    const onSnap = (ev: MessageEvent) => { onConnectionState?.("live"); try { handler(JSON.parse(String(ev.data)) as ProjectionSnapshot); } catch {} };
+    const onLive = (ev: MessageEvent) => { onConnectionState?.("live"); try { applyLive(JSON.parse(String(ev.data)) as LiveProjectionUpdate); } catch {} };
+    es.addEventListener("open", onOpen); es.addEventListener("error", onError);
+    es.addEventListener("projection", onSnap); es.addEventListener("live", onLive);
+    return Promise.resolve(() => { es.removeEventListener("open", onOpen); es.removeEventListener("error", onError); es.removeEventListener("projection", onSnap); es.removeEventListener("live", onLive); es.close(); });
   }
+  onConnectionState?.("live");
   return Promise.all([
     listen<ProjectionSnapshot>("projection:updated", (e) => { setMediaServerPort(e.payload.mediaPort); handler(e.payload); }),
     listen<LiveProjectionUpdate>("projection:live-updated", (e) => applyLive(e.payload)),

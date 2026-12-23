@@ -1,5 +1,4 @@
 use serde::Deserialize;
-use std::io::{BufReader, Read};
 use std::net::TcpStream;
 use tauri::{AppHandle, Manager};
 
@@ -7,46 +6,6 @@ use super::http::write_simple;
 use crate::bible::books::BibleVerse;
 use crate::commands::{broadcast_live_update, broadcast_snapshot};
 use crate::state::{AppState, OverrideMode, RemoteRole};
-
-const MAX_JSON_BODY: usize = 512 * 1024;
-
-pub fn read_body_limited<R: Read>(reader: &mut BufReader<R>, content_len: usize) -> Result<Vec<u8>, ()> {
-    if content_len > MAX_JSON_BODY {
-        return Err(());
-    }
-    let mut buf = vec![0u8; content_len];
-    reader.read_exact(&mut buf).map_err(|_| ())?;
-    Ok(buf)
-}
-
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct AuthReq {
-    pin: String,
-    device_name: Option<String>,
-}
-
-pub fn handle_auth(stream: &mut TcpStream, app: &AppHandle, body: &[u8]) {
-    let Some(state) = app.try_state::<AppState>() else {
-        write_simple(stream, 500, "text/plain", b"State unavailable");
-        return;
-    };
-    let Ok(req) = serde_json::from_slice::<AuthReq>(body) else {
-        write_simple(stream, 400, "text/plain", b"Invalid auth payload");
-        return;
-    };
-    match state.authenticate_remote(&req.pin, req.device_name.as_deref().unwrap_or("Remote")) {
-        Ok((token, session)) => {
-            if let Ok(snap) = state.snapshot() {
-                broadcast_snapshot(app, &snap);
-            }
-            let resp = serde_json::json!({ "token": token, "session": session });
-            let bytes = serde_json::to_vec(&resp).unwrap_or_default();
-            write_simple(stream, 200, "application/json; charset=utf-8", &bytes);
-        }
-        Err(msg) => write_simple(stream, 403, "application/json; charset=utf-8", format!("{{\"error\":{}}}", serde_json::to_string(&msg).unwrap_or_default()).as_bytes()),
-    }
-}
 
 #[derive(Deserialize)]
 #[serde(tag = "type", rename_all = "camelCase")]

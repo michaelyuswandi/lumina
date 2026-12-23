@@ -1,11 +1,12 @@
 <script lang="ts">
-  import { untrack } from "svelte";
+  import { onMount, untrack } from "svelte";
   import GridSizeControl from "../../components/ui/GridSizeControl.svelte";
   import Icon from "../../components/ui/Icon.svelte";
+  import { subscribeAutoLyricsRuntime, type AutoLyricsRuntimeState } from "../../lib/autoLyricsApi";
   import { dropZone } from "../../lib/drag";
   import { mediaUrl } from "../../lib/ipc";
   import { kineticBadgeLabel } from "../../lib/motionLyrics";
-  import { formatLuxoraCueLabel, resolveEffectiveSlideLuxoraCue, resolveVideoDramaSync } from "../../lib/luxoraApi";
+  import { formatLuxoraCueLabel, resolveEffectiveSlideLuxoraCue } from "../../lib/luxoraApi";
   import { presentationApi } from "../../lib/presentationApi";
   import { loadGridSize, saveStoredStr, type GridSize } from "../../lib/split";
   import { resolveItemStyle } from "../../lib/style";
@@ -64,6 +65,14 @@
   let liveItemId = $derived(snapshot.live.item?.id ?? null);
   let liveSlideIndex = $derived(snapshot.live.slideIndex);
   let isHotLiveItem = $derived(Boolean(item && liveItemId === item.id && snapshot.outputOpen && snapshot.overrideMode === "live"));
+  let alRuntime = $state<AutoLyricsRuntimeState | null>(null);
+  onMount(() => subscribeAutoLyricsRuntime((rt) => (alRuntime = rt)));
+  let aiPredictedIdx = $derived(
+    alRuntime?.listening && item && alRuntime.prediction?.itemId === item.id
+      ? alRuntime.prediction.predictedSlideIndex
+      : null,
+  );
+  let aiPredictedPct = $derived(Math.round((alRuntime?.prediction?.confidence ?? 0) * 100));
 
   let sectionJumpList = $derived.by(() => {
     if (!item || item.kind === "video" || item.kind === "live") return [];
@@ -146,8 +155,6 @@
         {clipUrl}
         meta={item.clipMediaId ? snapshot.audioMeta?.[item.clipMediaId] : undefined}
         previewSeekSeconds={previewVideoSeconds}
-        luxoraEnabled={Boolean(snapshot.luxoraConfig?.enabled)}
-        dramaSync={resolveVideoDramaSync(snapshot, item, item.clipMediaId ? snapshot.audioMeta?.[item.clipMediaId] : undefined)}
         onSeekChange={(id, sec) => onPreviewVideoTime?.(id, sec)}
         onForwardLive={(sec) => onGoLiveSlide(0, sec)}
         onAddToSchedule={onAddToSchedule && snapshot.library.some((i) => i.id === item.id) ? () => onAddToSchedule(item.id) : null}
@@ -166,6 +173,7 @@
             class="list-row"
             class:is-preview={isPreview}
             class:is-live={isLive}
+            class:is-ai-next={aiPredictedIdx === idx && !isLive}
             class:drop-bg={dropSlideIdx === idx}
             role="button"
             tabindex="0"
@@ -183,6 +191,7 @@
               <button class="bg-clr" title="Clear Slide BG" onclick={(e) => { e.stopPropagation(); onSetSlideBg(item.id, idx, null); }}>×</button>
             {/if}
             {#if slideLux.cue}<span class="lux-mini" class:is-override={slideLux.source !== "default"} title={`Luxora (${slideLux.source}): ${formatLuxoraCueLabel(slideLux.cue)}`}><Icon name="lightbulb" size={9} /> <span>{formatLuxoraCueLabel(slideLux.cue)}</span></span>{/if}
+            {#if aiPredictedIdx === idx && !isLive}<span class="ai-next-mark">AI NEXT • {aiPredictedPct}%</span>{/if}
             {#if isLive}<span class="live-mark">LIVE</span>{/if}
           </div>
         {/each}
@@ -199,6 +208,7 @@
             class="slide-card"
             class:is-preview={isPreview}
             class:is-live={isLive}
+            class:is-ai-next={aiPredictedIdx === idx && !isLive}
             class:drop-bg={dropSlideIdx === idx}
             role="button"
             tabindex="0"
@@ -215,6 +225,7 @@
                   <button class="strm-mini" class:room={!isSlideSentToStream(item, slide)} title="Toggle Stream output for this slide" onclick={(e) => { e.stopPropagation(); onToggleSlideStream(item, idx); }}>{isSlideSentToStream(item, slide) ? "STRM" : "ROOM"}</button>
                 {/if}
                 {#if slideLux.cue}<span class="lux-mini" class:is-override={slideLux.source !== "default"} title={`Luxora (${slideLux.source}): ${formatLuxoraCueLabel(slideLux.cue)}`}><Icon name="lightbulb" size={9} /> <span>{formatLuxoraCueLabel(slideLux.cue)}</span></span>{/if}
+                {#if aiPredictedIdx === idx && !isLive}<span class="ai-next-mark">AI {aiPredictedPct}%</span>{/if}
                 {#if isLive}<span class="live-mark">LIVE</span>{/if}
               </div>
             </div>
@@ -266,6 +277,9 @@
   .slide-card:hover { border-color: rgba(255, 255, 255, 0.35); }
   .slide-card.is-preview { box-shadow: 0 0 0 2px var(--accent-preview); border-color: var(--accent-preview); }
   .slide-card.is-live { box-shadow: 0 0 0 2px var(--accent-live); border-color: var(--accent-live); }
+  .slide-card.is-ai-next { box-shadow: 0 0 0 2px #10b981; border-color: #10b981; }
+  .list-row.is-ai-next { border-left-color: #10b981; background: rgba(16, 185, 129, 0.08); }
+  .ai-next-mark { font-family: var(--font-mono); font-size: 9px; font-weight: 700; padding: 1px 5px; border-radius: 3px; background: rgba(16, 185, 129, 0.22); border: 1px solid rgba(16, 185, 129, 0.65); color: #6ee7b7; flex-shrink: 0; }
   .slide-card.drop-bg, .list-row.drop-bg { box-shadow: 0 0 0 2px var(--accent-logo); border-color: var(--accent-logo); }
   .bg-clr { width: 15px; height: 15px; padding: 0; border: none; border-radius: 3px; background: rgba(0,0,0,0.72); color: #fda4af; font-size: 11px; line-height: 1; cursor: pointer; }
   .slide-top, .slide-foot { position: relative; z-index: 2; }

@@ -10,6 +10,13 @@ export interface RemoteSongSummary {
   slidesCount: number;
 }
 
+export class RemoteAuthError extends Error {
+  constructor(message = "Sesi berakhir atau dikeluarkan oleh Operator.") {
+    super(message);
+    this.name = "RemoteAuthError";
+  }
+}
+
 export async function remoteAuth(pin: string, deviceName: string): Promise<{ token: string; session: RemoteSessionInfo }> {
   const res = await fetch("/api/remote/auth", {
     method: "POST",
@@ -21,12 +28,22 @@ export async function remoteAuth(pin: string, deviceName: string): Promise<{ tok
   return { token: data.token, session: data.session };
 }
 
+export async function remoteCheckSession(token: string): Promise<{ session: RemoteSessionInfo; liveLocked: boolean }> {
+  const res = await fetch("/api/remote/me", {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  if (res.status === 401) throw new RemoteAuthError();
+  if (!res.ok) throw new Error(`Session check failed (${res.status})`);
+  return (await res.json()) as { session: RemoteSessionInfo; liveLocked: boolean };
+}
+
 export async function remoteAction<T = { ok: boolean }>(token: string, payload: Record<string, unknown>): Promise<T> {
   const res = await fetch("/api/remote/action", {
     method: "POST",
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
     body: JSON.stringify(payload),
   });
+  if (res.status === 401) throw new RemoteAuthError();
   const data = (await res.json().catch(() => ({}))) as T & { error?: string };
   if (!res.ok) throw new Error(data.error || `Action failed (${res.status})`);
   return data;
@@ -40,14 +57,25 @@ export async function remoteSearchSongs(
   const res = await fetch(`/api/remote/search?q=${encodeURIComponent(q)}&kind=${encodeURIComponent(kind)}`, {
     headers: { Authorization: `Bearer ${token}` },
   });
+  if (res.status === 401) throw new RemoteAuthError();
   if (!res.ok) throw new Error(`Search failed (${res.status})`);
   return (await res.json()) as RemoteSongSummary[];
+}
+
+export async function remoteBibleVersions(token: string): Promise<string[]> {
+  const res = await fetch("/api/remote/bible-versions", {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  if (res.status === 401) throw new RemoteAuthError();
+  if (!res.ok) return [];
+  return (await res.json()) as string[];
 }
 
 export async function remoteSearchBible(token: string, q: string, version = ""): Promise<BibleVerse[]> {
   const res = await fetch(`/api/remote/bible?q=${encodeURIComponent(q)}&version=${encodeURIComponent(version)}`, {
     headers: { Authorization: `Bearer ${token}` },
   });
+  if (res.status === 401) throw new RemoteAuthError();
   if (!res.ok) throw new Error(`Bible search failed (${res.status})`);
   return (await res.json()) as BibleVerse[];
 }
@@ -57,9 +85,12 @@ export function remoteUploadMedia(
   file: File,
   insertIndex: number | null,
   onProgress: (pct: number) => void,
+  signal?: AbortSignal,
 ): Promise<void> {
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
+    const onAbort = () => xhr.abort();
+    signal?.addEventListener("abort", onAbort, { once: true });
     xhr.open("POST", "/api/remote/upload");
     xhr.setRequestHeader("Authorization", `Bearer ${token}`);
     xhr.setRequestHeader("X-Filename", file.name);
@@ -68,10 +99,19 @@ export function remoteUploadMedia(
       if (ev.lengthComputable) onProgress(Math.round((ev.loaded / ev.total) * 100));
     };
     xhr.onload = () => {
-      if (xhr.status >= 200 && xhr.status < 300) resolve();
+      signal?.removeEventListener("abort", onAbort);
+      if (xhr.status === 401) reject(new RemoteAuthError());
+      else if (xhr.status >= 200 && xhr.status < 300) resolve();
       else reject(new Error(xhr.responseText || `Upload failed (${xhr.status})`));
     };
-    xhr.onerror = () => reject(new Error("Network upload error"));
+    xhr.onabort = () => {
+      signal?.removeEventListener("abort", onAbort);
+      reject(new Error("Upload dibatalkan."));
+    };
+    xhr.onerror = () => {
+      signal?.removeEventListener("abort", onAbort);
+      reject(new Error("Network upload error"));
+    };
     xhr.send(file);
   });
 }
@@ -81,6 +121,7 @@ export async function remoteUploadPdf(
   file: File,
   insertIndex: number | null,
   onStatus: (msg: string) => void,
+  signal?: AbortSignal,
 ): Promise<void> {
   const pdfjs = await import("pdfjs-dist");
   pdfjs.GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
@@ -93,6 +134,7 @@ export async function remoteUploadPdf(
 
   const slideMediaIds: string[] = [];
   for (let p = 1; p <= pdf.numPages; p++) {
+    if (signal?.aborted) { await pdf.cleanup(); throw new Error("Upload dibatalkan."); }
     onStatus(`Rendering ${p}/${pdf.numPages}…`);
     const page = await pdf.getPage(p);
     const base = page.getViewport({ scale: 1 });
@@ -110,7 +152,9 @@ export async function remoteUploadPdf(
       method: "POST",
       headers: { Authorization: `Bearer ${token}`, "X-Deck-Id": deckId, "X-Slide-Index": String(p - 1) },
       body: blob,
+      signal,
     });
+    if (up.status === 401) throw new RemoteAuthError();
     if (!up.ok) throw new Error("Failed uploading PDF slide");
     const j = (await up.json()) as { mediaId: string };
     slideMediaIds.push(j.mediaId);

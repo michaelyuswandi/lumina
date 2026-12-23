@@ -6,7 +6,7 @@ use serde_json::{json, Value};
 use super::http_client::{http_get_json, http_post_json, http_post_json_timeout};
 use super::models::{
     LuxoraChaserSummary, LuxoraConfig, LuxoraCue, LuxoraCueAction, LuxoraSceneSummary,
-    LuxoraShowfileSummary, LuxoraStatus,
+    LuxoraShowfileSummary, LuxoraStatus, LuxoraTimelineCueSummary,
 };
 
 pub(super) fn now_ms() -> u64 {
@@ -153,6 +153,29 @@ fn parse_showfiles(val: &Value) -> Vec<LuxoraShowfileSummary> {
         .unwrap_or_default()
 }
 
+fn parse_timeline_cues(tl: &Value) -> Vec<LuxoraTimelineCueSummary> {
+    tl.get("timeline")
+        .and_then(|t| t.get("cues"))
+        .and_then(Value::as_array)
+        .map(|arr| {
+            arr.iter()
+                .filter_map(|c| {
+                    Some(LuxoraTimelineCueSummary {
+                        id: c.get("id")?.as_str()?.to_string(),
+                        time_sec: c.get("time_sec").and_then(Value::as_f64).unwrap_or(0.0) as f32,
+                        code: c.get("code").and_then(Value::as_str).unwrap_or("").to_string(),
+                        label: c.get("label").and_then(Value::as_str).unwrap_or("").to_string(),
+                        scene_id: c.get("scene_id").and_then(Value::as_str).unwrap_or("").to_string(),
+                        cue_note: c.get("cue_note").and_then(Value::as_str).unwrap_or("").to_string(),
+                        fade_override_sec: c.get("fade_override_sec").and_then(Value::as_f64).map(|x| x as f32),
+                        drama_atmosphere: c.get("drama_atmosphere").and_then(Value::as_str).map(str::to_string),
+                    })
+                })
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
 pub(super) fn refresh_status_and_catalog(
     cfg: &mut LuxoraConfig,
     status_lock: &Arc<RwLock<LuxoraStatus>>,
@@ -184,16 +207,17 @@ pub(super) fn refresh_status_and_catalog(
     let prev_tl_name = status_lock.read().ok().and_then(|s| s.timeline_name.clone());
     let need_cat = fetch_catalog || (connected && st_tl_name.is_some() && st_tl_name != prev_tl_name);
 
-    let (pin_required, read_only_mode) = match http_get_json(&cfg.host, cfg.port, "/api/remote/info") {
+    let (pin_required, read_only_mode, bridge_locked) = match http_get_json(&cfg.host, cfg.port, "/api/remote/info") {
         Ok((200, v, _)) => (
             v.get("pinRequired").and_then(Value::as_bool).unwrap_or(true),
             v.get("readOnlyMode").and_then(Value::as_bool).unwrap_or(false),
+            v.get("bridgeLocked").and_then(Value::as_bool).unwrap_or(false),
         ),
-        _ => (true, false),
+        _ => (true, false, false),
     };
 
     let (mut auth_ok, mut active_scene_id, mut active_scene_name) = (false, None, None);
-    let (mut scenes, mut chasers, mut showfiles) = (None, None, None);
+    let (mut scenes, mut chasers, mut showfiles, mut timeline_cues) = (None, None, None, None);
     let (mut timeline_name, mut timeline_sync_source, mut rpc_err) = (st_tl_name, st_sync_src, last_err);
 
     if connected && need_cat {
@@ -214,6 +238,7 @@ pub(super) fn refresh_status_and_catalog(
             if let Ok((tl, _)) = call_rpc(cfg, "get_timeline_snapshot", json!({})) {
                 timeline_name = tl.get("timeline").and_then(|t| t.get("name")).and_then(Value::as_str).map(str::to_string).or(timeline_name);
                 timeline_sync_source = tl.get("sync_source").and_then(Value::as_str).map(str::to_string).or(timeline_sync_source);
+                timeline_cues = Some(parse_timeline_cues(&tl));
             }
             if let Ok((sf, _)) = call_rpc(cfg, "list_local_showfiles", json!({})) {
                 showfiles = Some(parse_showfiles(&sf));
@@ -227,6 +252,7 @@ pub(super) fn refresh_status_and_catalog(
         st.connected = connected;
         st.pin_required = pin_required;
         st.read_only_mode = read_only_mode;
+        st.bridge_locked = bridge_locked;
         st.latency_ms = latency_ms;
         st.active_cue_code = active_cue_code;
         st.next_cue_code = next_cue_code;
@@ -241,6 +267,7 @@ pub(super) fn refresh_status_and_catalog(
             if let Some(s) = scenes { st.scenes = s; }
             if let Some(c) = chasers { st.chasers = c; }
             if let Some(sf) = showfiles { st.showfiles = sf; }
+            if let Some(tc) = timeline_cues { st.timeline_cues = tc; }
         }
     }
 }

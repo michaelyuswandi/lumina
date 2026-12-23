@@ -65,29 +65,8 @@ pub fn handle_connection(
     let content_len = headers.get("content-length").and_then(|v| v.parse::<usize>().ok()).unwrap_or(0);
     let (path, query_str) = raw_target.split_once('?').unwrap_or((raw_target, ""));
     if super::phone_cam_http::handle_http_phone_cam(&mut reader, &mut stream, app, method, path, query_str, content_len) { return; }
-    if method == "POST" && path == "/api/remote/upload" {
-        super::remote_upload::handle_upload(&mut stream, &mut reader, app, &headers, content_len);
-    } else if method == "POST" && path == "/api/remote/auth" {
-        let Ok(body) = super::remote::read_body_limited(&mut reader, content_len) else {
-            write_simple(&mut stream, 400, "text/plain", b"Invalid body");
-            return;
-        };
-        super::remote::handle_auth(&mut stream, app, &body);
-    } else if method == "POST" && path == "/api/remote/action" {
-        let Ok(body) = super::remote::read_body_limited(&mut reader, content_len) else {
-            write_simple(&mut stream, 400, "text/plain", b"Invalid body");
-            return;
-        };
-        super::remote::handle_action(&mut stream, app, auth_token, &body);
-    } else if path == "/api/remote/search" {
-        let q = query_param(query_str, "q").unwrap_or("");
-        let kind = query_param(query_str, "kind");
-        super::remote_search::handle_search(&mut stream, app, auth_token, q, kind);
-    } else if path == "/api/remote/bible" {
-        let q = query_param(query_str, "q").unwrap_or("");
-        let ver = query_param(query_str, "version");
-        super::remote_search::handle_bible(&mut stream, app, auth_token, q, ver);
-    } else if path == "/api/snapshot" {
+    if super::remote_auth::dispatch_remote(&mut stream, &mut reader, app, method, path, query_str, &headers, auth_token, content_len) { return; }
+    if path == "/api/snapshot" {
         serve_snapshot(&mut stream, app);
     } else if path == "/api/events" {
         serve_sse(stream, app, clients, shutdown);
@@ -280,7 +259,7 @@ pub(super) fn mime_for_asset(path: &str) -> &'static str {
     else { "application/octet-stream" }
 }
 
-fn query_param<'a>(qs: &'a str, key: &str) -> Option<&'a str> {
+pub(super) fn query_param<'a>(qs: &'a str, key: &str) -> Option<&'a str> {
     qs.split('&').filter_map(|p| p.split_once('=')).find(|(k, _)| *k == key).map(|(_, v)| v)
 }
 

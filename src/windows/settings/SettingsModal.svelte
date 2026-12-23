@@ -5,6 +5,7 @@
   import type { IconName } from "../../components/ui/IconPaths";
   import { fmtMod } from "../../lib/shortcuts";
   import type { DisplayInfo, OutputScreen, ProjectionSnapshot, SlideTheme } from "../../lib/types";
+  import AutoLyricsTab from "./AutoLyricsTab.svelte";
   import DisplayTab from "./DisplayTab.svelte";
   import GeneralTab from "./GeneralTab.svelte";
   import ImportTab from "./ImportTab.svelte";
@@ -14,7 +15,7 @@
   import StorageTab from "./StorageTab.svelte";
   import TypographyTab from "./TypographyTab.svelte";
 
-  export type SettingsTab = "display" | "typography" | "general" | "luxora" | "mcp" | "shortcuts" | "storage" | "import";
+  export type SettingsTab = "display" | "typography" | "general" | "autolyrics" | "luxora" | "mcp" | "shortcuts" | "storage" | "import";
 
   interface Props {
     snapshot: ProjectionSnapshot;
@@ -48,7 +49,7 @@
 
   const sections: Array<{
     group: string;
-    items: Array<{ id: SettingsTab; label: string; icon: IconName; color: string }>;
+    items: Array<{ id: SettingsTab; label: string; icon: IconName; color: string; badge?: string }>;
   }> = [
     {
       group: "Outputs & Visuals",
@@ -61,6 +62,7 @@
       group: "Operation",
       items: [
         { id: "general", label: "Live Safety & Audio", icon: "shield", color: "#f59e0b" },
+        { id: "autolyrics", label: "Auto Lyrics", icon: "mic", color: "#10b981", badge: "BETA" },
         { id: "luxora", label: "Lighting (Luxora)", icon: "zap", color: "#eab308" },
         { id: "mcp", label: "AI & MCP", icon: "sparkles", color: "#8b5cf6" },
         { id: "shortcuts", label: "Keyboard Shortcuts", icon: "keyboard", color: "#06b6d4" },
@@ -105,6 +107,7 @@
               <Icon name={t.icon} size={13} strokeWidth={2} />
             </span>
             <span class="nav-lbl">{t.label}</span>
+            {#if t.badge}<span class="nav-beta">{t.badge}</span>{/if}
           </button>
         {/each}
       {/each}
@@ -117,6 +120,7 @@
             <Icon name={activeMeta.icon} size={13} strokeWidth={2} />
           </span>
           <span class="head-title">{activeMeta.label}</span>
+          {#if "badge" in activeMeta && activeMeta.badge}<span class="nav-beta">{activeMeta.badge}</span>{/if}
         </div>
         <div class="head-right">
           <span class="head-sub tabular">{fmtMod(",")} • Esc to close</span>
@@ -137,6 +141,8 @@
           <GeneralTab
             {snapshot} {onSetAutoOpenOutput} {onSetWebPort} {onSetLiveSafety}
           />
+        {:else if activeTab === "autolyrics"}
+          <AutoLyricsTab />
         {:else if activeTab === "luxora"}
           <LuxoraTab {snapshot} {onSnapshot} />
         {:else if activeTab === "mcp"}
@@ -199,6 +205,7 @@
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25), 0 1px 2px rgba(0, 0, 0, 0.18);
   }
   .nav-lbl { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .nav-beta { margin-left: auto; font-family: var(--font-mono); font-size: 8.5px; font-weight: 700; letter-spacing: 0.06em; padding: 1px 5px; border-radius: 4px; background: var(--badge-amber-bg); border: 1px solid var(--badge-amber-border); color: var(--badge-amber-fg); flex-shrink: 0; }
   .main-col { display: flex; flex-direction: column; min-height: 0; background: var(--bg-modal); }
   .modal-head {
     display: flex; align-items: center; justify-content: space-between;

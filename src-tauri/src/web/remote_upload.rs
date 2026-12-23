@@ -2,6 +2,8 @@ use std::collections::HashMap;
 use std::fs::File;
 use std::io::{BufReader, Read, Write};
 use std::net::TcpStream;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use tauri::{AppHandle, Manager};
 
 use super::http::write_simple;
@@ -9,6 +11,7 @@ use crate::commands::broadcast_snapshot;
 use crate::state::{AppState, RemoteRole};
 
 const MAX_UPLOAD_BYTES: usize = 512 * 1024 * 1024;
+static NEXT_UPLOAD_SEQ: AtomicU64 = AtomicU64::new(1);
 
 pub fn handle_upload<R: Read>(
     stream: &mut TcpStream,
@@ -37,6 +40,9 @@ pub fn handle_upload<R: Read>(
         write_simple(stream, 400, "text/plain", b"Invalid upload size (max 512 MB)");
         return;
     }
+
+    // Allow slower church Wi-Fi chunks during large media uploads.
+    let _ = stream.set_read_timeout(Some(Duration::from_secs(30)));
 
     if let (Some(deck_id), Some(slide_idx_s)) = (headers.get("x-deck-id"), headers.get("x-slide-index")) {
         let idx = slide_idx_s.parse::<usize>().unwrap_or(0);
@@ -76,8 +82,10 @@ pub fn handle_upload<R: Read>(
         }
     };
 
+    let ts_ms = SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_millis()).unwrap_or(0);
+    let seq = NEXT_UPLOAD_SEQ.fetch_add(1, Ordering::Relaxed);
     let tmp_path = std::env::temp_dir().join(format!(
-        "lumina-rem-{}-{}",
+        "lumina-rem-{}-{ts_ms}-{seq}-{}",
         std::process::id(),
         clean_name.replace(' ', "_")
     ));

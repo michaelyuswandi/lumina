@@ -3,6 +3,7 @@
   import { formatTimecode, parseTimecode } from "../../lib/timecode";
   import type { AudioTrackMeta, VideoTransport } from "../../lib/types";
   import AudioIcon from "./AudioIcon.svelte";
+  import VideoBookmarkStrip from "./VideoBookmarkStrip.svelte";
 
   interface Props {
     transport: VideoTransport;
@@ -245,6 +246,12 @@
       </span>
     </div>
   </div>
+
+  <VideoBookmarkStrip
+    markers={meta?.cueMarkers ?? []}
+    {curTime}
+    onJump={(sec) => onControlVideo({ seekSeconds: sec })}
+  />
 </div>
 
 <style>

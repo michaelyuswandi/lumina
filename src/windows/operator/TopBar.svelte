@@ -2,11 +2,13 @@
   import { onMount } from "svelte";
   import BrandLogo from "../../components/ui/BrandLogo.svelte";
   import Icon from "../../components/ui/Icon.svelte";
+  import { subscribeAutoLyricsRuntime, type AutoLyricsRuntimeState } from "../../lib/autoLyricsApi";
   import { luxoraApi, subscribeLuxoraStatus } from "../../lib/luxoraApi";
   import { fmtMod, fmtShiftMod } from "../../lib/shortcuts";
   import { applyUiTheme, getUiThemePref, resolveEffectiveTheme, subscribeUiTheme } from "../../lib/uiTheme";
   import { checkForUpdates, subscribeUpdater } from "../../lib/updater";
   import type { ActivePropState, DisplayInfo, LuxoraConfig, LuxoraStatus, OutputScreen, OverrideMode, ProjectionSnapshot, PropItem, RemoteConfig, RemoteSessionInfo, StageControlState, WebServerStatus } from "../../lib/types";
+  import AutoLyricsPopover from "./AutoLyricsPopover.svelte";
   import LuxoraPopover from "./LuxoraPopover.svelte";
   import PropsPopover from "./PropsPopover.svelte";
   import RemotePopover from "./RemotePopover.svelte";
@@ -43,6 +45,7 @@
     onSetOverride: (mode: OverrideMode) => void;
     onOpenDisplaySettings: () => void;
     onOpenLuxoraSettings?: () => void;
+    onOpenAutoLyricsSettings?: () => void;
     onOpenSettings: () => void;
   }
 
@@ -50,20 +53,24 @@
     activeDisplay, outputOpen, screens, webServer, remoteConfig, remoteSessions,
     luxoraConfig, propsList = [], activeProps = [], inEditor, aiOpen = false, liveStepLabel, overrideMode, stageControl,
     onSnapshot, onToggleAi, onToggleScreen, onUpdateRemoteConfig,
-    onKickRemote, onUpdateStageControl, onStepLive, onSetOverride, onOpenDisplaySettings, onOpenLuxoraSettings, onOpenSettings,
+    onKickRemote, onUpdateStageControl, onStepLive, onSetOverride, onOpenDisplaySettings, onOpenLuxoraSettings, onOpenAutoLyricsSettings, onOpenSettings,
   }: Props = $props();
 
   let showStagePopover = $state(false);
   let showScreensPopover = $state(false);
   let showRemotePopover = $state(false);
   let showPropsPopover = $state(false);
+  let showAutoLyricsPopover = $state(false);
+  let alAnchorLeft = $state(320);
+  let alRuntime = $state<AutoLyricsRuntimeState | null>(null);
   let updateAvailableVer = $state<string | null>(null);
   onMount(() => {
     const unsubUpd = subscribeUpdater((s) => {
       updateAvailableVer = s.status === "available" ? s.availableVersion : null;
     });
+    const unsubAl = subscribeAutoLyricsRuntime((rt) => (alRuntime = rt));
     const t = setTimeout(() => void checkForUpdates(true), 4500);
-    return () => { unsubUpd(); clearTimeout(t); };
+    return () => { unsubUpd(); unsubAl(); clearTimeout(t); };
   });
   let showLuxoraPopover = $state(false);
   let luxAnchorLeft = $state(260);
@@ -132,6 +139,19 @@
     <button class="btn btn-compact tabular" class:props-on={activeProps.length > 0} title="Live Overlay Props ({propsHotkeyHint} to Clear All)" aria-label="Overlay Props" onclick={() => (showPropsPopover = !showPropsPopover)}>
       <Icon name="sparkles" size={12} />
       {#if activeProps.length > 0}<span>{activeProps.length}</span>{/if}
+    </button>
+
+    <button
+      class="btn output-btn btn-compact"
+      class:active={Boolean(alRuntime?.listening && alRuntime.mode === "copilot")}
+      class:al-auto-on={Boolean(alRuntime?.listening && alRuntime.mode === "auto")}
+      title="Auto Lyrics (BETA) — Whisper Lokal"
+      aria-label="Auto Lyrics BETA"
+      onclick={(e) => { alAnchorLeft = Math.round(e.currentTarget.getBoundingClientRect().left); showAutoLyricsPopover = !showAutoLyricsPopover; }}
+    >
+      <Icon name="mic" size={12} />
+      <span>{alRuntime?.listening ? (alRuntime.mode === "auto" ? "AUTO" : "CO-PILOT") : "Auto Lyrics"}</span>
+      <span class="tb-beta">BETA</span>
     </button>
 
     {#if luxoraConfig?.enabled}
@@ -209,6 +229,13 @@
 {#if showPropsPopover && onSnapshot}
   <PropsPopover {propsList} {activeProps} {screens} {onSnapshot} onClose={() => (showPropsPopover = false)} />
 {/if}
+{#if showAutoLyricsPopover}
+  <AutoLyricsPopover
+    anchorLeft={alAnchorLeft}
+    onOpenSettings={() => (onOpenAutoLyricsSettings ?? onOpenSettings)()}
+    onClose={() => (showAutoLyricsPopover = false)}
+  />
+{/if}
 {#if showLuxoraPopover && luxoraConfig?.enabled}
   <LuxoraPopover
     config={luxoraConfig}
@@ -240,6 +267,8 @@
   .stage-alert-on { border-color: var(--badge-amber-border); background: var(--badge-amber-bg); color: var(--badge-amber-fg); }
   .props-on { border-color: var(--badge-live-border); background: var(--badge-live-bg); color: var(--badge-live-fg); }
   .output-btn.active { background: var(--badge-blue-bg); border-color: var(--badge-blue-border); color: var(--badge-blue-fg); }
+  .output-btn.al-auto-on { background: var(--badge-green-bg); border-color: var(--badge-green-border); color: var(--badge-green-fg); }
+  .tb-beta { font-family: var(--font-mono); font-size: 8px; font-weight: 700; letter-spacing: 0.05em; padding: 0 4px; border-radius: 3px; background: var(--badge-amber-bg); border: 1px solid var(--badge-amber-border); color: var(--badge-amber-fg); }
   .override-btn.active-live { background: var(--badge-live-bg); border-color: var(--badge-live-border); color: var(--badge-live-fg); }
   .override-btn.active-clear { background: var(--badge-amber-bg); border-color: var(--badge-amber-border); color: var(--badge-amber-fg); }
   .override-btn.active-logo { background: var(--badge-green-bg); border-color: var(--badge-green-border); color: var(--badge-green-fg); }

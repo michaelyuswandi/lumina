@@ -108,6 +108,7 @@
       }}
       onpointermove={(e) => { if (activeDragKind) applyCanvasPointer(e, activeDragKind); }}
       onpointerup={() => (activeDragKind = null)}
+      onpointercancel={() => (activeDragKind = null)}
     ></canvas>
     {#if !peaks && !loadErr}<span class="wave-msg">Analyzing waveform…</span>{/if}
     {#if loadErr && duration <= 0}<span class="wave-msg err">Waveform unavailable: {loadErr}</span>{/if}

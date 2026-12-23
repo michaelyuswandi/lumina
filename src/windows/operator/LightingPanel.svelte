@@ -67,10 +67,10 @@
 <div class="lux-panel">
   <div class="lp-top">
     <div class="lp-state">
-      <span class="dot" class:ok={status?.connected && !config.paused} class:paused={config.paused}></span>
+      <span class="dot" class:ok={status?.connected && !config.paused && !status?.bridgeLocked} class:paused={config.paused || Boolean(status?.bridgeLocked)}></span>
       <span class="st-txt">
         {#if config.paused}Paused
-        {:else if status?.connected}{status.readOnlyMode ? "Read-Only" : status.authOk ? "Synced" : "Needs PIN"}
+        {:else if status?.connected}{status.bridgeLocked ? "FOH Locked" : status.readOnlyMode ? "Read-Only" : status.authOk ? "Synced" : "Needs PIN"}
         {:else}Offline{/if}
       </span>
       {#if status?.activeCueCode}
@@ -146,7 +146,7 @@
           type="button"
           class="sc-btn"
           class:active={status?.activeSceneId === sc.id}
-          disabled={!status?.connected || config.paused || status?.readOnlyMode}
+          disabled={!status?.connected || config.paused || status?.readOnlyMode || status?.bridgeLocked}
           onclick={() => fireScene(sc)}
         >
           <span class="sc-dot" style:background={sc.accentHex || "#3b82f6"}></span>

@@ -1,3 +1,4 @@
+mod auto_lyrics;
 mod bible;
 mod capture;
 mod commands;
@@ -19,6 +20,12 @@ use commands::ai::{ai_chat_completion, ai_list_models, get_ai_config, probe_ai_m
 use commands::ai_agent::{approve_ai_agent_action, run_ai_agent, stop_ai_agent, undo_ai_agent_run, AiAgentHub};
 use commands::bg_index::{auto_match_schedule_backgrounds, save_media_index_tags, save_song_index_tags, set_song_tempo};
 use commands::audio::{delete_audio_playlist, load_audio_playlist, read_audio_bytes, reorder_audio_queue, save_audio_playlist, set_audio_deck_prefs, set_audio_track_meta, shuffle_audio_queue};
+use commands::auto_lyrics::{
+    auto_lyrics_notify_manual_override, auto_lyrics_process_audio, auto_lyrics_transcribe_test,
+    cancel_auto_lyrics_download, delete_auto_lyrics_engine, delete_auto_lyrics_model,
+    download_auto_lyrics_engine, download_auto_lyrics_model, get_auto_lyrics_status,
+    start_auto_lyrics_engine, stop_auto_lyrics_engine, update_auto_lyrics_config,
+};
 use commands::bible::{get_bible_status, import_bible_file, list_bible_books, project_bible_verses, search_bible};
 use commands::capture::{get_capture_permission, list_capture_targets, open_capture_settings, request_capture_permission};
 use commands::display::{
@@ -138,6 +145,7 @@ pub fn run() {
             app.manage(web_hub);
             app.manage(ndi::NdiHub::new());
             app.manage(AiAgentHub::new());
+            app.manage(auto_lyrics::AutoLyricsHub::new());
             app.manage(media::stream_bridge::LiveStreamHub::new());
             let lux_hub = luxora::LuxoraHub::new();
             if lux_cfg.enabled {
@@ -290,6 +298,11 @@ pub fn run() {
             trigger_luxora_cue, set_luxora_cue, report_media_timecode,
             get_mcp_status, update_mcp_config, regenerate_mcp_token,
             smart_search_items, match_schedule_list, add_many_to_schedule,
+            get_auto_lyrics_status, update_auto_lyrics_config,
+            download_auto_lyrics_model, cancel_auto_lyrics_download, delete_auto_lyrics_model,
+            download_auto_lyrics_engine, delete_auto_lyrics_engine,
+            start_auto_lyrics_engine, stop_auto_lyrics_engine,
+            auto_lyrics_transcribe_test, auto_lyrics_process_audio, auto_lyrics_notify_manual_override,
         ])
         .run(tauri::generate_context!())
         .expect("error while running SLI application");
