@@ -11,8 +11,14 @@
   let ndiStatus = $state<NdiStatus | null>(null);
 
   $effect(() => {
+    void screen.enabled;
+    void screen.ndiStreamName;
+    void screen.ndiFps;
     if (isTauriRuntime) {
-      void api.getNdiStatus().then((st) => (ndiStatus = st)).catch(() => {});
+      const t = setTimeout(() => {
+        void api.getNdiStatus().then((st) => (ndiStatus = st)).catch(() => {});
+      }, 150);
+      return () => clearTimeout(t);
     }
   });
 </script>
@@ -24,7 +30,7 @@
       {#if ndiStatus?.error}
         <span class="err-txt">{ndiStatus.error}</span>
       {:else if ndiStatus?.available}
-        NDI ready (True Alpha RGBA{ndiStatus.ffmpegAvailable ? " + Video FFmpeg" : ""})
+        {ndiStatus.activeSenders > 0 ? `NDI aktif (${ndiStatus.activeSenders} sender)` : "NDI siap — aktifkan screen untuk mulai broadcast"} • Alpha RGBA{ndiStatus.ffmpegAvailable ? " + Video FFmpeg" : ""}
       {:else}
         Checking NDI Runtime…
       {/if}
@@ -33,7 +39,7 @@
   <input
     class="ndi-input"
     value={screen.ndiStreamName ?? ""}
-    placeholder={`Lumina — ${screen.name}`}
+    placeholder={`Lumina - ${screen.name}`}
     onchange={(e) => onUpdate({ ndiStreamName: e.currentTarget.value.trim() || null })}
   />
 </div>
@@ -56,6 +62,12 @@
   </div>
 </div>
 
+{#if ndiStatus?.available}
+  <div class="ndi-hint">
+    Runtime: <code>{ndiStatus.runtimePath ?? "libndi"}</code>. Jika OBS belum auto-detect di macOS: aktifkan izin <strong>Local Network</strong> untuk Lumina & OBS, atau gunakan <strong>DistroAV</strong> / tambahkan IP Mac ke <code>~/.ndi/ndi-config.v1.json</code>.
+  </div>
+{/if}
+
 <style>
   .ndi-input {
     max-width: 210px;
@@ -70,4 +82,15 @@
     font-size: 12.5px;
   }
   .err-txt { color: #fca5a5; }
+  .ndi-hint {
+    margin-top: 6px;
+    padding: 8px 10px;
+    border-radius: 5px;
+    border: 1px solid var(--border-hairline);
+    background: var(--bg-well);
+    color: var(--text-secondary);
+    font-size: 11px;
+    line-height: 1.45;
+  }
+  .ndi-hint code { font-family: var(--font-mono); font-size: 10.5px; color: var(--text-primary); }
 </style>

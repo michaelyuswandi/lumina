@@ -29,6 +29,7 @@
     aiOpen?: boolean;
     liveStepLabel: string | null;
     overrideMode: OverrideMode;
+    textCleared?: boolean;
     stageControl: StageControlState;
     onSnapshot?: (snap: ProjectionSnapshot) => void;
     onToggleAi?: () => void;
@@ -51,7 +52,7 @@
 
   let {
     activeDisplay, outputOpen, screens, webServer, remoteConfig, remoteSessions,
-    luxoraConfig, propsList = [], activeProps = [], inEditor, aiOpen = false, liveStepLabel, overrideMode, stageControl,
+    luxoraConfig, propsList = [], activeProps = [], inEditor, aiOpen = false, liveStepLabel, overrideMode, textCleared = false, stageControl,
     onSnapshot, onToggleAi, onToggleScreen, onUpdateRemoteConfig,
     onKickRemote, onUpdateStageControl, onStepLive, onSetOverride, onOpenDisplaySettings, onOpenLuxoraSettings, onOpenAutoLyricsSettings, onOpenSettings,
   }: Props = $props();
@@ -76,6 +77,8 @@
   let luxAnchorLeft = $state(260);
   let luxStatus = $state<LuxoraStatus | null>(null);
   let activeScreenCount = $derived(screens.filter((s) => s.enabled).length);
+  let isClearTextActive = $derived(textCleared || overrideMode === "clearText");
+  let isLiveOnAir = $derived(outputOpen && overrideMode !== "blackout");
   let isLightUi = $state(resolveEffectiveTheme(getUiThemePref()) === "light");
   const propsHotkeyHint = fmtShiftMod("P");
   const settingsHotkeyHint = fmtMod(",");
@@ -107,7 +110,7 @@
 <header class="topbar">
   <div class="group">
     <div class="brand">
-      <span class="tally-dot" class:on={outputOpen && overrideMode === "live"}></span>
+      <span class="tally-dot" class:on={isLiveOnAir}></span>
       <BrandLogo size={20} />
       <span class="brand-name">Lumina</span>
     </div>
@@ -186,11 +189,11 @@
     {#each overrides as o (o.mode)}
       <button
         class="btn override-btn"
-        class:active-live={o.mode === "live" && overrideMode === "live" && outputOpen}
-        class:active-clear={o.mode === "clearText" && overrideMode === "clearText"}
+        class:active-live={o.mode === "live" && isLiveOnAir}
+        class:active-clear={o.mode === "clearText" && isClearTextActive}
         class:active-logo={o.mode === "logo" && overrideMode === "logo"}
         class:active-black={o.mode === "blackout" && overrideMode === "blackout"}
-        title={o.mode === "live" ? (overrideMode === "live" && outputOpen ? "Live on Output — click or press F1 again to Unlive (hide 2nd screen)" : "Show Live on Output (F1)") : undefined}
+        title={o.mode === "live" ? (isLiveOnAir ? (overrideMode === "logo" ? "Logo active over Live — click or press F1 to return to slides" : "Live on Output — click or press F1 again to Unlive (hide 2nd screen)") : "Show Live on Output (F1)") : o.mode === "clearText" ? (isClearTextActive ? "Text cleared (sticky) — click or press F2 to show text again" : "Clear Text / hide text while staying Live (F2)") : o.mode === "logo" ? (overrideMode === "logo" ? "Logo active (sticky) — click or press F3 to hide Logo" : "Show Logo over Live (F3)") : "Blackout output (Esc)"}
         onclick={() => onSetOverride(o.mode)}
       >
         <span>{o.label}</span>

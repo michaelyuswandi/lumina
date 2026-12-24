@@ -141,14 +141,14 @@
   {@const showWinMenu = isTauriRuntime && !isMacPlatform}
   <div class="operator-shell" class:has-menubar={showWinMenu}>
     {#if showWinMenu}
-      <WinMenuBar outputOpen={snapshot.outputOpen} stageOpen={snapshot.stageOpen} overrideMode={snapshot.overrideMode} {libOpen} onNewSong={() => { editingSong = null; showSongModal = true; }} onNewDeck={() => { editingDeck = null; showDeckEditor = true; }} onOpenSchedule={handleOpenSchedule} onSaveSchedule={handleSaveSchedule} onExportBundle={handleExportBundle} onToggleOutput={() => void runAction(api.toggleOutputWindow(!snapshot?.outputOpen, null))} onToggleStage={() => void runAction(api.toggleStageWindow(!snapshot?.stageOpen, null))} onSetOverride={(mode: OverrideMode) => dispatchOverrideOrToggleLive(mode, snapshot, runAction)} onToggleLibrary={() => setLibOpen(!libOpen)} onOpenSettings={openSettings} onShowAbout={() => (statusNotice = "Lumina v0.1.6 — Church Presentation Engine")} />
+      <WinMenuBar outputOpen={snapshot.outputOpen} stageOpen={snapshot.stageOpen} overrideMode={snapshot.overrideMode} textCleared={Boolean(snapshot.textCleared || snapshot.overrideMode === "clearText")} {libOpen} onNewSong={() => { editingSong = null; showSongModal = true; }} onNewDeck={() => { editingDeck = null; showDeckEditor = true; }} onOpenSchedule={handleOpenSchedule} onSaveSchedule={handleSaveSchedule} onExportBundle={handleExportBundle} onToggleOutput={() => void runAction(api.toggleOutputWindow(!snapshot?.outputOpen, null))} onToggleStage={() => void runAction(api.toggleStageWindow(!snapshot?.stageOpen, null))} onSetOverride={(mode: OverrideMode) => dispatchOverrideOrToggleLive(mode, snapshot, runAction)} onToggleLibrary={() => setLibOpen(!libOpen)} onOpenSettings={openSettings} onShowAbout={() => (statusNotice = "Lumina v0.1.6 — Church Presentation Engine")} />
     {/if}
     <TopBar
       {activeDisplay} outputOpen={snapshot.outputOpen} screens={snapshot.screens} webServer={snapshot.webServer} inEditor={showSongModal || showDeckEditor} aiOpen={showAiPanel}
       propsList={snapshot.props ?? []} activeProps={snapshot.activeProps ?? []}
       remoteConfig={snapshot.remoteConfig ?? { enabled: false, liveLocked: false, clickerPin: "1122", assistantPin: "3344", fullPin: "7788" }} remoteSessions={snapshot.remoteSessions ?? []}
       luxoraConfig={snapshot.luxoraConfig}
-      liveStepLabel={snapshot.live.item ? `${snapshot.live.slideIndex + 1}/${snapshot.live.item.slides.length}` : null} overrideMode={snapshot.overrideMode} stageControl={snapshot.stageControl}
+      liveStepLabel={snapshot.live.item ? `${snapshot.live.slideIndex + 1}/${snapshot.live.item.slides.length}` : null} overrideMode={snapshot.overrideMode} textCleared={Boolean(snapshot.textCleared || snapshot.overrideMode === "clearText")} stageControl={snapshot.stageControl}
       onSnapshot={(next) => (snapshot = next)}
       onToggleAi={() => (showAiPanel = !showAiPanel)}
       onToggleScreen={(id, en) => void runAction(api.toggleScreen(id, en))} onUpdateRemoteConfig={(cfg) => void runAction(api.updateRemoteConfig(cfg))} onKickRemote={(sid) => void runAction(api.kickRemoteSession(sid))}
@@ -276,7 +276,7 @@
     <AudioDeck
       deck={snapshot.audioDeck} track={audioTrack} media={snapshot.media} fadeMs={snapshot.audioFadeMs}
       playlists={snapshot.audioPlaylists ?? []} audioMeta={snapshot.audioMeta ?? {}}
-      videoLiveActive={Boolean(snapshot.live.item?.kind === "video" && snapshot.videoTransport.playing && !snapshot.videoTransport.muted && snapshot.overrideMode === "live")}
+      videoLiveActive={Boolean(snapshot.live.item?.kind === "video" && snapshot.videoTransport.playing && !snapshot.videoTransport.muted && (snapshot.overrideMode === "live" || snapshot.overrideMode === "clearText"))}
       luxoraEnabled={Boolean(snapshot.luxoraConfig?.enabled)}
       onRunAction={(p, msg) => void runAction(p, msg)}
     />

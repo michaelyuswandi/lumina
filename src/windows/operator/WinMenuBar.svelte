@@ -8,6 +8,7 @@
     outputOpen: boolean;
     stageOpen: boolean;
     overrideMode: OverrideMode;
+    textCleared?: boolean;
     libOpen: boolean;
     onNewSong: () => void;
     onNewDeck: () => void;
@@ -23,7 +24,7 @@
   }
 
   let {
-    outputOpen, stageOpen, overrideMode, libOpen,
+    outputOpen, stageOpen, overrideMode, textCleared = false, libOpen,
     onNewSong, onNewDeck, onOpenSchedule, onSaveSchedule, onExportBundle,
     onToggleOutput, onToggleStage, onSetOverride, onToggleLibrary, onOpenSettings, onShowAbout,
   }: Props = $props();
@@ -104,8 +105,8 @@
         { label: "Audience Output", checked: outputOpen, action: onToggleOutput },
         { label: "Stage Monitor", checked: stageOpen, action: onToggleStage },
         { sep: true },
-        { label: "Live", shortcut: "F1", checked: overrideMode === "live" && outputOpen, action: () => onSetOverride("live") },
-        { label: "Clear Text", shortcut: "F2", checked: overrideMode === "clearText", action: () => onSetOverride("clearText") },
+        { label: "Live", shortcut: "F1", checked: outputOpen && overrideMode !== "blackout", action: () => onSetOverride("live") },
+        { label: "Clear Text", shortcut: "F2", checked: textCleared || overrideMode === "clearText", action: () => onSetOverride("clearText") },
         { label: "Logo", shortcut: "F3", checked: overrideMode === "logo", action: () => onSetOverride("logo") },
         { label: "Blackout", shortcut: "Esc", checked: overrideMode === "blackout", action: () => onSetOverride("blackout") },
         { sep: true },

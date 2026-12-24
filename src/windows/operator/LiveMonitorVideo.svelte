@@ -50,8 +50,9 @@
 
   let framing = $derived(computeMediaFraming(meta, "contain"));
   let luxoraSyncOn = $derived(Boolean(luxoraEnabled && !luxoraPaused && syncDramaTimecode && dramaSyncActive));
+  const isStageMode = $derived(overrideMode === "live" || overrideMode === "clearText");
   const pushTc = (v: HTMLVideoElement, force = false) => {
-    if (luxoraSyncOn) pushLiveVideoTimecode(v, liveItem?.clipMediaId, liveAsset?.name || liveItem?.title || "video", overrideMode === "live", force);
+    if (luxoraSyncOn) pushLiveVideoTimecode(v, liveItem?.clipMediaId, liveAsset?.name || liveItem?.title || "video", isStageMode, force);
   };
 
   $effect(() => {
@@ -64,7 +65,7 @@
       if (v.readyState >= 1) v.currentTime = transport.seekSeconds;
       onTime(transport.seekSeconds, Number.isFinite(v.duration) ? v.duration : 0);
     }
-    if (transport.playing && overrideMode === "live") void v.play().catch(() => {});
+    if (transport.playing && isStageMode) void v.play().catch(() => {});
     else v.pause();
   });
 </script>
@@ -83,7 +84,7 @@
   style:transform={framing.transform}
   style:clip-path={framing.clipPath}
   onerror={() => { videoError = "Video gagal dimuat / codec tidak didukung (gunakan MP4 H.264/VP9)"; }}
-  oncanplay={(e) => { if (transport.playing && overrideMode === "live") void e.currentTarget.play().catch(() => {}); }}
+  oncanplay={(e) => { if (transport.playing && isStageMode) void e.currentTarget.play().catch(() => {}); }}
   ontimeupdate={(e) => {
     const v = e.currentTarget;
     onTime(v.currentTime, v.duration || 0);

@@ -14,11 +14,23 @@
 
   let current = $derived(slides[selectedIndex] ?? null);
 
+  function nextSlideLabel(): string {
+    if (!current) return `V${slides.length + 1}`;
+    const base = current.label.replace(/\(\d+\)$/, "").trim() || "S";
+    const re = new RegExp(`^${base.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?:\\((\\d+)\\))?$`, "i");
+    let maxNum = 0;
+    for (const s of slides) {
+      const m = s.label.trim().match(re);
+      if (m) maxNum = Math.max(maxNum, m[1] ? Number(m[1]) : 1);
+    }
+    return maxNum > 0 ? `${base}(${maxNum + 1})` : base;
+  }
+
   function addSlide() {
     const idx = slides.length + 1;
     const nextSlide: Slide = {
       id: `s-${Date.now()}-${idx}`,
-      label: `V${idx}`,
+      label: nextSlideLabel(),
       lines: "",
       backgroundMediaId: null,
       styleOverride: null,
@@ -155,7 +167,8 @@
 <style>
   .adv-wrap { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 8px; }
   .adv-toolbar { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
-  .danger { border-color: var(--accent-live); color: #fecdd3; }
+  .danger { background: var(--badge-live-bg); border-color: var(--badge-live-border); color: var(--badge-live-fg); font-weight: 600; }
+  .danger:hover:not(:disabled) { filter: brightness(1.08); }
   .adv-split { flex: 1; min-height: 0; display: grid; grid-template-columns: 170px minmax(0, 1fr); border: 1px solid var(--border-strong); border-radius: 5px; overflow: hidden; background: var(--bg-well); }
   .slide-rail { border-right: 1px solid var(--border-hairline); padding: 4px; display: flex; flex-direction: column; gap: 2px; }
   .rail-row { flex-shrink: 0; display: flex; align-items: center; gap: 5px; width: 100%; padding: 5px 6px; border: none; border-radius: 4px; background: transparent; text-align: left; cursor: pointer; }

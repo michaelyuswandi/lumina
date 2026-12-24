@@ -106,7 +106,7 @@ export function buildPresetLayout(presetId: string): ScreenLayout {
       presetId: "obs",
       bgColor: "transparent",
       safeTopPct: 3, safeRightPct: 5, safeBottomPct: 3.5, safeLeftPct: 5,
-      lowerThirdBgOpacity: 0.82, lowerThirdRadiusPx: 10, obsShadowPx: 3,
+      lowerThirdBgOpacity: 0.0, lowerThirdRadiusPx: 10, obsShadowPx: 3, lowerThirdOutlinePx: 4,
       widgets: [
         createWidget("clock", { id: "clk", visible: false, xPct: 78, yPct: 3, wPct: 19, hPct: 8, fontSizePx: 24, alignH: "right", alignV: "center", bgOpacity: 0.65 }),
         createWidget("timer", { id: "tmr", visible: false, xPct: 3, yPct: 3, wPct: 20, hPct: 8, fontSizePx: 24, alignH: "center", alignV: "center", bgOpacity: 0.65 }),
@@ -155,6 +155,7 @@ export function resolveScreenLayout(screen: OutputScreen): ScreenLayout {
     lowerThirdMaxHeightPct: base.lowerThirdMaxHeightPct ?? 24,
     lowerThirdCompactLines: base.lowerThirdCompactLines ?? false,
     lowerThirdCleanSubtitle: base.lowerThirdCleanSubtitle ?? true,
+    lowerThirdOutlinePx: base.lowerThirdOutlinePx ?? 4,
   };
 }
 

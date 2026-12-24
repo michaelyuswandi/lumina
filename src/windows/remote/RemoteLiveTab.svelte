@@ -74,6 +74,9 @@
       return;
     }
     confirmBlackout = false;
+    const textCleared = Boolean(snapshot.textCleared || snapshot.overrideMode === "clearText");
+    if (mode === "clearText" && snapshot.overrideMode === "clearText") { void act({ type: "setOverride", mode: "live" }); return; }
+    if (mode === "logo" && snapshot.overrideMode === "logo") { void act({ type: "setOverride", mode: textCleared ? "clearText" : "live" }); return; }
     void act({ type: "setOverride", mode });
   }
 
@@ -189,7 +192,7 @@
         {#each OVERRIDE_MODES as o (o.mode)}
           <button
             class="ovr-btn"
-            class:active={snapshot.overrideMode === o.mode}
+            class:active={o.mode === "live" ? snapshot.overrideMode !== "blackout" : o.mode === "clearText" ? Boolean(snapshot.textCleared || snapshot.overrideMode === "clearText") : snapshot.overrideMode === o.mode}
             class:confirm={o.mode === "blackout" && confirmBlackout}
             disabled={!canLive}
             onclick={() => handleOverride(o.mode)}

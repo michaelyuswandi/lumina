@@ -65,12 +65,13 @@
   let editingSecTitle = $state("");
   let swipedId = $state<string | null>(null);
   let swipePx = $state(0);
+  let tempMenu = $state<{ entryId: string; x: number; y: number } | null>(null);
   let viewMode = $state<ScheduleViewMode>(loadStoredStr("lumina.scheduleView", "list") === "thumb" ? "thumb" : "list");
   const SEC_COLORS = ["#3b82f6", "#d97706", "#16a34a", "#dc2626", "#a855f7"];
 
   function setView(m: ScheduleViewMode) { viewMode = m; saveStoredStr("lumina.scheduleView", m); }
   function safeRemove(entryId: string, isLive: boolean) {
-    if (isLive && confirmLiveDelId !== entryId) { confirmLiveDelId = entryId; setTimeout(() => { if (confirmLiveDelId === entryId) confirmLiveDelId = null; }, 2500); return; }
+    if (isLive && confirmLiveDelId !== entryId) { confirmLiveDelId = entryId; setTimeout(() => { if (confirmLiveDelId === entryId) confirmLiveDelId = null; }, 3500); return; }
     confirmLiveDelId = null; onRemoveSchedule(entryId);
   }
   function commitSectionEdit(entryId: string) { const t = editingSecTitle.trim(); editingSecId = null; if (t) onUpdateSection(entryId, t); }
@@ -100,7 +101,7 @@
     };
   }
   function onRowWheel(e: WheelEvent, entryId: string) {
-    if (Math.abs(e.deltaX) <= Math.abs(e.deltaY) * 1.2 || Math.abs(e.deltaX) < 3) return;
+    if (Math.abs(e.deltaX) <= Math.abs(e.deltaY) * 1.6 || Math.abs(e.deltaX) < 6) return;
     e.preventDefault();
     if (swipedId !== entryId) { swipedId = entryId; swipePx = 0; }
     swipePx = Math.max(0, Math.min(108, swipePx + e.deltaX));
@@ -174,7 +175,7 @@
             <div class="row-actions">
               <button class="btn-icon" title="Move Up" onclick={(e) => { e.stopPropagation(); onMoveSchedule(entry.entryId, -1); }}><Icon name="arrow-up" size={11} /></button>
               <button class="btn-icon" title="Move Down" onclick={(e) => { e.stopPropagation(); onMoveSchedule(entry.entryId, 1); }}><Icon name="arrow-down" size={11} /></button>
-              <button class="btn-icon" title="Remove" onclick={(e) => { e.stopPropagation(); onRemoveSchedule(entry.entryId); }}><Icon name="x" size={11} /></button>
+              <button class="btn-icon btn-del" title="Remove" onclick={(e) => { e.stopPropagation(); onRemoveSchedule(entry.entryId); }}><Icon name="x" size={11} /></button>
             </div>
           </div>
         </div>
@@ -184,7 +185,7 @@
           {@const rowSwipe = swipedId === entry.entryId ? Math.min(62, swipePx) : 0}
           {@const rowCue = luxoraEnabled ? (luxoraCues[`sch:${entry.entryId}`] ?? luxoraCues[`item:${item.id}`] ?? null) : null}
           <div class="row-shell" class:drop-here={dropIdx === idx} class:drop-after={dropIdx === schedule.length && idx === schedule.length - 1} onwheel={(e) => onRowWheel(e, entry.entryId)}>
-            {#if rowSwipe > 12}
+            {#if rowSwipe > 20}
               <button class="swipe-del" title="Delete from schedule" onclick={(e) => { e.stopPropagation(); swipedId = null; swipePx = 0; onRemoveSchedule(entry.entryId); }}>Delete</button>
             {/if}
             <div
@@ -196,9 +197,9 @@
               role="button" tabindex="0"
               onpointerdown={(e) => { if (swipedId && swipedId !== entry.entryId) { swipedId = null; swipePx = 0; } beginLuminaDrag(e, { kind: "schedule", entryId: entry.entryId, fromIndex: idx }, item.title); }}
               use:dropZone={rowDropHandlers(item, idx)}
-              onclick={() => { if (rowSwipe > 12) { swipedId = null; swipePx = 0; return; } onPreviewItem(item.id); }}
+              onclick={() => { if (rowSwipe > 20) { swipedId = null; swipePx = 0; return; } tempMenu = null; onPreviewItem(item.id); }}
               ondblclick={() => onGoLiveItem(item.id)}
-              oncontextmenu={(e) => { e.preventDefault(); if (!entry.inlineItem) onContextItem(item, e.clientX, e.clientY); }}
+              oncontextmenu={(e) => { e.preventDefault(); if (entry.inlineItem) tempMenu = { entryId: entry.entryId, x: e.clientX, y: e.clientY }; else { tempMenu = null; onContextItem(item, e.clientX, e.clientY); } }}
               onkeydown={(e) => { if (e.key === "Enter") onGoLiveItem(item.id); }}
             >
               <span class="grip-dots" title="Hold & drag to reorder">⋮⋮</span>
@@ -208,10 +209,10 @@
                 <div class="title">{item.title}{#if item.audioMediaId} <span class="aud-tag" title="Linked Audio"><Icon name="music" size={9} /></span>{/if}{#if entry.inlineItem} <span class="temp-tag">TEMP</span>{/if}{#if rowCue} <span class="lux-tag" title="Luxora Lighting Cue">{formatLuxoraCueLabel(rowCue)}</span>{/if}</div>
                 <div class="sub">{dropTargetItemId === item.id ? dropTargetLabel : entry.inlineItem ? (item.kind === "video" ? "temp video" : `temp slides • ${item.slides.length} sl`) : item.kind === "video" ? "video" : item.kind === "live" ? "live input" : `${item.kind} • ${item.slides.length} sl`}</div>
               </div>
-              <div class="row-actions">
+              <div class="row-actions" class:pinned={confirmLiveDelId === entry.entryId}>
                 <button class="btn-icon" title="Move Up" onclick={(e) => { e.stopPropagation(); onMoveSchedule(entry.entryId, -1); }}><Icon name="arrow-up" size={11} /></button>
                 <button class="btn-icon" title="Move Down" onclick={(e) => { e.stopPropagation(); onMoveSchedule(entry.entryId, 1); }}><Icon name="arrow-down" size={11} /></button>
-                <button class="btn-icon" class:live-warn={confirmLiveDelId === entry.entryId} title={liveItemId === item.id ? (confirmLiveDelId === entry.entryId ? "Click again to remove LIVE item" : "Item is LIVE — click twice to remove") : "Remove (or swipe left)"} onclick={(e) => { e.stopPropagation(); safeRemove(entry.entryId, liveItemId === item.id); }}><Icon name="x" size={11} /></button>
+                <button class:btn-icon={confirmLiveDelId !== entry.entryId} class:btn-del={confirmLiveDelId !== entry.entryId} class:live-warn={confirmLiveDelId === entry.entryId} title={liveItemId === item.id ? (confirmLiveDelId === entry.entryId ? "Click again to remove LIVE item" : "Item is LIVE — click again to remove") : "Remove from schedule"} onclick={(e) => { e.stopPropagation(); safeRemove(entry.entryId, liveItemId === item.id); }}>{#if confirmLiveDelId === entry.entryId}Hapus?{:else}<Icon name="x" size={11} />{/if}</button>
               </div>
             </div>
           </div>
@@ -223,12 +224,25 @@
   </div>
 </div>
 
+{#if tempMenu}
+  <button type="button" class="ctx-backdrop" aria-label="Close menu" onclick={() => (tempMenu = null)}></button>
+  <div class="tmp-menu" role="menu" style:left="{tempMenu.x}px" style:top="{tempMenu.y}px">
+    <button type="button" role="menuitem" class="tmp-del" onclick={() => { const id = tempMenu?.entryId; tempMenu = null; if (id) onRemoveSchedule(id); }}>Remove from Schedule</button>
+  </div>
+{/if}
+
 <style>
   .schedule-half { display: flex; flex: 1; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden; }
   .schedule-half.drag-over { background: rgba(59, 130, 246, 0.06); }
   .btn-mini { display: inline-flex; align-items: center; justify-content: center; gap: 3px; height: 20px; padding: 0 6px; border: 1px solid var(--border-strong); border-radius: 4px; background: var(--bg-well); color: var(--text-secondary); font-size: 10px; cursor: pointer; white-space: nowrap; }
   .btn-mini:hover { color: var(--text-primary); background: var(--bg-control); }
-  .live-warn { color: #fca5a5 !important; background: rgba(220, 38, 38, 0.25) !important; }
+  .btn-del:hover { color: var(--badge-live-fg); background: var(--badge-live-bg); }
+  .live-warn { height: 20px; padding: 0 6px; border: 1px solid #ef4444; border-radius: 4px; background: #dc2626; color: #fff; font-size: 10px; font-weight: 700; cursor: pointer; white-space: nowrap; }
+  .row-actions.pinned { opacity: 1; }
+  .ctx-backdrop { position: fixed; inset: 0; border: none; background: transparent; z-index: 95; }
+  .tmp-menu { position: fixed; z-index: 96; min-width: 168px; padding: 4px; border-radius: 6px; border: 1px solid var(--border-strong); background: var(--bg-modal); box-shadow: 0 10px 26px rgba(0, 0, 0, 0.45); }
+  .tmp-del { width: 100%; height: 26px; padding: 0 8px; border: none; border-radius: 4px; background: transparent; color: var(--badge-live-fg); font-size: 12px; font-weight: 600; text-align: left; cursor: pointer; }
+  .tmp-del:hover { background: var(--badge-live-bg); }
   .aud-tag { display: inline-flex; align-items: center; padding: 1px 4px; border-radius: 3px; background: var(--badge-blue-bg); color: var(--badge-blue-fg); vertical-align: middle; }
   .temp-tag { font-size: 9px; font-weight: 700; padding: 1px 4px; border-radius: 3px; background: var(--badge-amber-bg); color: var(--badge-amber-fg); vertical-align: middle; }
   .lux-tag { font-size: 9px; font-weight: 700; padding: 1px 4px; border-radius: 3px; background: var(--badge-green-bg); color: var(--badge-green-fg); vertical-align: middle; }

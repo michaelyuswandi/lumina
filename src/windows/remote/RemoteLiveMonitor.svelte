@@ -43,7 +43,7 @@
   let estPos = $derived.by(() => {
     const vt = snapshot.videoTransport;
     const base = vt.positionUpdatedMs ? (vt.positionSeconds ?? 0) : (vt.seekSeconds ?? 0);
-    if (!vt.playing || snapshot.overrideMode !== "live" || !vt.positionUpdatedMs) return Math.max(0, base);
+    if (!vt.playing || (snapshot.overrideMode !== "live" && snapshot.overrideMode !== "clearText") || !vt.positionUpdatedMs) return Math.max(0, base);
     const adv = base + Math.max(0, (nowMs - vt.positionUpdatedMs) / 1000) * (vt.playbackRate || 1);
     return duration > 0.1 ? Math.min(duration, Math.max(0, adv)) : Math.max(0, adv);
   });
@@ -53,7 +53,7 @@
     const el = videoEl;
     if (!el || !videoSrc) return;
     const vt = snapshot.videoTransport;
-    const shouldPlay = vt.playing && snapshot.overrideMode === "live";
+    const shouldPlay = vt.playing && (snapshot.overrideMode === "live" || snapshot.overrideMode === "clearText");
     el.muted = true;
     el.loop = vt.looping;
     el.playbackRate = vt.playbackRate || 1;
@@ -76,7 +76,7 @@
 
 <div class="mon-card">
   <div class="mon-hdr">
-    <span class="mon-dot" class:on={snapshot.overrideMode === "live" && Boolean(liveItem)}></span>
+    <span class="mon-dot" class:on={snapshot.overrideMode !== "blackout" && Boolean(liveItem)}></span>
     <span class="mon-lbl">LIVE PREVIEW</span>
     {#if activePropCount > 0}
       <span class="mon-pill prop">{activePropCount} PROP{activePropCount > 1 ? "S" : ""}</span>
@@ -94,7 +94,7 @@
 
   {#if expanded}
     <div class="mon-stage">
-      {#if isLiveVideo && snapshot.overrideMode === "live"}
+      {#if isLiveVideo && (snapshot.overrideMode === "live" || snapshot.overrideMode === "clearText")}
         {#if videoSrc && !videoErr}
           <video
             bind:this={videoEl}

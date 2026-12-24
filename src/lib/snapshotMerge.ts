@@ -49,6 +49,7 @@ export function mergeLiveUpdate(
     videoTransport: patch.videoTransport,
     audioDeck: patch.audioDeck,
     overrideMode: patch.overrideMode,
+    textCleared: patch.textCleared ?? prev.textCleared,
     outputOpen: patch.outputOpen,
     stageOpen: patch.stageOpen,
     outputPlacement: patch.outputPlacement,

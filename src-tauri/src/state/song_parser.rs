@@ -16,6 +16,8 @@ pub fn parse_lyrics_to_slides(raw: &str) -> Vec<Slide> {
 
     let mut slides = Vec::with_capacity(blocks.len());
     let mut pending_label: Option<String> = None;
+    let mut active_base: Option<String> = None;
+    let mut active_part: usize = 0;
 
     for block in blocks {
         let mut lines_iter = block.lines();
@@ -30,11 +32,22 @@ pub fn parse_lyrics_to_slides(raw: &str) -> Vec<Slide> {
                 continue;
             }
             let idx = slides.len() + 1;
+            active_base = Some(tag.clone());
+            active_part = 1;
             slides.push(Slide { id: format!("s-{idx}"), label: tag, lines: body, ..Default::default() });
             pending_label = None;
         } else {
             let idx = slides.len() + 1;
-            let label = pending_label.take().unwrap_or_else(|| format!("S{idx}"));
+            let label = if let Some(tag) = pending_label.take() {
+                active_base = Some(tag.clone());
+                active_part = 1;
+                tag
+            } else if let Some(base) = &active_base {
+                active_part += 1;
+                format!("{base}({active_part})")
+            } else {
+                format!("S{idx}")
+            };
             slides.push(Slide { id: format!("s-{idx}"), label, lines: block.to_string(), ..Default::default() });
         }
     }
@@ -105,5 +118,28 @@ fn abbreviate_tag(raw: &str) -> String {
     if lower.starts_with("tag") {
         return "T".into();
     }
-    raw.trim().chars().take(6).collect()
+    raw.trim().chars().take(8).collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::parse_lyrics_to_slides;
+
+    #[test]
+    fn inherits_previous_section_with_part_numbers() {
+        let slides = parse_lyrics_to_slides("[Verse 1]\nLine 1\n\nLine 2\n\nLine 3\n\n[Chorus]\nRef 1\n\nRef 2");
+        let labels: Vec<&str> = slides.iter().map(|s| s.label.as_str()).collect();
+        assert_eq!(labels, vec!["V1", "V1(2)", "V1(3)", "C", "C(2)"]);
+
+        let standalone = parse_lyrics_to_slides("[Verse 1]\n\nLine 1\n\nLine 2");
+        let sl_labels: Vec<&str> = standalone.iter().map(|s| s.label.as_str()).collect();
+        assert_eq!(sl_labels, vec!["V1", "V1(2)"]);
+
+        let untagged = parse_lyrics_to_slides("Line 1\n\nLine 2");
+        let ut_labels: Vec<&str> = untagged.iter().map(|s| s.label.as_str()).collect();
+        assert_eq!(ut_labels, vec!["S1", "S2"]);
+
+        let roundtrip = parse_lyrics_to_slides("[V1(2)]\nPart 2");
+        assert_eq!(roundtrip[0].label, "V1(2)");
+    }
 }

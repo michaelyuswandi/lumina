@@ -31,6 +31,8 @@ pub struct LiveProjectionUpdate {
     pub video_transport: VideoTransport,
     pub audio_deck: AudioDeckState,
     pub override_mode: OverrideMode,
+    #[serde(default)]
+    pub text_cleared: bool,
     pub output_open: bool,
     pub stage_open: bool,
     pub output_placement: OutputPlacement,
@@ -130,7 +132,7 @@ pub(super) fn build_live_update(data: &EngineData) -> LiveProjectionUpdate {
         theme: data.theme.clone(),
         video_transport: data.video_transport.clone(),
         audio_deck: data.audio_deck.clone(),
-        override_mode: data.override_mode,
+        override_mode: data.override_mode, text_cleared: data.text_cleared,
         output_open: data.output_open,
         stage_open: data.stage_open,
         output_placement: data.output_placement,
@@ -198,7 +200,7 @@ pub(super) fn build_output_snapshot(data: &EngineData) -> ProjectionSnapshot {
         theme: data.theme.clone(),
         video_transport: data.video_transport.clone(),
         audio_deck: data.audio_deck.clone(),
-        override_mode: data.override_mode,
+        override_mode: data.override_mode, text_cleared: data.text_cleared,
         output_open: data.output_open,
         stage_open: data.stage_open,
         output_placement: data.output_placement,
@@ -279,13 +281,13 @@ impl AppState {
 
     pub fn set_override_live(&self, mode: OverrideMode) -> Result<LiveProjectionUpdate, String> {
         let mut data = self.inner.write().map_err(|_| "State lock poisoned".to_string())?;
-        data.override_mode = mode;
-        if mode == OverrideMode::Blackout {
-            data.video_transport.playing = false;
-            if data.blackout_mutes_audio {
-                data.audio_deck.playing = false;
-            }
-        }
+        super::go_live_ops::apply_set_override(&mut data, mode);
+        Ok(build_live_update(&data))
+    }
+
+    pub fn set_text_cleared_live(&self, cleared: bool) -> Result<LiveProjectionUpdate, String> {
+        let mut data = self.inner.write().map_err(|_| "State lock poisoned".to_string())?;
+        super::go_live_ops::apply_set_text_cleared(&mut data, cleared);
         Ok(build_live_update(&data))
     }
 

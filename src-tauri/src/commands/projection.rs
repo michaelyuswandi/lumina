@@ -74,6 +74,18 @@ pub async fn set_override_mode(
 }
 
 #[tauri::command]
+pub async fn set_text_cleared(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    cleared: bool,
+) -> Result<LiveProjectionUpdate, String> {
+    let live = state.set_text_cleared_live(cleared)?;
+    crate::commands::luxora::trigger_for_override(&app, &state, live.override_mode);
+    emit_live_update(&app, &live)?;
+    Ok(live)
+}
+
+#[tauri::command]
 pub fn update_theme(
     app: AppHandle,
     state: State<'_, AppState>,

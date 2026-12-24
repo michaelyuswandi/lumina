@@ -140,6 +140,7 @@ pub(super) fn hydrate_from_db(db: Option<&Database>) -> HydratedData {
         .and_then(|s| serde_json::from_str::<Vec<ScheduleEntry>>(&s).ok())
         .unwrap_or_default();
     super::seed_motion::ensure_motion_showcase(db, &mut items, &mut schedule, seed_dismissed);
+    super::seed_natal_schedules::ensure_natal_2026(db, &mut items, &mut schedule);
     let theme = db
         .load_kv("theme")
         .ok()

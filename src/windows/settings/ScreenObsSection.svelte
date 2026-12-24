@@ -83,6 +83,36 @@
 
   <div class="stg-row">
     <div class="stg-info">
+      <div class="stg-title">Bar Opacity ({Math.round((layout.lowerThirdBgOpacity ?? 0) * 100) === 0 ? "Off" : `${Math.round((layout.lowerThirdBgOpacity ?? 0) * 100)}%`})</div>
+    </div>
+    <input
+      class="obs-range"
+      type="range"
+      min="0"
+      max="100"
+      step="5"
+      value={Math.round((layout.lowerThirdBgOpacity ?? 0) * 100)}
+      oninput={(e) => updateLayout({ lowerThirdBgOpacity: Number(e.currentTarget.value) / 100 })}
+    />
+  </div>
+
+  <div class="stg-row">
+    <div class="stg-info">
+      <div class="stg-title">Text Outline ({Math.round(layout.lowerThirdOutlinePx ?? 4)}px)</div>
+    </div>
+    <input
+      class="obs-range"
+      type="range"
+      min="0"
+      max="10"
+      step="1"
+      value={Math.round(layout.lowerThirdOutlinePx ?? 4)}
+      oninput={(e) => updateLayout({ lowerThirdOutlinePx: Number(e.currentTarget.value) })}
+    />
+  </div>
+
+  <div class="stg-row">
+    <div class="stg-info">
       <div class="stg-title">Lower-Third Box Height ({Math.round(layout.lowerThirdMaxHeightPct ?? 24)}%)</div>
     </div>
     <input

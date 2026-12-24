@@ -248,6 +248,7 @@ export interface ProjectionSnapshot {
   videoTransport: VideoTransport;
   audioDeck: AudioDeckState;
   overrideMode: OverrideMode;
+  textCleared?: boolean;
   outputOpen: boolean;
   stageOpen: boolean;
   outputPlacement: OutputPlacement;

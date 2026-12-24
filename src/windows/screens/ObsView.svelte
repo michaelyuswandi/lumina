@@ -131,7 +131,7 @@
     } else if (syncTime !== undefined && syncTime !== null) {
       snapVideoDrift(el, syncTime, 0.4);
     }
-    if (vt.playing && mode === "live") void el.play().catch(() => {});
+    if (vt.playing && (mode === "live" || mode === "clearText")) void el.play().catch(() => {});
     else el.pause();
   });
 
@@ -170,7 +170,7 @@
       <video
         bind:this={clipEl} class="obs-full-video" src={clipUrl} autoplay muted playsinline preload="auto"
         onloadedmetadata={(e) => { const target = syncTime ?? snapshot.videoTransport.seekSeconds ?? 0; if (target > 0.05 && Math.abs(e.currentTarget.currentTime - target) > 0.15) e.currentTarget.currentTime = target; }}
-        oncanplay={(e) => { if (snapshot.videoTransport.playing && mode === "live") void e.currentTarget.play().catch(() => {}); }}
+        oncanplay={(e) => { if (snapshot.videoTransport.playing && (mode === "live" || mode === "clearText")) void e.currentTarget.play().catch(() => {}); }}
       ><track kind="captions" /></video>
     {/key}
   {:else if isPresentationMedia}
@@ -215,9 +215,12 @@
             class:lower-bar={screen.obsLowerThird}
             class:clean-sub={cleanSub}
             style:height={lowerBoxHeightPx ? `${lowerBoxHeightPx}px` : undefined}
-            style:background={screen.obsLowerThird ? `rgba(8, 10, 15, ${layout.lowerThirdBgOpacity})` : undefined}
+            style:background={screen.obsLowerThird && (layout.lowerThirdBgOpacity ?? 0) > 0.01 ? `rgba(8, 10, 15, ${layout.lowerThirdBgOpacity})` : "transparent"}
+            style:border={screen.obsLowerThird && (layout.lowerThirdBgOpacity ?? 0) > 0.01 ? `1px solid rgba(255, 255, 255, ${Math.min(0.16, (layout.lowerThirdBgOpacity ?? 0) * 0.22)})` : "none"}
+            style:box-shadow={screen.obsLowerThird && (layout.lowerThirdBgOpacity ?? 0) > 0.01 ? "0 12px 32px rgba(0, 0, 0, 0.45)" : "none"}
             style:border-radius={screen.obsLowerThird ? `${layout.lowerThirdRadiusPx}px` : undefined}
             style:text-shadow={obsTypo.textShadow}
+            style:-webkit-text-stroke={(layout.lowerThirdOutlinePx ?? 4) > 0 ? `${Math.round((layout.lowerThirdOutlinePx ?? 4) * 1.15)}px rgba(0, 0, 0, 0.94)` : "0px transparent"}
             style:font-family={obsTypo.fontCss}
             style:font-weight={obsTypo.fontWeight}
             style:color={obsTypo.textColor}
@@ -278,8 +281,8 @@
   .obs-text-zone { position: absolute; inset: 0; box-sizing: border-box; display: flex; align-items: center; justify-content: center; padding: 4.5% 6%; }
   .obs-text-zone.lower { align-items: flex-end; padding: 3.5% 5%; }
   .obs-lyric { max-width: 92%; text-align: center; line-height: 1.24; white-space: pre-line; text-shadow: 0 3px 14px rgba(0, 0, 0, 0.96), 0 1px 4px rgba(0, 0, 0, 0.98); -webkit-text-stroke: 1px rgba(0, 0, 0, 0.72); paint-order: stroke fill; }
-  .obs-lyric.clean-sub { -webkit-text-stroke: 0; line-height: 1.28; }
-  .obs-lyric.lower-bar { width: min(1160px, 100%); padding: 14px 36px; box-sizing: border-box; display: flex; align-items: center; justify-content: center; overflow: hidden; border-radius: 10px; background: rgba(8, 10, 15, 0.82); border: 1px solid rgba(255, 255, 255, 0.16); box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45); }
+  .obs-lyric.clean-sub { line-height: 1.28; }
+  .obs-lyric.lower-bar { width: min(1160px, 100%); padding: 14px 36px; box-sizing: border-box; display: flex; align-items: center; justify-content: center; overflow: hidden; border-radius: 10px; paint-order: stroke fill; }
   .obs-lyric-inner { width: 100%; }
   .obs-overlay-center { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; pointer-events: none; }
   .obs-virtual-1280 { position: relative; width: 1280px; height: 720px; flex-shrink: 0; transform-origin: center center; }

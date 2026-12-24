@@ -123,11 +123,32 @@ export function styleApplyNotice(
 
 export function dispatchOverrideOrToggleLive(
   mode: OverrideMode,
-  snapshot: Pick<ProjectionSnapshot, "outputOpen" | "overrideMode"> | null,
+  snapshot: Pick<ProjectionSnapshot, "outputOpen" | "overrideMode" | "textCleared"> | null,
   runAction: (p: Promise<StatePayload>, notice?: string) => void | Promise<void>,
 ): void {
-  if (mode === "live" && snapshot?.overrideMode === "live") {
-    void runAction(api.toggleOutputWindow(!snapshot.outputOpen, null));
+  const textCleared = Boolean(snapshot?.textCleared || snapshot?.overrideMode === "clearText");
+  if (mode === "live") {
+    if (!snapshot?.outputOpen) {
+      void runAction(api.toggleOutputWindow(true, null));
+      return;
+    }
+    if (snapshot.overrideMode === "logo" || snapshot.overrideMode === "blackout") {
+      void runAction(api.setOverrideMode(textCleared ? "clearText" : "live"));
+      return;
+    }
+    void runAction(api.toggleOutputWindow(false, null));
+    return;
+  }
+  if (mode === "clearText") {
+    void runAction(api.setTextCleared(!textCleared));
+    return;
+  }
+  if (mode === "logo") {
+    if (snapshot?.overrideMode === "logo") {
+      void runAction(api.setOverrideMode(textCleared ? "clearText" : "live"));
+    } else {
+      void runAction(api.setOverrideMode("logo"));
+    }
     return;
   }
   void runAction(api.setOverrideMode(mode));

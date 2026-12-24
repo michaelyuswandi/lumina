@@ -9,8 +9,8 @@ export function resolveObsTypography(
 ) {
   if (cleanSub) {
     const basePx = targetHeight === 1080
-      ? Math.round(Math.min(58, Math.max(30, 50 * scale)))
-      : Math.round(Math.min(40, Math.max(22, 34 * scale)));
+      ? Math.round(Math.min(108, Math.max(36, 68 * scale)))
+      : Math.round(Math.min(72, Math.max(24, 46 * scale)));
     return {
       fontCss: SUBTITLE_FONT_CSS,
       fontWeight: 600,
@@ -21,8 +21,8 @@ export function resolveObsTypography(
     };
   }
   const basePx = targetHeight === 1080
-    ? Math.round(Math.min(78, Math.max(36, resolved.fontSizePx * 1.05 * scale)))
-    : Math.round(Math.min(54, Math.max(26, resolved.fontSizePx * 0.72 * scale)));
+    ? Math.round(Math.min(108, Math.max(36, resolved.fontSizePx * 1.12 * scale)))
+    : Math.round(Math.min(72, Math.max(24, resolved.fontSizePx * 0.75 * scale)));
   return {
     fontCss: resolved.fontCss,
     fontWeight: resolved.fontWeight,

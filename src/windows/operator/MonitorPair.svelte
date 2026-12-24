@@ -110,7 +110,7 @@
     const count = liveItem?.slides.length ?? 0;
     const slideIdx = snapshot.live.slideIndex;
     const step = snapshot.live.revealStep ?? 0;
-    if (sec <= 0 || isLiveVideo || (count <= 1 && liveMaxStep === 0) || snapshot.overrideMode !== "live") return;
+    if (sec <= 0 || isLiveVideo || (count <= 1 && liveMaxStep === 0) || (snapshot.overrideMode !== "live" && snapshot.overrideMode !== "clearText")) return;
     const id = setTimeout(() => onStepLive(1, true), sec * 1000);
     return () => clearTimeout(id);
     void slideIdx;
@@ -176,7 +176,7 @@
 
     <section class="monitor-block" class:section-sep={!isPreviewVideo}>
       <div class="pane-header">
-        <span class="tally live">LIVE • {snapshot.overrideMode === "live" ? "ON AIR" : snapshot.overrideMode.toUpperCase()}</span>
+        <span class="tally live">LIVE • {snapshot.overrideMode === "live" ? "ON AIR" : snapshot.overrideMode === "clearText" ? "ON AIR (NO TEXT)" : snapshot.overrideMode === "logo" ? "ON AIR (LOGO)" : "BLACKOUT"}</span>
         <div class="live-hdr-right">
           {#if liveItem && !isLiveVideo && liveItem.slides.length > 1}
             <select class="auto-sel tabular" title="Auto-advance live slides" bind:value={autoAdvanceSec}>
@@ -188,24 +188,24 @@
       </div>
       <div class="stage-pad">
         <div class="stage-box" class:checker={liveView === "obs"} role="region" aria-label="Live Stage Monitor">
-          {#if isLiveVideo && liveClipUrl && snapshot.overrideMode === "live"}
+          {#if isLiveVideo && liveClipUrl && (snapshot.overrideMode === "live" || snapshot.overrideMode === "clearText")}
             <div class="live-video-layer" class:hidden-layer={liveView !== "main"}>
               <LiveMonitorVideo clipUrl={liveClipUrl} {liveItem} liveAsset={liveClipAsset} meta={liveClipMeta} transport={snapshot.videoTransport} overrideMode={snapshot.overrideMode} luxoraEnabled={Boolean(snapshot.luxoraConfig?.enabled)} luxoraPaused={Boolean(snapshot.luxoraConfig?.paused)} syncDramaTimecode={Boolean(snapshot.luxoraConfig?.syncDramaTimecode)} dramaSyncActive={liveDramaSync.enabled} onTime={(c, d) => { curTime = c; if (d > 0) durTime = d; }} />
             </div>
           {/if}
           {#if liveView === "obs" && obsScreen}
             <div class="mini-embed"><ObsView {snapshot} screen={obsScreen} syncTime={curTime} /></div>
-            {#if !liveSentToStream && snapshot.overrideMode === "live"}<span class="room-only-pill">ROOM ONLY — HIDDEN ON STREAM</span>{/if}
+            {#if !liveSentToStream && (snapshot.overrideMode === "live" || snapshot.overrideMode === "clearText")}<span class="room-only-pill">ROOM ONLY — HIDDEN ON STREAM</span>{/if}
           {:else if liveView === "stage" && stageScreen}
             <div class="mini-embed"><StageView {snapshot} screen={stageScreen} /></div>
-          {:else if !(isLiveVideo && liveClipUrl && snapshot.overrideMode === "live")}
+          {:else if !(isLiveVideo && liveClipUrl && (snapshot.overrideMode === "live" || snapshot.overrideMode === "clearText"))}
             <StageCanvas style={liveStyle} text={liveSlide?.lines ?? ""} mode={snapshot.overrideMode} logoMediaId={snapshot.logoMediaId} logoAsset={findLogoAsset(snapshot.media, snapshot.logoMediaId)} item={liveItem} slide={liveSlide} transitions={snapshot.transitions ?? null} mediaMeta={snapshot.audioMeta ?? {}} revealStep={liveStep} animateMotion={true} allow3d={true} shaderMaxWidth={960} shaderFps={30} {webPort} htmlNav={snapshot.htmlNav ?? null} overrideFadeMs={snapshot.overrideFadeMs ?? 600} clearTextFadeMs={snapshot.clearTextFadeMs ?? 300} />
           {/if}
-          {#if liveHtmlAsset && snapshot.htmlNav?.browserWindow && snapshot.overrideMode === "live"}
+          {#if liveHtmlAsset && snapshot.htmlNav?.browserWindow && (snapshot.overrideMode === "live" || snapshot.overrideMode === "clearText")}
             <span class="override-pill">BROWSER WINDOW ACTIVE</span>
           {/if}
           {#if snapshot.overrideMode !== "live"}
-            <span class="override-pill">{snapshot.overrideMode === "blackout" ? "BLACKOUT • Esc" : snapshot.overrideMode === "clearText" ? "TEXT CLEARED • F2" : "LOGO • F3"}</span>
+            <span class="override-pill">{snapshot.overrideMode === "blackout" ? "BLACKOUT • Esc" : snapshot.overrideMode === "clearText" ? "TEXT CLEARED • F2" : snapshot.textCleared ? "LOGO • F3 • NO TEXT" : "LOGO • F3"}</span>
           {/if}
         </div>
         <div class="out-switcher" role="tablist" aria-label="Live Output Switcher">

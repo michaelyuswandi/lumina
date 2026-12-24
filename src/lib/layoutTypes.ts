@@ -61,5 +61,6 @@ export interface ScreenLayout {
   lowerThirdMaxHeightPct?: number;
   lowerThirdCompactLines?: boolean;
   lowerThirdCleanSubtitle?: boolean;
+  lowerThirdOutlinePx?: number;
   widgets: StageWidget[];
 }

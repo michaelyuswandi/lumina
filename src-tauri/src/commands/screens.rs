@@ -96,6 +96,9 @@ pub fn delete_screen(
     let _ = close_screen_window(&app, &screen_id);
     let _ = state.delete_screen(&screen_id)?;
     hub.sync_for_state(&app, &state);
+    if let Some(ndi) = app.try_state::<NdiHub>() {
+        ndi.sync_for_state(&state);
+    }
     let snap = state.snapshot()?;
     emit_snapshot(&app, &snap)?;
     Ok(snap)
@@ -138,6 +141,9 @@ pub fn reset_screens(
     }
     let _ = state.reset_screens_to_default()?;
     hub.sync_for_state(&app, &state);
+    if let Some(ndi) = app.try_state::<NdiHub>() {
+        ndi.sync_for_state(&state);
+    }
     let snap = state.snapshot()?;
     emit_snapshot(&app, &snap)?;
     Ok(snap)

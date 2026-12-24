@@ -37,7 +37,7 @@ pub(super) struct EngineData {
     pub theme: SlideTheme,
     pub video_transport: VideoTransport,
     pub audio_deck: AudioDeckState,
-    pub override_mode: OverrideMode,
+    pub override_mode: OverrideMode, pub text_cleared: bool,
     pub output_open: bool,
     pub stage_open: bool,
     pub output_placement: OutputPlacement,
@@ -157,7 +157,7 @@ impl AppState {
                 logo_media_id: h.logo_bg,
                 theme: h.theme,
                 video_transport: VideoTransport::default(), audio_deck: h.audio_deck,
-                override_mode: OverrideMode::Live, output_open: false, stage_open: false,
+                override_mode: OverrideMode::Live, text_cleared: false, output_open: false, stage_open: false,
                 output_placement: h.placement, selected_display_name: None, selected_stage_display_name: None,
                 stage_placement: h.stage_placement, stage_control: StageControlState::default(),
                 screens: h.screens, web_port: h.web_port,
@@ -258,13 +258,7 @@ impl AppState {
 
     pub fn set_override(&self, mode: OverrideMode) -> Result<ProjectionSnapshot, String> {
         let mut data = self.inner.write().map_err(|_| "State lock poisoned".to_string())?;
-        data.override_mode = mode;
-        if mode == OverrideMode::Blackout {
-            data.video_transport.playing = false;
-            if data.blackout_mutes_audio {
-                data.audio_deck.playing = false;
-            }
-        }
+        super::go_live_ops::apply_set_override(&mut data, mode);
         Ok(build_snapshot(&data))
     }
 }
@@ -279,7 +273,7 @@ pub(super) fn build_snapshot(data: &EngineData) -> ProjectionSnapshot {
         global_bg_media_id: data.global_bg_media_id.clone(), global_bg_preset: data.global_bg_preset.clone(),
         logo_media_id: data.logo_media_id.clone(), theme: data.theme.clone(),
         video_transport: data.video_transport.clone(), audio_deck: data.audio_deck.clone(),
-        override_mode: data.override_mode, output_open: data.output_open, stage_open: data.stage_open,
+        override_mode: data.override_mode, text_cleared: data.text_cleared, output_open: data.output_open, stage_open: data.stage_open,
         output_placement: data.output_placement, selected_display_name: data.selected_display_name.clone(),
         selected_stage_display_name: data.selected_stage_display_name.clone(), stage_placement: data.stage_placement,
         stage_control: data.stage_control.clone(), screens: data.screens.clone(), web_server: data.web_server.clone(), media_port: data.media_port,

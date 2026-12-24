@@ -160,7 +160,7 @@ impl NdiHub {
                 .map(str::trim)
                 .filter(|s| !s.is_empty())
                 .map(|s| s.to_string())
-                .unwrap_or_else(|| format!("Lumina — {}", scr.name));
+                .unwrap_or_else(|| format!("Lumina - {}", scr.name));
             let fps = scr.ndi_fps.clamp(15, 60);
 
             let needs_recreate = g
@@ -171,8 +171,15 @@ impl NdiHub {
 
             if needs_recreate {
                 g.senders.remove(&scr.id);
-                if let Ok(active) = spawn_sender_thread(Arc::clone(&rt), stream_name, fps) {
-                    g.senders.insert(scr.id.clone(), active);
+                match spawn_sender_thread(Arc::clone(&rt), stream_name, fps) {
+                    Ok(active) => {
+                        g.senders.insert(scr.id.clone(), active);
+                        g.runtime_error = None;
+                    }
+                    Err(e) => {
+                        eprintln!("[ndi] {e}");
+                        g.runtime_error = Some(e);
+                    }
                 }
             }
 
@@ -183,7 +190,7 @@ impl NdiHub {
             let allow_media = scr.role == ScreenRole::Main || scr.obs_show_media;
             let mode = if scr.follow_overrides { live.override_mode } else { OverrideMode::Live };
             let want_video = allow_media
-                && mode == OverrideMode::Live
+                && matches!(mode, OverrideMode::Live | OverrideMode::ClearText)
                 && live.video_transport.playing
                 && active_video_path.is_some();
 

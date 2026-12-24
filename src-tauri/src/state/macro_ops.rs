@@ -1,7 +1,7 @@
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use super::macro_models::{default_action_macros, ActionMacro, MacroStep};
-use super::models::{LuxoraCue, OverrideMode, ProjectionSnapshot};
+use super::models::{LuxoraCue, ProjectionSnapshot};
 use super::projection::{build_snapshot, AppState};
 
 fn now_ms() -> u64 {
@@ -30,13 +30,7 @@ impl AppState {
         for step in mac.steps {
             match step {
                 MacroStep::SetOverride { mode } => {
-                    data.override_mode = mode;
-                    if mode == OverrideMode::Blackout {
-                        data.video_transport.playing = false;
-                        if data.blackout_mutes_audio {
-                            data.audio_deck.playing = false;
-                        }
-                    }
+                    super::go_live_ops::apply_set_override(&mut data, mode);
                 }
                 MacroStep::Audio { action, media_id } => match action.as_str() {
                     "play" => {
@@ -147,7 +141,7 @@ impl AppState {
                                     data.live_item_id = Some(item_id);
                                     data.live_frozen_item = Some(item);
                                     data.live_slide_index = 0;
-                                    data.override_mode = OverrideMode::Live;
+                                    super::go_live_ops::preserve_override_on_live_change(&mut data);
                                 }
                             }
                         }
@@ -187,7 +181,7 @@ impl AppState {
                         data.live_frozen_item = Some(item);
                         data.live_slide_index = 0;
                         data.live_reveal_step = 0;
-                        data.override_mode = OverrideMode::Live;
+                        super::go_live_ops::preserve_override_on_live_change(&mut data);
                     }
                 }
             }
@@ -214,6 +208,7 @@ impl AppState {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use super::super::models::OverrideMode;
 
     #[test]
     fn execute_default_macros_updates_state() {

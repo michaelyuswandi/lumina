@@ -21,6 +21,8 @@
     stageScale?: number; canvasWidth?: number; canvasHeight?: number; hidden?: boolean; animate?: boolean;
     webPort?: number; htmlNav?: HtmlNavState | null; htmlInteractive?: boolean; htmlMirrorClicks?: boolean;
     pauseWhenHidden?: boolean;
+    hideContent?: boolean;
+    contentFadeMs?: number;
     onHtmlMirrorClick?: (xPct: number, yPct: number) => void;
   }
 
@@ -34,7 +36,7 @@
     slideKey, style, cleanText, elements, revealStep, enterSpec, exitSpec,
     foregroundMediaId = null, foregroundBlendMode = null, foregroundLoop = null,
     videoSettings = null, mediaMeta = {}, stageScale = 1, canvasWidth = 1280, canvasHeight = 720, hidden = false, animate = true,
-    webPort = 4242, htmlNav = null, htmlInteractive = false, htmlMirrorClicks = false, pauseWhenHidden = true, onHtmlMirrorClick = undefined,
+    webPort = 4242, htmlNav = null, htmlInteractive = false, htmlMirrorClicks = false, pauseWhenHidden = true, hideContent = false, contentFadeMs = 300, onHtmlMirrorClick = undefined,
   }: Props = $props();
 
   let seq = 1;
@@ -172,7 +174,7 @@
     {/if}
   </div>
 
-  <div class="virtual-viewport">
+  <div class="virtual-viewport" style:opacity={hideContent ? 0 : 1} style:transition={contentFadeMs > 0 ? `opacity ${contentFadeMs}ms ease` : "none"}>
     <div class="virtual-1280" style:width="{canvasWidth}px" style:height="{canvasHeight}px" style:transform="scale({stageScale})">
       {#if frame.foregroundMediaId}
         <ForegroundMotionLayer mediaId={frame.foregroundMediaId} blendMode={frame.foregroundBlendMode} loop={frame.foregroundLoop} slideKey={frame.slideKey} animate={animate && isCurrent} hidden={hidden || !isCurrent} />
@@ -238,7 +240,7 @@
   .tx-stage { overflow: hidden; background: #000; transition: opacity 200ms ease; }
   .tx-stage.hidden { opacity: 0; }
   .scrim { background: radial-gradient(circle at center, rgba(0, 0, 0, 0.45) 0%, #000 100%); pointer-events: none; }
-  .virtual-viewport { display: flex; align-items: center; justify-content: center; pointer-events: none; }
+  .virtual-viewport { display: flex; align-items: center; justify-content: center; pointer-events: none; will-change: opacity; }
   .virtual-1280 { width: 1280px; height: 720px; flex-shrink: 0; transform-origin: center center; position: relative; }
   .fallback-text { position: absolute; inset: 0; display: flex; flex-direction: column; }
   .v-center { justify-content: center; } .v-top { justify-content: flex-start; } .v-lower { justify-content: flex-end; }

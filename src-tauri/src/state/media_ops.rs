@@ -6,7 +6,7 @@ use crate::media::storage::{
 };
 
 use super::models::{
-    MediaAsset, MediaKind, OverrideMode, PresentationItem, ProjectionSnapshot, ScheduleEntry, Slide,
+    MediaAsset, MediaKind, PresentationItem, ProjectionSnapshot, ScheduleEntry, Slide,
 };
 use super::projection::{build_snapshot, AppState, EngineData};
 
@@ -186,7 +186,7 @@ impl AppState {
             data.live_reveal_step = 0;
             data.preview_item_id = Some(item.id);
             data.preview_slide_index = 0;
-            data.override_mode = OverrideMode::Live;
+            super::go_live_ops::preserve_override_on_live_change(&mut data);
             if is_video {
                 data.video_transport.playing = true;
                 data.video_transport.seek_seconds = 0.0;

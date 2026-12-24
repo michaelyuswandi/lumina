@@ -87,7 +87,7 @@
       if (el.readyState >= 1) el.currentTime = vt.seekSeconds;
     }
 
-    if (vt.playing && mode === "live") {
+    if (vt.playing && (mode === "live" || mode === "clearText")) {
       void el.play().catch(() => {});
     } else {
       el.pause();
@@ -144,7 +144,7 @@
       }}
       oncanplay={(e) => {
         const el = e.currentTarget;
-        if (snapshot?.videoTransport.playing && mode === "live") void el.play().catch(() => {});
+        if (snapshot?.videoTransport.playing && (mode === "live" || mode === "clearText")) void el.play().catch(() => {});
       }}
       ontimeupdate={(e) => {
         if (!animateAudio) return;

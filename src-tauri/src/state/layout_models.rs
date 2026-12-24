@@ -102,6 +102,8 @@ pub struct ScreenLayout {
     pub lower_third_compact_lines: bool,
     #[serde(default = "def_true")]
     pub lower_third_clean_subtitle: bool,
+    #[serde(default = "def_lt_outline")]
+    pub lower_third_outline_px: f32,
     #[serde(default)]
     pub widgets: Vec<StageWidget>,
 }
@@ -124,10 +126,11 @@ fn def_exp_clr() -> String { "#f87171".into() }
 fn def_max_items() -> u8 { 5 }
 fn def_preset() -> String { "custom".into() }
 fn def_stage_bg() -> String { "#07080b".into() }
-fn def_lt_op() -> f32 { 0.82 }
+fn def_lt_op() -> f32 { 0.0 }
 fn def_lt_rad() -> u16 { 10 }
 fn def_obs_shadow() -> u16 { 3 }
 fn def_lt_max_h() -> f32 { 24.0 }
+fn def_lt_outline() -> f32 { 4.0 }
 
 pub fn sanitize_layout(mut l: ScreenLayout) -> ScreenLayout {
     l.safe_top_pct = l.safe_top_pct.clamp(0.0, 15.0);
@@ -138,6 +141,7 @@ pub fn sanitize_layout(mut l: ScreenLayout) -> ScreenLayout {
     l.lower_third_radius_px = l.lower_third_radius_px.min(28);
     l.obs_shadow_px = l.obs_shadow_px.min(20);
     l.lower_third_max_height_pct = l.lower_third_max_height_pct.clamp(14.0, 45.0);
+    l.lower_third_outline_px = l.lower_third_outline_px.clamp(0.0, 10.0);
     l.widgets.truncate(16);
     for w in &mut l.widgets {
         w.w_pct = w.w_pct.clamp(8.0, 100.0);

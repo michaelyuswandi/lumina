@@ -46,6 +46,7 @@ pub mod seed;
 pub mod seed_christmas;
 pub mod seed_motion;
 pub mod seed_motion_extra;
+pub mod seed_natal_schedules;
 pub mod settings_ops;
 pub mod song_ops;
 pub mod song_parser;

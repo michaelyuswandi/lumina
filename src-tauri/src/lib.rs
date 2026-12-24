@@ -1,3 +1,4 @@
+mod app_setup;
 mod auto_lyrics;
 mod bible;
 mod capture;
@@ -14,10 +15,8 @@ mod ndi;
 mod state;
 mod web;
 
-use tauri::Manager;
-
 use commands::ai::{ai_chat_completion, ai_list_models, get_ai_config, probe_ai_models, save_ai_config};
-use commands::ai_agent::{approve_ai_agent_action, run_ai_agent, stop_ai_agent, undo_ai_agent_run, AiAgentHub};
+use commands::ai_agent::{approve_ai_agent_action, run_ai_agent, stop_ai_agent, undo_ai_agent_run};
 use commands::bg_index::{auto_match_schedule_backgrounds, save_media_index_tags, save_song_index_tags, set_song_tempo};
 use commands::audio::{delete_audio_playlist, load_audio_playlist, read_audio_bytes, reorder_audio_queue, save_audio_playlist, set_audio_deck_prefs, set_audio_track_meta, shuffle_audio_queue};
 use commands::auto_lyrics::{
@@ -65,7 +64,7 @@ use commands::projection::{
     export_service_bundle, get_snapshot, go_live, import_service_bundle, jump_live_section,
     load_schedule_file, move_schedule_item, remove_from_schedule, reorder_schedule,
     reset_action_macros, save_action_macros, save_schedule_file, select_preview_item,
-    set_override_mode, step_live_slide, update_schedule_section, update_theme,
+    set_override_mode, set_text_cleared, step_live_slide, update_schedule_section, update_theme,
 };
 use commands::props::{clear_all_props, delete_prop, delete_props_many, duplicate_prop, reorder_props, set_schedule_prop_cues, toggle_prop, update_prop_routing, upsert_prop};
 use commands::schedule_library::{delete_saved_schedule, duplicate_saved_schedule, get_schedule_library, load_saved_schedule, new_blank_schedule, rename_saved_schedule, save_schedule_to_library, set_active_schedule_file_path};
@@ -87,9 +86,7 @@ use commands::template::{
     delete_templates_many, set_active_template, set_item_collections, toggle_favorite,
     upsert_template,
 };
-use db::Database;
 use media::handle_media_request;
-use state::AppState;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -113,69 +110,7 @@ pub fn run() {
                 responder.respond(handle_media_request(&app, req));
             });
         })
-        .setup(|app| {
-            let data_dir = app.path().app_data_dir().ok();
-            let db_path = data_dir.as_ref().map(|dir| dir.join("lumina.db"));
-            let media_dir = data_dir.as_ref().map(|dir| dir.join("media"));
-            let mut db_error: Option<String> = None;
-            let db = db_path.and_then(|p| match Database::open(&p) {
-                Ok(d) => Some(d),
-                Err(e) => {
-                    eprintln!("[Lumina] DB open error: {e}");
-                    db_error = Some(e);
-                    None
-                }
-            });
-            let state = AppState::new_with_media_dir(db, media_dir);
-            if db_error.is_some() {
-                state.set_db_error(db_error);
-            }
-            if let Some(mport) = media::http_stream::start_media_stream_server(app.handle().clone()) {
-                state.set_media_port(mport);
-            }
-            let lux_cfg = state.luxora_config();
-            let mcp_hub = mcp::McpHub::new();
-            mcp_hub.init_from_state(&app.handle(), &state);
-            let phone_hub = web::phone_cam::PhoneCamHub::new();
-            app.manage(phone_hub);
-            let web_hub = web::WebServerHub::new();
-            web_hub.sync_for_state(&app.handle(), &state);
-            app.manage(state);
-            app.manage(mcp_hub);
-            app.manage(web_hub);
-            app.manage(ndi::NdiHub::new());
-            app.manage(AiAgentHub::new());
-            app.manage(auto_lyrics::AutoLyricsHub::new());
-            app.manage(media::stream_bridge::LiveStreamHub::new());
-            let lux_hub = luxora::LuxoraHub::new();
-            if lux_cfg.enabled {
-                lux_hub.ensure_started(&app.handle(), lux_cfg);
-            }
-            app.manage(lux_hub);
-            let bg_app = app.handle().clone();
-            std::thread::spawn(move || {
-                if let Some(st) = bg_app.try_state::<AppState>() {
-                    if st.verify_media_files_bg() {
-                        if let Ok(snap) = st.snapshot() {
-                            commands::broadcast_snapshot(&bg_app, &snap);
-                        }
-                    }
-                }
-            });
-            let reaper_app = app.handle().clone();
-            std::thread::spawn(move || loop {
-                if let Some(st) = reaper_app.try_state::<AppState>() {
-                    st.wait_prop_reaper(state::prop_ops::now_epoch_ms());
-                    let now_ms = state::prop_ops::now_epoch_ms();
-                    if let Some(snap) = st.reap_expired_props(now_ms) {
-                        commands::broadcast_snapshot(&reaper_app, &snap);
-                    }
-                } else {
-                    std::thread::sleep(std::time::Duration::from_millis(500));
-                }
-            });
-            Ok(())
-        })
+        .setup(app_setup::init_app)
         .invoke_handler(tauri::generate_handler![
             get_snapshot,
             get_displays,
@@ -191,6 +126,7 @@ pub fn run() {
             go_live,
             step_live_slide,
             set_override_mode,
+            set_text_cleared,
             update_theme,
             add_to_schedule,
             reorder_schedule,

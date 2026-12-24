@@ -1,17 +1,20 @@
 use super::models::{
     default_screens, sanitize_keystone, KeystoneCorners, OutputPlacement, OutputScreen,
-    ProjectionSnapshot, ScreenRole,
+    ProjectionSnapshot, ScreenRole, ScreenTransport,
 };
 use super::projection::{build_snapshot, AppState, EngineData};
 
 fn persist_screens(state: &AppState, screens: &[OutputScreen]) {
     let Some(db) = &state.db else { return };
-    // Never persist transient runtime `enabled = true` or `keystone_grid = true` across cold restarts.
+    // Never persist transient runtime `enabled = true` for Display/Web windows across cold restarts,
+    // or `keystone_grid = true`. Keep headless NDI outputs enabled so OBS stays connected on restart.
     let to_save: Vec<OutputScreen> = screens
         .iter()
         .cloned()
         .map(|mut s| {
-            s.enabled = false;
+            if s.transport != ScreenTransport::Ndi {
+                s.enabled = false;
+            }
             s.keystone_grid = false;
             s
         })

@@ -5,6 +5,7 @@ mod ai_agent_labels;
 mod ai_agent_stream;
 pub mod audio;
 pub mod auto_lyrics;
+mod auto_lyrics_support;
 pub mod bg_index;
 pub mod bible;
 pub mod capture;

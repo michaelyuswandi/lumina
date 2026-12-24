@@ -82,7 +82,7 @@ pub fn sync_browser_output(app: &AppHandle, state: &AppState) {
     let main_active = live.output_open
         || live.screens.iter().any(|s| s.role == ScreenRole::Main && s.enabled);
     let want_open = main_active
-        && live.override_mode == OverrideMode::Live
+        && matches!(live.override_mode, OverrideMode::Live | OverrideMode::ClearText)
         && live.html_nav.browser_window
         && live.html_nav.url.as_deref().map(|u| !u.trim().is_empty()).unwrap_or(false);
 

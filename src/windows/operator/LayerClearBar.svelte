@@ -10,14 +10,14 @@
 
   let { snapshot, onSnapshot }: Props = $props();
 
-  let hasSlide = $derived(snapshot.overrideMode === "live" && Boolean(snapshot.live.item));
+  let isClearText = $derived(Boolean(snapshot.textCleared || snapshot.overrideMode === "clearText"));
+  let hasSlide = $derived(snapshot.overrideMode === "live" && !isClearText && Boolean(snapshot.live.item));
   let hasBg = $derived(Boolean(snapshot.globalBgMediaId || snapshot.globalBgPreset));
   let hasProps = $derived((snapshot.activeProps?.length ?? 0) > 0);
   let hasAudio = $derived(Boolean(snapshot.audioDeck?.playing));
 
   async function clearSlide() {
-    const next = snapshot.overrideMode === "clearText" ? "live" : "clearText";
-    await api.setOverrideMode(next).catch(() => {});
+    await api.setTextCleared(!isClearText).catch(() => {});
   }
 
   async function clearBg() {
@@ -58,7 +58,7 @@
   <button
     class="clr-btn"
     class:lit={hasSlide}
-    class:cleared={snapshot.overrideMode === "clearText"}
+    class:cleared={isClearText}
     title="Clear Slide / Motion Lyric (Background tetap jalan • F2)"
     onclick={() => void clearSlide()}
   >

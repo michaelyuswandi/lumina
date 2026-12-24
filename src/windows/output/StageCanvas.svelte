@@ -80,7 +80,7 @@
     contentMode !== "bgOnly" &&
       playVideoBg &&
       animateMotion &&
-      (mode === "live" || mode === "blackout") &&
+      (mode === "live" || mode === "clearText" || mode === "blackout") &&
       (item?.kind === "presentation" ||
         item?.kind === "image" ||
         slideElements.length > 0 ||
@@ -127,7 +127,8 @@
       foregroundLoop={slide?.foregroundLoop ?? null}
       enterSpec={resolvedTx.enter} exitSpec={resolvedTx.exit} videoSettings={slide?.videoSettings ?? null}
       {mediaMeta} {stageScale} {canvasWidth} {canvasHeight} hidden={false}
-      animate={animateMotion} {webPort} {htmlNav} {htmlInteractive} {htmlMirrorClicks} {pauseWhenHidden} {onHtmlMirrorClick}
+      animate={animateMotion} {webPort} {htmlNav} {htmlInteractive} {htmlMirrorClicks} {pauseWhenHidden}
+      hideContent={mode !== "live"} contentFadeMs={clearTextFadeMs} {onHtmlMirrorClick}
     />
   {:else}
     {#if !playVideoBg}

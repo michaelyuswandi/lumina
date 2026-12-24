@@ -23,13 +23,15 @@ export function extractTagLabel(line: string): string | null {
   if (inner.startsWith("chorus") || inner.startsWith("reff")) return "C";
   if (inner.startsWith("bridge")) return "B";
   if (inner.startsWith("tag")) return "T";
-  return inner.slice(0, 6).toUpperCase();
+  return inner.slice(0, 8).toUpperCase();
 }
 
 export function parseRawToSlidesClient(raw: string): Slide[] {
   const blocks = raw.replace(/\r\n/g, "\n").split(/\n\s*\n/).map((b) => b.trim()).filter(Boolean);
   const slides: Slide[] = [];
   let pending: string | null = null;
+  let activeBase: string | null = null;
+  let activePart = 0;
   for (const block of blocks) {
     const lines = block.split("\n");
     const tag = extractTagLabel(lines[0] ?? "");
@@ -40,13 +42,26 @@ export function parseRawToSlidesClient(raw: string): Slide[] {
         continue;
       }
       const idx = slides.length + 1;
+      activeBase = tag;
+      activePart = 1;
       slides.push({ id: `s-${idx}`, label: tag, lines: body, backgroundMediaId: null, styleOverride: null });
       pending = null;
     } else {
       const idx = slides.length + 1;
+      let label: string;
+      if (pending) {
+        label = pending;
+        activeBase = pending;
+        activePart = 1;
+      } else if (activeBase) {
+        activePart += 1;
+        label = `${activeBase}(${activePart})`;
+      } else {
+        label = `S${idx}`;
+      }
       slides.push({
         id: `s-${idx}`,
-        label: pending ?? `S${idx}`,
+        label,
         lines: block,
         backgroundMediaId: null,
         styleOverride: null,

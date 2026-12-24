@@ -1,6 +1,10 @@
+mod archive;
+mod catalog;
+mod download;
 pub mod engine;
 pub mod installer;
 pub mod matcher;
+mod matcher_text;
 
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;

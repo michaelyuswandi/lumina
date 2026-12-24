@@ -99,6 +99,43 @@ pub(super) fn apply_step_live(data: &mut EngineData, delta: isize, wrap: bool) {
     }
 }
 
+pub(super) fn preserve_override_on_live_change(data: &mut EngineData) {
+    if matches!(data.override_mode, OverrideMode::ClearText | OverrideMode::Logo) {
+        return;
+    }
+    data.override_mode = if data.text_cleared {
+        OverrideMode::ClearText
+    } else {
+        OverrideMode::Live
+    };
+}
+
+pub(super) fn apply_set_override(data: &mut EngineData, mode: OverrideMode) {
+    data.override_mode = mode;
+    match mode {
+        OverrideMode::Live => data.text_cleared = false,
+        OverrideMode::ClearText => data.text_cleared = true,
+        OverrideMode::Logo => {}
+        OverrideMode::Blackout => {
+            data.video_transport.playing = false;
+            if data.blackout_mutes_audio {
+                data.audio_deck.playing = false;
+            }
+        }
+    }
+}
+
+pub(super) fn apply_set_text_cleared(data: &mut EngineData, cleared: bool) {
+    data.text_cleared = cleared;
+    if matches!(data.override_mode, OverrideMode::Live | OverrideMode::ClearText) {
+        data.override_mode = if cleared {
+            OverrideMode::ClearText
+        } else {
+            OverrideMode::Live
+        };
+    }
+}
+
 pub(super) fn apply_go_live(
     data: &mut EngineData,
     item_id: Option<String>,
@@ -118,7 +155,7 @@ pub(super) fn apply_go_live(
         data.live_reveal_step = 0;
         data.preview_item_id = Some(id);
         data.preview_slide_index = clamped;
-        data.override_mode = OverrideMode::Live;
+        preserve_override_on_live_change(data);
         if item.kind == "video" {
             let trim_start = item
                 .clip_media_id
@@ -190,5 +227,59 @@ mod tests {
         assert_eq!(back_to_3.live.slide_index, 2);
         let jump_v = state.jump_live_section_live("V").unwrap();
         assert_eq!((jump_v.live.slide_index, jump_v.preview_slide_index), (0, 0));
+    }
+
+    #[test]
+    fn clear_text_and_logo_stay_sticky_across_slide_and_item_changes() {
+        use super::super::models::OverrideMode;
+        let state = AppState::default();
+
+        // Turn Clear Text ON
+        let ct = state.set_text_cleared_live(true).unwrap();
+        assert_eq!(ct.override_mode, OverrideMode::ClearText);
+        assert!(ct.text_cleared);
+
+        // Moving slides with step_live keeps Clear Text ON
+        let stepped = state.step_live_wrapped_live(1, false).unwrap();
+        assert_eq!(stepped.override_mode, OverrideMode::ClearText);
+        assert!(stepped.text_cleared);
+
+        // Going Live to a NEW item keeps Clear Text ON
+        let new_item = state.go_live_live(Some("song-goodness-of-god".into()), Some(1)).unwrap();
+        assert_eq!(new_item.live.item.as_ref().unwrap().id, "song-goodness-of-god");
+        assert_eq!(new_item.live.slide_index, 1);
+        assert_eq!(new_item.override_mode, OverrideMode::ClearText);
+        assert!(new_item.text_cleared);
+
+        // Turning Logo ON while Clear Text is latched keeps text_cleared=true
+        let logo = state.set_override_live(OverrideMode::Logo).unwrap();
+        assert_eq!(logo.override_mode, OverrideMode::Logo);
+        assert!(logo.text_cleared);
+
+        // Switching slides/items behind Logo updates live target while keeping Logo ON
+        let behind_logo = state.go_live_live(Some("song-besar-setiamu".into()), Some(2)).unwrap();
+        assert_eq!(behind_logo.live.item.as_ref().unwrap().id, "song-besar-setiamu");
+        assert_eq!(behind_logo.live.slide_index, 2);
+        assert_eq!(behind_logo.override_mode, OverrideMode::Logo);
+        assert!(behind_logo.text_cleared);
+
+        // Toggling Clear Text OFF while Logo is ON clears the latch without killing Logo
+        let unlatch_under_logo = state.set_text_cleared_live(false).unwrap();
+        assert_eq!(unlatch_under_logo.override_mode, OverrideMode::Logo);
+        assert!(!unlatch_under_logo.text_cleared);
+
+        // Re-latch Clear Text, then exit Blackout via go_live -> restores ClearText
+        state.set_text_cleared_live(true).unwrap();
+        let black = state.set_override_live(OverrideMode::Blackout).unwrap();
+        assert_eq!(black.override_mode, OverrideMode::Blackout);
+        assert!(black.text_cleared);
+        let after_black = state.go_live_live(Some("song-besar-setiamu".into()), Some(0)).unwrap();
+        assert_eq!(after_black.override_mode, OverrideMode::ClearText);
+        assert!(after_black.text_cleared);
+
+        // Turning Clear Text OFF returns to Live
+        let restored = state.set_text_cleared_live(false).unwrap();
+        assert_eq!(restored.override_mode, OverrideMode::Live);
+        assert!(!restored.text_cleared);
     }
 }

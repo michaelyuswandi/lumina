@@ -57,6 +57,8 @@ export const api = {
     invoke<LiveProjectionUpdate>("jump_live_section", { prefix }),
   setOverrideMode: (mode: OverrideMode) =>
     invoke<LiveProjectionUpdate>("set_override_mode", { mode }),
+  setTextCleared: (cleared: boolean) =>
+    invoke<LiveProjectionUpdate>("set_text_cleared", { cleared }),
   updateTheme: (theme: SlideTheme, persist = true) =>
     invoke<LiveProjectionUpdate>("update_theme", { theme, persist }),
   addToSchedule: (itemId: string, index: number | null = null) =>

@@ -85,10 +85,10 @@ export function handleOperatorKeydown(
     dispatchOverrideOrToggleLive("live", snapshot, runAction);
   } else if (e.key === "F2") {
     e.preventDefault();
-    runAction(api.setOverrideMode("clearText"));
+    dispatchOverrideOrToggleLive("clearText", snapshot, runAction);
   } else if (e.key === "F3") {
     e.preventDefault();
-    runAction(api.setOverrideMode("logo"));
+    dispatchOverrideOrToggleLive("logo", snapshot, runAction);
   } else if (e.key === "Escape") {
     e.preventDefault();
     runAction(api.setOverrideMode("blackout"));

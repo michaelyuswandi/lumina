@@ -192,6 +192,8 @@ pub struct ProjectionSnapshot {
     pub video_transport: VideoTransport,
     pub audio_deck: AudioDeckState,
     pub override_mode: OverrideMode,
+    #[serde(default)]
+    pub text_cleared: bool,
     pub output_open: bool,
     pub stage_open: bool,
     pub output_placement: OutputPlacement,

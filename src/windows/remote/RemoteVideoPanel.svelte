@@ -23,7 +23,7 @@
   let duration = $derived(transport.durationSeconds ?? 0);
   let estimatedPos = $derived.by(() => {
     const base = transport.positionUpdatedMs ? (transport.positionSeconds ?? 0) : (transport.seekSeconds ?? 0);
-    if (!transport.playing || overrideMode !== "live" || !transport.positionUpdatedMs) return Math.max(0, base);
+    if (!transport.playing || (overrideMode !== "live" && overrideMode !== "clearText") || !transport.positionUpdatedMs) return Math.max(0, base);
     const elapsed = Math.max(0, (nowMs - transport.positionUpdatedMs) / 1000);
     const adv = base + elapsed * (transport.playbackRate || 1);
     return duration > 0.1 ? Math.min(duration, Math.max(0, adv)) : Math.max(0, adv);
@@ -43,7 +43,7 @@
 <div class="rm-vid">
   <div class="vid-top">
     <span class="vid-lbl">VIDEO</span>
-    <span class="vid-state">{transport.playing && overrideMode === "live" ? "PLAYING" : "PAUSED"}</span>
+    <span class="vid-state">{transport.playing && (overrideMode === "live" || overrideMode === "clearText") ? "PLAYING" : "PAUSED"}</span>
     <span class="vid-time tabular">{fmt(shownPos)}{duration > 0 ? ` / ${fmt(duration)}` : ""}</span>
   </div>
 

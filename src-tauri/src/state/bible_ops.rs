@@ -3,7 +3,7 @@ use std::path::Path;
 use crate::bible::books::{BibleBookInfo, BibleStatus, BibleVerse};
 use crate::bible::parser::parse_bible_file;
 
-use super::models::{OverrideMode, PresentationItem, ProjectionSnapshot, ScheduleEntry, Slide};
+use super::models::{PresentationItem, ProjectionSnapshot, ScheduleEntry, Slide};
 use super::projection::{build_snapshot, AppState};
 
 impl AppState {
@@ -127,7 +127,7 @@ impl AppState {
                 data.live_slide_index = 0;
                 data.live_reveal_step = 0;
                 data.live_frozen_item = Some(item);
-                data.override_mode = OverrideMode::Live;
+                super::go_live_ops::preserve_override_on_live_change(&mut data);
             }
             "schedule" => {
                 data.next_seq += 1;
